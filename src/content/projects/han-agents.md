@@ -7,7 +7,7 @@ categories: [ai-engineering]
 order: 70
 status: completed
 period: 2025–2026
-context: ChainSea Information Integration · AI Engineer (R&D)
+context: ChainSea Information Integration · AI Engineering Intern (R&D)
 contextLogo: { src: /assets/icons/chainsea-official.png, shape: wide, small: true }
 contextUrl: https://www.chainsea.com.tw/
 summary: >-
