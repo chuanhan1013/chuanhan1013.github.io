@@ -44,13 +44,38 @@ export const cv = {
       ],
     },
     {
+      heading: 'Work Experience',
+      entries: [
+        {
+          title: 'A*STAR · Institute of Advanced Intelligence and Computing (IAIC)',
+          right: 'Singapore',
+          sub: 'Robotics Research Intern · Embodied AI & Robotics',
+          subRight: 'Nov 2026–Present',
+          bullets: [
+            'Integrate and test an end-to-end robotic panel removal workflow in ROS 2, from LiDAR mapping and mobile base motion to manipulation with force feedback.',
+            'Improve RGB-D vision-based localisation of disassembly targets to guide robotic manipulation.',
+          ],
+        },
+        {
+          title: 'ChainSea Information Integration Co. Ltd.',
+          right: 'Taipei, Taiwan',
+          sub: 'AI Engineer (R&D)',
+          subRight: 'Jul 2025–Jul 2026',
+          bullets: [
+            'Delivered full-stack AI tools for test generation and validation; reduced time to the first executable unit-test suite from weeks to ~1 day.',
+            'Built HAN-Agents with persistent memory, AST code graphs, multi-agent task orchestration and automated quality checks.',
+          ],
+        },
+      ],
+    },
+    {
       heading: 'Research Experience',
       entries: [
         {
           title: 'DRL-Based Collision-Free Motion Planning in Dynamic Environments',
-          right: 'Jul 2026–Present',
-          sub: 'Advanced Robotics Centre, NUS',
-          subRight: 'Advisor: Prof. Marcelo H. Ang Jr.',
+          right: 'Singapore',
+          sub: 'Advanced Robotics Centre, NUS · Advisor: Prof. Marcelo H. Ang Jr.',
+          subRight: 'Jul 2026–Present',
           bullets: [
             'Developing risk-aware switching between reaching and learned avoidance policies for a 7-DoF arm around moving obstacles.',
             'Implemented link-centric obstacle representations and exact whole-arm collision checks on the lab’s arm model; trained and compared policies in closed-loop simulation.',
@@ -58,36 +83,12 @@ export const cv = {
         },
         {
           title: 'Multimodal Visual–Thermal Fertility Detection',
-          right: 'Sep 2024–Dec 2025',
-          sub: 'Lab of Machine Learning and Machine Vision, NTU',
-          subRight: 'Advisor: Prof. Yan-Fu Kuo',
-          bullets: [
-            'Built a visible–thermal imaging setup and two-stage pipeline: YOLOv8n egg detection/cropping followed by ResNet18 classification. Used 4,290 researcher-annotated egg images; achieved ~93% accuracy through multimodal fusion.',
-            'Presented the work at ACPA 2025 as an extended abstract and oral presentation.',
-          ],
-        },
-      ],
-    },
-    {
-      heading: 'Work Experience',
-      entries: [
-        {
-          title: 'A*STAR · Institute of Advanced Intelligence and Computing (IAIC)',
-          right: 'Singapore',
-          sub: 'Robotics Research Intern (Part-time) · Embodied AI & Robotics',
-          subRight: 'Nov 2026–Present',
-          bullets: [
-            'Improving vision-based part localisation for a robotic disassembly system that uses tactile feedback control.',
-          ],
-        },
-        {
-          title: 'ChainSea Information Integration Co. Ltd.',
           right: 'Taipei, Taiwan',
-          sub: 'AI Engineering Intern (R&D)',
-          subRight: 'Jul 2025–Jul 2026',
+          sub: 'Lab of Machine Learning and Machine Vision, NTU · Advisor: Prof. Yan-Fu Kuo',
+          subRight: 'Sep 2024–Dec 2025',
           bullets: [
-            'Delivered full-stack AI tools for test generation and validation; reduced time to the first executable unit-test suite from weeks to ~1 day.',
-            'Built HAN-Agents with persistent memory, AST code graphs, multi-agent task orchestration and automated quality checks.',
+            'Built a visible–thermal imaging setup and two-stage pipeline: YOLOv8n egg detection/cropping followed by ResNet18 classification. Used 4,290 egg images annotated by researchers at the Eastern Region Branch, Taiwan Livestock Research Institute, Ministry of Agriculture; achieved ~93% accuracy through multimodal fusion.',
+            'Presented the work at ACPA 2025 as an extended abstract and oral presentation.',
           ],
         },
       ],
@@ -114,14 +115,14 @@ export const cv = {
           title: 'Quadruped Locomotion — RL Reproduction & Isaac Lab Port',
           right: 'NTU | Spring 2026',
           bullets: [
-            'Reproduced torque-based locomotion (SATA, RSS 2025) with 48 PPO policies across actuator ablations; ported Isaac Gym training to Isaac Lab, retrained 8 seeds, and traced most reward gaps to joint-acceleration definitions.',
+            'Reproduced torque-based locomotion (SATA, RSS 2025) with 48 PPO policies; ported to Isaac Lab, retrained 8 seeds.',
           ],
         },
         {
           title: 'Autonomous Cleaning Robot',
           right: 'NTU | Fall 2025',
           bullets: [
-            'Integrated Raspberry Pi vision, ultrasonic/IMU sensing and Arduino C++ control via serial for wall-following and hazard avoidance; the team’s physical robot scored 113/120 in the final competition.',
+            'Integrated Raspberry Pi vision, ultrasonic/IMU sensing and Arduino C++ control via serial; team scored 113/120.',
           ],
         },
         {

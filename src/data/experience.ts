@@ -5,11 +5,11 @@ import type { TimelineEntry } from './types';
 export const experience: TimelineEntry[] = [
   {
     when: 'Nov 2026–Present',
-    label: 'ROBOTICS RESEARCH INTERN (PART-TIME) · EMBODIED AI & ROBOTICS',
+    label: 'ROBOTICS RESEARCH INTERN · EMBODIED AI & ROBOTICS',
     title: 'A*STAR · Institute of Advanced Intelligence and Computing (IAIC)',
     logo: astarLogo,
     url: 'https://www.a-star.edu.sg/iaic',
-    text: 'Improving vision-based part localisation for a robotic disassembly system that uses tactile feedback control.',
+    text: 'System integration, testing, and visual perception for automated panel removal with a mobile manipulator.',
   },
   {
     when: '2026–Present',
@@ -21,7 +21,7 @@ export const experience: TimelineEntry[] = [
   },
   {
     when: 'Jul 2025–Jul 2026',
-    label: 'INDUSTRY · AI ENGINEERING INTERN (R&D)',
+    label: 'INDUSTRY · AI ENGINEER (R&D)',
     title: 'ChainSea Information Integration Co. Ltd.',
     logo: chainseaLogo,
     url: 'https://www.chainsea.com.tw/',
