@@ -52,8 +52,8 @@ export const cv = {
           sub: 'Robotics Research Intern · Embodied AI & Robotics',
           subRight: 'Nov 2026–Present',
           bullets: [
-            'Integrate and test an end-to-end robotic panel removal workflow, from mapping and mobile base motion to manipulation with force feedback.',
-            'Improve vision-based localisation of disassembly targets to guide robotic manipulation.',
+            'Integrate and test an end-to-end robotic panel removal workflow in ROS 2, from LiDAR mapping and mobile base motion to manipulation with force feedback.',
+            'Improve RGB-D vision-based localisation of disassembly targets to guide robotic manipulation.',
           ],
         },
         {
