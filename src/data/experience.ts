@@ -21,7 +21,7 @@ export const experience: TimelineEntry[] = [
   },
   {
     when: 'Jul 2025–Jul 2026',
-    label: 'INDUSTRY · AI ENGINEERING INTERN (R&D)',
+    label: 'INDUSTRY · AI ENGINEER (R&D)',
     title: 'ChainSea Information Integration Co. Ltd.',
     logo: chainseaLogo,
     url: 'https://www.chainsea.com.tw/',
