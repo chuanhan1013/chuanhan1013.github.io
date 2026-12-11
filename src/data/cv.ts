@@ -59,7 +59,7 @@ export const cv = {
         {
           title: 'ChainSea Information Integration Co. Ltd.',
           right: 'Taipei, Taiwan',
-          sub: 'AI Engineer (R&D)',
+          sub: 'AI Engineering Intern (R&D)',
           subRight: 'Jul 2025–Jul 2026',
           bullets: [
             'Delivered full-stack AI tools for test generation and validation; reduced time to the first executable unit-test suite from weeks to ~1 day.',
