@@ -74,10 +74,11 @@ export const cv = {
         {
           title: 'A*STAR · Institute of Advanced Intelligence and Computing (IAIC)',
           right: 'Singapore',
-          sub: 'Robotics Research Intern (Part-time) · Embodied AI & Robotics',
+          sub: 'Robotics Research Intern · Embodied AI & Robotics',
           subRight: 'Nov 2026–Present',
           bullets: [
-            'Improving vision-based part localisation for a robotic disassembly system that uses tactile feedback control.',
+            'Integrate and test an end-to-end panel removal workflow: mapping, mobile base motion and force-feedback manipulation.',
+            'Improve vision-based localisation of disassembly targets to guide robotic manipulation.',
           ],
         },
         {
@@ -86,7 +87,7 @@ export const cv = {
           sub: 'AI Engineering Intern (R&D)',
           subRight: 'Jul 2025–Jul 2026',
           bullets: [
-            'Delivered full-stack AI tools for test generation and validation; reduced time to the first executable unit-test suite from weeks to ~1 day.',
+            'Delivered full-stack AI test-generation tools; cut time to the first executable unit-test suite from weeks to ~1 day.',
             'Built HAN-Agents with persistent memory, AST code graphs, multi-agent task orchestration and automated quality checks.',
           ],
         },
