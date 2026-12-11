@@ -78,7 +78,7 @@ export const cv = {
           subRight: 'Jul 2026–Present',
           bullets: [
             'Developing risk-aware switching between reaching and learned avoidance policies for a 7-DoF arm around moving obstacles.',
-            'Implemented link-centric obstacle representations and exact whole-arm collision checks on the lab’s arm model.',
+            'Implemented link-centric obstacle representations and exact whole-arm collision checks on the lab’s arm model; trained and compared policies in closed-loop simulation.',
           ],
         },
         {
@@ -87,7 +87,7 @@ export const cv = {
           sub: 'Lab of Machine Learning and Machine Vision, NTU · Advisor: Prof. Yan-Fu Kuo',
           subRight: 'Sep 2024–Dec 2025',
           bullets: [
-            'Built a visible–thermal rig and YOLOv8n + ResNet18 pipeline; ~93% accuracy via multimodal fusion on 4,290 egg images annotated by researchers at the Eastern Region Branch, Taiwan Livestock Research Institute, Ministry of Agriculture.',
+            'Built a visible–thermal imaging setup and two-stage pipeline: YOLOv8n egg detection/cropping followed by ResNet18 classification. Used 4,290 egg images annotated by researchers at the Eastern Region Branch, Taiwan Livestock Research Institute, Ministry of Agriculture; achieved ~93% accuracy through multimodal fusion.',
             'Presented the work at ACPA 2025 as an extended abstract and oral presentation.',
           ],
         },
@@ -115,14 +115,14 @@ export const cv = {
           title: 'Quadruped Locomotion — RL Reproduction & Isaac Lab Port',
           right: 'NTU | Spring 2026',
           bullets: [
-            'Reproduced torque-based locomotion (SATA, RSS 2025) with 48 PPO policies across actuator ablations; ported Isaac Gym training to Isaac Lab, retrained 8 seeds, and traced most reward gaps to joint-acceleration definitions.',
+            'Reproduced torque-based locomotion (SATA, RSS 2025) with 48 PPO policies; ported to Isaac Lab, retrained 8 seeds.',
           ],
         },
         {
           title: 'Autonomous Cleaning Robot',
           right: 'NTU | Fall 2025',
           bullets: [
-            'Integrated Raspberry Pi vision, ultrasonic/IMU sensing and Arduino C++ control via serial for wall-following and hazard avoidance; the team’s physical robot scored 113/120 in the final competition.',
+            'Integrated Raspberry Pi vision, ultrasonic/IMU sensing and Arduino C++ control via serial; team scored 113/120.',
           ],
         },
         {
