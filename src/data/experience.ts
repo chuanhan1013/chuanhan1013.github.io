@@ -1,8 +1,16 @@
 /** "Experience" timeline, newest first. */
-import { arcLogo, chainseaLogo, mlmvLogo } from './logos';
+import { arcLogo, astarLogo, chainseaLogo, mlmvLogo } from './logos';
 import type { TimelineEntry } from './types';
 
 export const experience: TimelineEntry[] = [
+  {
+    when: 'Nov 2026–Present',
+    label: 'ROBOTICS RESEARCH INTERN (PART-TIME) · EMBODIED AI & ROBOTICS',
+    title: 'A*STAR · Institute of Advanced Intelligence and Computing (IAIC)',
+    logo: astarLogo,
+    url: 'https://www.a-star.edu.sg/iaic',
+    text: 'Improving vision-based part localisation for a robotic disassembly system that uses tactile feedback control.',
+  },
   {
     when: '2026–Present',
     label: 'CURRENT RESEARCH',

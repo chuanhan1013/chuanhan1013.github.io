@@ -43,7 +43,10 @@ export const hero = {
   tagline: 'I build robotic systems across perception, planning, and reliable autonomy.',
   /** Scannable facts instead of paragraphs. `live` marks the availability line. */
   facts: [
-    { term: 'Now', value: 'M.Sc. Robotics at NUS · research at the Advanced Robotics Centre' },
+    {
+      term: 'Now',
+      value: 'M.Sc. Robotics at NUS · research at the Advanced Robotics Centre · part-time at A*STAR IAIC',
+    },
     { term: 'Research', value: 'Deep RL for manipulator motion planning in dynamic environments' },
     { term: 'Based in', value: person.location },
     { term: 'Open to', value: 'Robotics, embodied AI and research engineering roles', live: true },

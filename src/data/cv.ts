@@ -3,8 +3,8 @@
  *
  * This mirrors the owner's private CV source, `chuanhan1013/cv-private` (`src/general.tex`):
  * same core entries and wording, with additional online projects. When that file changes, update this
- * one to match. Two deliberate differences: the phone number is never published here, and
- * the A*STAR entry stays out until the owner says it can go public.
+ * one to match. The phone number is never published here. The A*STAR IAIC internship (Dec 2026) mirrors
+ * `src/astar.tex` there; `general.tex` does not include it.
  */
 export interface CvEntry {
   /** Bold heading, left. */
@@ -71,6 +71,15 @@ export const cv = {
     {
       heading: 'Work Experience',
       entries: [
+        {
+          title: 'A*STAR · Institute of Advanced Intelligence and Computing (IAIC)',
+          right: 'Singapore',
+          sub: 'Robotics Research Intern (Part-time) · Embodied AI & Robotics',
+          subRight: 'Nov 2026–Present',
+          bullets: [
+            'Improving vision-based part localisation for a robotic disassembly system that uses tactile feedback control.',
+          ],
+        },
         {
           title: 'ChainSea Information Integration Co. Ltd.',
           right: 'Taipei, Taiwan',
