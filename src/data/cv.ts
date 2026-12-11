@@ -44,31 +44,6 @@ export const cv = {
       ],
     },
     {
-      heading: 'Research Experience',
-      entries: [
-        {
-          title: 'DRL-Based Collision-Free Motion Planning in Dynamic Environments',
-          right: 'Jul 2026–Present',
-          sub: 'Advanced Robotics Centre, NUS',
-          subRight: 'Advisor: Prof. Marcelo H. Ang Jr.',
-          bullets: [
-            'Developing risk-aware switching between reaching and learned avoidance policies for a 7-DoF arm around moving obstacles.',
-            'Implemented link-centric obstacle representations and exact whole-arm collision checks on the lab’s arm model; trained and compared policies in closed-loop simulation.',
-          ],
-        },
-        {
-          title: 'Multimodal Visual–Thermal Fertility Detection',
-          right: 'Sep 2024–Dec 2025',
-          sub: 'Lab of Machine Learning and Machine Vision, NTU',
-          subRight: 'Advisor: Prof. Yan-Fu Kuo',
-          bullets: [
-            'Built a visible–thermal imaging setup and two-stage pipeline: YOLOv8n egg detection/cropping followed by ResNet18 classification. Used 4,290 researcher-annotated egg images; achieved ~93% accuracy through multimodal fusion.',
-            'Presented the work at ACPA 2025 as an extended abstract and oral presentation.',
-          ],
-        },
-      ],
-    },
-    {
       heading: 'Work Experience',
       entries: [
         {
@@ -77,7 +52,7 @@ export const cv = {
           sub: 'Robotics Research Intern · Embodied AI & Robotics',
           subRight: 'Nov 2026–Present',
           bullets: [
-            'Integrate and test an end-to-end panel removal workflow: mapping, mobile base motion and force-feedback manipulation.',
+            'Integrate and test an end-to-end robotic panel removal workflow, from mapping and mobile base motion to manipulation with force feedback.',
             'Improve vision-based localisation of disassembly targets to guide robotic manipulation.',
           ],
         },
@@ -87,8 +62,33 @@ export const cv = {
           sub: 'AI Engineering Intern (R&D)',
           subRight: 'Jul 2025–Jul 2026',
           bullets: [
-            'Delivered full-stack AI test-generation tools; cut time to the first executable unit-test suite from weeks to ~1 day.',
+            'Delivered full-stack AI tools for test generation and validation; reduced time to the first executable unit-test suite from weeks to ~1 day.',
             'Built HAN-Agents with persistent memory, AST code graphs, multi-agent task orchestration and automated quality checks.',
+          ],
+        },
+      ],
+    },
+    {
+      heading: 'Research Experience',
+      entries: [
+        {
+          title: 'DRL-Based Collision-Free Motion Planning in Dynamic Environments',
+          right: 'Jul 2026–Present',
+          sub: 'Advanced Robotics Centre, NUS',
+          subRight: 'Advisor: Prof. Marcelo H. Ang Jr.',
+          bullets: [
+            'Developing risk-aware switching between reaching and learned avoidance policies for a 7-DoF arm around moving obstacles.',
+            'Implemented link-centric obstacle representations and exact whole-arm collision checks on the lab’s arm model.',
+          ],
+        },
+        {
+          title: 'Multimodal Visual–Thermal Fertility Detection',
+          right: 'Sep 2024–Dec 2025',
+          sub: 'Lab of Machine Learning and Machine Vision, NTU',
+          subRight: 'Advisor: Prof. Yan-Fu Kuo',
+          bullets: [
+            'Built a visible–thermal rig and YOLOv8n + ResNet18 pipeline; ~93% accuracy via multimodal fusion on 4,290 egg images annotated by researchers at the Eastern Region Branch, Taiwan Livestock Research Institute, Ministry of Agriculture.',
+            'Presented the work at ACPA 2025 as an extended abstract and oral presentation.',
           ],
         },
       ],

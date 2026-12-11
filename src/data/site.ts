@@ -45,7 +45,7 @@ export const hero = {
   facts: [
     {
       term: 'Now',
-      value: 'M.Sc. Robotics at NUS · research at the Advanced Robotics Centre · part-time at A*STAR IAIC',
+      value: 'M.Sc. Robotics at NUS · research at the Advanced Robotics Centre and A*STAR IAIC',
     },
     { term: 'Research', value: 'Deep RL for manipulator motion planning in dynamic environments' },
     { term: 'Based in', value: person.location },
