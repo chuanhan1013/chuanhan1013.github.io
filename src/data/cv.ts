@@ -3,8 +3,8 @@
  *
  * This mirrors the owner's private CV source, `chuanhan1013/cv-private` (`src/general.tex`):
  * same core entries and wording, with additional online projects. When that file changes, update this
- * one to match. The phone number is never published here. The A*STAR IAIC internship (Dec 2026) mirrors
- * `src/astar.tex` there; `general.tex` does not include it.
+ * one to match. The phone number is never published here. Since Dec 2026 `general.tex` is the
+ * standard CV, including the A*STAR IAIC internship.
  */
 export interface CvEntry {
   /** Bold heading, left. */
