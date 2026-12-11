@@ -73,9 +73,9 @@ export const cv = {
       entries: [
         {
           title: 'DRL-Based Collision-Free Motion Planning in Dynamic Environments',
-          right: 'Jul 2026–Present',
-          sub: 'Advanced Robotics Centre, NUS',
-          subRight: 'Advisor: Prof. Marcelo H. Ang Jr.',
+          right: 'Singapore',
+          sub: 'Advanced Robotics Centre, NUS · Advisor: Prof. Marcelo H. Ang Jr.',
+          subRight: 'Jul 2026–Present',
           bullets: [
             'Developing risk-aware switching between reaching and learned avoidance policies for a 7-DoF arm around moving obstacles.',
             'Implemented link-centric obstacle representations and exact whole-arm collision checks on the lab’s arm model.',
@@ -83,9 +83,9 @@ export const cv = {
         },
         {
           title: 'Multimodal Visual–Thermal Fertility Detection',
-          right: 'Sep 2024–Dec 2025',
-          sub: 'Lab of Machine Learning and Machine Vision, NTU',
-          subRight: 'Advisor: Prof. Yan-Fu Kuo',
+          right: 'Taipei, Taiwan',
+          sub: 'Lab of Machine Learning and Machine Vision, NTU · Advisor: Prof. Yan-Fu Kuo',
+          subRight: 'Sep 2024–Dec 2025',
           bullets: [
             'Built a visible–thermal rig and YOLOv8n + ResNet18 pipeline; ~93% accuracy via multimodal fusion on 4,290 egg images annotated by researchers at the Eastern Region Branch, Taiwan Livestock Research Institute, Ministry of Agriculture.',
             'Presented the work at ACPA 2025 as an extended abstract and oral presentation.',
