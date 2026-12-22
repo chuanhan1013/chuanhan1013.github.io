@@ -80,7 +80,7 @@ body.lightbox-open {
   overflow: hidden;
 }
 
-@media (max-width: 700px) {
+@media (max-width: 599px) {
   .media-lightbox {
     padding: 12px;
     gap: 4px;

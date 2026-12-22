@@ -115,6 +115,9 @@ li {
   text-decoration: none;
   font-weight: 700;
   cursor: pointer;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
 }
 
 @media print {
@@ -132,9 +135,22 @@ li {
   }
 }
 
-@media (max-width: 650px) {
+@media screen and (max-width: 599px) {
   .page {
-    padding: 28px 22px;
+    padding: 28px 20px;
+  }
+  /* The sheet keeps print sizes; phones get readable ones. */
+  .summary,
+  .entry-head strong,
+  .entry-sub,
+  .skills p,
+  li {
+    font-size: 14px;
+  }
+  header p,
+  .entry-head span,
+  .entry-note {
+    font-size: 13px;
   }
   .entry-head,
   .entry-sub {

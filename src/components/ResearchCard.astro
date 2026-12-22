@@ -36,7 +36,7 @@ const p = entry.data;
     <p class="research-card__summary">{p.blurb ?? p.summary}</p>
     {p.results && <Results results={p.results} />}
     {p.tags && (
-      <ul class="pill-list" style="margin-top:18px" aria-label="Topics">
+      <ul class="pill-list" style="margin-top:16px" aria-label="Topics">
         {p.tags.map((tag) => (
           <li class="pill">{tag}</li>
         ))}

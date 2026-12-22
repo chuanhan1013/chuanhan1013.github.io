@@ -80,7 +80,7 @@ svg {
   top: 8px;
   left: 8px;
   z-index: 100;
-  padding: 8px 14px;
+  padding: 8px 16px;
   border-radius: var(--radius-sm);
   background: var(--primary);
   color: var(--on-primary);
@@ -99,7 +99,7 @@ svg {
 
 /* Small uppercase label above headings (monospace, like an instrument marking). */
 .eyebrow {
-  margin: 0 0 14px;
+  margin: 0 0 16px;
   color: var(--muted);
   font-family: var(--font-mono);
   font-size: var(--fs-xs);
@@ -113,7 +113,7 @@ svg {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 9px;
+  padding: 4px 8px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-sm);
   color: var(--text);
@@ -167,7 +167,7 @@ svg {
 }
 .button--sm {
   min-height: 34px;
-  padding: 6px 13px;
+  padding: 6px 12px;
   font-size: var(--fs-sm);
 }
 .button img {
@@ -179,8 +179,8 @@ svg {
 .status {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 4px 9px;
+  gap: 8px;
+  padding: 4px 8px;
   border-radius: var(--radius-sm);
   background: var(--accent-soft);
   color: var(--ink);
