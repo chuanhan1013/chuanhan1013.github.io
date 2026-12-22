@@ -24,6 +24,7 @@
 .wordmark {
   display: inline-flex;
   align-items: center;
+  min-height: 44px;
   gap: 10px;
   color: var(--ink);
   font-size: var(--fs-md);
@@ -46,7 +47,7 @@
 .site-nav a {
   position: relative;
   padding: 8px 12px;
-  border-radius: 8px;
+  border-radius: var(--radius);
   color: var(--muted);
   font-size: var(--fs-sm);
   font-weight: 500;
@@ -75,7 +76,7 @@
 }
 .site-nav .nav-cta {
   margin-left: 8px;
-  padding: 7px 14px;
+  padding: 8px 16px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-sm);
   color: var(--ink);
@@ -85,10 +86,10 @@
 }
 .menu-toggle {
   display: none;
-  width: 42px;
-  height: 42px;
+  width: 44px;
+  height: 44px;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--radius);
   background: none;
   cursor: pointer;
 }
@@ -164,7 +165,7 @@ main {
 }
 .site-footer nav {
   display: flex;
-  gap: 18px;
+  gap: 16px;
 }
 .site-footer a {
   display: inline-flex;
@@ -177,7 +178,12 @@ main {
   color: var(--ink);
 }
 
-@media (max-width: 760px) {
+@media (min-width: 600px) and (max-width: 839px) {
+  .site-nav a {
+    padding-inline: 8px;
+  }
+}
+@media (max-width: 599px) {
   .menu-toggle {
     display: block;
   }

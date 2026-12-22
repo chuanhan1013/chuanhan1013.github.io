@@ -1,4 +1,4 @@
-/* Portfolio stylesheet entry point. Order: tokens → base → layout → components → motion. */
+/* Portfolio stylesheet entry point. Order: tokens → base → layout → components → touch → motion. */
 @import './tokens.css';
 @import './base.css';
 @import './layout.css';
@@ -10,4 +10,5 @@
 @import './timeline.css';
 @import './education.css';
 @import './lightbox.css';
+@import './touch.css';
 @import './motion.css';

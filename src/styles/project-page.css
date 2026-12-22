@@ -35,8 +35,8 @@
   letter-spacing: -0.05em;
 }
 .project-lead {
-  max-width: 44em;
-  margin: clamp(18px, 2.4vw, 28px) 0 0;
+  max-width: var(--measure);
+  margin: clamp(16px, 2.4vw, 28px) 0 0;
   color: var(--text);
   font-size: var(--fs-lg);
   line-height: 1.6;
@@ -45,7 +45,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-  margin-top: 26px;
+  margin-top: 24px;
 }
 .project-facts {
   display: grid;
@@ -55,7 +55,7 @@
   border-top: 1px solid var(--line-strong);
 }
 .project-facts div {
-  padding-top: 14px;
+  padding-top: 16px;
 }
 .project-facts dt,
 .project-colophon dt {
@@ -113,7 +113,7 @@
   line-height: 1.5;
 }
 .project-body {
-  max-width: 760px;
+  max-width: var(--measure);
   margin: clamp(36px, 5vw, 64px) auto 0;
 }
 .project-body > .card-note {
@@ -165,7 +165,7 @@
 }
 .prose code {
   padding: 1px 6px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--surface-soft);
   box-shadow: inset 0 0 0 1px var(--line);
   font-size: 0.9em;
@@ -179,7 +179,7 @@
 }
 .prose th,
 .prose td {
-  padding: 9px 12px;
+  padding: 8px 12px;
   border-bottom: 1px solid var(--line);
   text-align: left;
   vertical-align: top;
@@ -216,7 +216,7 @@
 .project-pager a {
   display: grid;
   gap: 4px;
-  padding: 16px 18px;
+  padding: 16px 16px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--surface);
@@ -243,7 +243,7 @@
   text-align: right;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 839px) {
   .project-facts {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -261,7 +261,11 @@
     flex: none;
   }
 }
-@media (max-width: 560px) {
+@media (max-width: 599px) {
+  .prose th,
+  .prose td {
+    padding-inline: 8px;
+  }
   .project-pager {
     grid-template-columns: 1fr;
   }

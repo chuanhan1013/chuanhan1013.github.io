@@ -11,7 +11,7 @@
  */
 import track from '@/data/hero-track.json';
 
-const WIDE = '(min-width: 861px)';
+const WIDE = '(min-width: 840px)';
 const REDUCED = '(prefers-reduced-motion: reduce)';
 /** Largest sideways offset of a letter, as a fraction of its height. */
 const SHIFT = 0.1;

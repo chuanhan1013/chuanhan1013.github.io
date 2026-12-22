@@ -63,7 +63,7 @@
 }
 .hero__tagline {
   max-width: 30em;
-  margin: clamp(18px, 2.4vw, 28px) 0 0;
+  margin: clamp(16px, 2.4vw, 28px) 0 0;
   color: var(--text);
   font-size: clamp(var(--fs-lg), 1.7vw, var(--fs-xl));
   line-height: 1.45;
@@ -73,7 +73,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-  margin-top: clamp(22px, 3vw, 32px);
+  margin-top: clamp(24px, 3vw, 32px);
 }
 .hero__links {
   display: inline-flex;
@@ -105,7 +105,7 @@
   border-top: 1px solid var(--line-strong);
 }
 .hero__facts div {
-  padding-top: 14px;
+  padding-top: 16px;
 }
 .hero__facts dt {
   display: flex;
@@ -155,7 +155,7 @@
   right: 0;
 }
 
-@media (max-width: 860px) {
+@media (max-width: 839px) {
   .hero {
     min-height: 0;
     padding-top: 0;

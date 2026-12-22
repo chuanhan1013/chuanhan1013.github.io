@@ -70,16 +70,22 @@
   gap: 10px;
   margin-top: 6px;
 }
+/* Logos differ in width, so they sit on the right and every title starts on the same edge. */
+.timeline__title .logo-mark {
+  order: 1;
+  margin: 0 0 0 auto;
+}
 .timeline__title h3 {
   margin: 0;
   font-size: var(--fs-lg);
 }
 .timeline__item p:last-child {
+  max-width: var(--measure);
   margin: 8px 0 0;
   font-size: var(--fs-md);
 }
 
-@media (max-width: 700px) {
+@media (max-width: 599px) {
   .timeline {
     padding-left: 24px;
   }

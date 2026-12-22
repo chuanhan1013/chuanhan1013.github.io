@@ -26,7 +26,7 @@
   height: 30px;
   margin-right: 8px;
   padding: 3px;
-  border-radius: 8px;
+  border-radius: var(--radius);
   vertical-align: middle;
   box-shadow: 0 4px 12px rgba(25, 63, 95, 0.06);
 }
@@ -35,7 +35,7 @@
   width: 24px;
   height: 24px;
   margin-right: 0;
-  border-radius: 7px;
+  border-radius: var(--radius);
   padding: 2px;
 }
 
@@ -45,7 +45,7 @@
   height: 30px;
   margin-right: 9px;
   padding: 2px 5px;
-  border-radius: 8px;
+  border-radius: var(--radius);
   box-shadow: 0 4px 12px rgba(25, 63, 95, 0.06);
 }
 .logo-wide.is-small {
@@ -62,10 +62,10 @@
   height: 30px;
   margin: 0;
   padding: 2px;
-  border-radius: 7px;
+  border-radius: var(--radius);
 }
 
-@media (max-width: 700px) {
+@media (max-width: 599px) {
   .logo-wide:not(.is-small) {
     flex-basis: 32px;
     width: 32px;
