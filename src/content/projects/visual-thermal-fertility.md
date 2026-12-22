@@ -26,6 +26,10 @@ stack:
 tags: [Computer Vision, Thermal Imaging, Sensor Fusion, YOLOv8, ResNet18]
 media:
   badge: ACPA 2025
+  card:
+    src: /assets/media/egg-tray.webp
+    alt: Backlit tray of duck eggs in the imaging rig
+    fit: cover
   items:
     - src: /assets/media/egg-setup.webp
       alt: Controlled visible + thermal imaging setup and illuminated egg tray

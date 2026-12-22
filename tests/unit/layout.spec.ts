@@ -33,10 +33,6 @@ test('layout changes only at the shared breakpoints', () => {
       ),
     );
   const shared = ['max 599', 'min 600', 'max 839', 'min 840'];
-  /** The project grid changes where its tiles fit, so tablets keep the results on every tile. */
-  const projectGrid = ['cards.css: max 719', 'cards.css: min 720', 'cards.css: max 1199'];
-  const stray = widths.filter(
-    (width) => !shared.includes(width.split(': ')[1] ?? '') && !projectGrid.includes(width),
-  );
+  const stray = widths.filter((width) => !shared.includes(width.split(': ')[1] ?? ''));
   expect([...new Set(stray)]).toEqual([]);
 });

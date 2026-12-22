@@ -1,0 +1,88 @@
+---
+import { categories } from '@/data/categories';
+import { iconUrl } from '@/lib/icons';
+import { isVideo, mediaStyle, stillOf } from '@/lib/media';
+import { coverOf, projectUrl, transitionName, type ProjectEntry } from '@/lib/projects';
+import ContextText from './ContextText.astro';
+import LogoMark from './LogoMark.astro';
+import StatusBadge from './StatusBadge.astro';
+
+/**
+ * One line of the work list: a big name, one plain sentence and one headline result. With a mouse the
+ * picture opens beside the cursor (src/scripts/preview.ts); otherwise it sits in the row.
+ */
+interface Props {
+  entry: ProjectEntry;
+}
+
+const { entry } = Astro.props;
+const p = entry.data;
+const cover = coverOf(entry);
+const research = p.kind === 'research';
+const [firstCategory] = p.categories;
+const area = firstCategory && !research ? categories[firstCategory].short : undefined;
+const headline = p.results?.[0];
+const hasCode = p.links?.some((link) => link.href.includes('github.com'));
+---
+
+<article class:list={['work-row', { 'work-row--research': research }]} id={entry.id} data-work>
+  <figure
+    class:list={['work-row__media', { 'work-row__media--diagram': cover.fit === 'diagram' }]}
+    style={mediaStyle(cover, 'cover')}
+  >
+    {isVideo(cover) ? (
+      <video
+        class="card-clip"
+        muted
+        loop
+        playsinline
+        preload="none"
+        poster={cover.poster}
+        data-src={cover.src}
+        aria-hidden="true"
+      />
+    ) : (
+      <img
+        src={stillOf(cover)}
+        alt=""
+        loading="lazy"
+        decoding="async"
+        referrerpolicy={cover.remote ? 'no-referrer' : undefined}
+      />
+    )}
+  </figure>
+  <h3 style={`view-transition-name:${transitionName(entry, 'title')}`}>
+    <a href={projectUrl(entry)}>{p.shortTitle ?? p.title}</a>
+  </h3>
+  <div class="work-row__about">
+    <p class="work-row__blurb">{p.blurb ?? p.summary}</p>
+    <p class="card-meta">
+      {p.status !== 'completed' && <StatusBadge status={p.status} />}
+      {area && <span>{area}</span>}
+      {area && (
+        <span class="sep" aria-hidden="true">
+          ·
+        </span>
+      )}
+      <span>{p.period}</span>
+      {hasCode && (
+        <span class="work-row__code">
+          <img src={iconUrl('github')} alt="" width="13" height="13" />
+          Code
+        </span>
+      )}
+    </p>
+    {research && (
+      <p class="card-context">
+        {p.contextLogo && <LogoMark {...p.contextLogo} />}
+        <ContextText context={p.context} url={p.contextUrl} />
+      </p>
+    )}
+  </div>
+  {headline && (
+    <p class="work-row__result">
+      <strong>{headline.value}</strong>
+      <span>{p.headlineLabel ?? headline.label}</span>
+    </p>
+  )}
+</article>

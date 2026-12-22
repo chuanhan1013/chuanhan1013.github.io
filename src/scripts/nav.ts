@@ -21,7 +21,19 @@ export function initNav(): void {
   }
 
   if (header) {
-    const onScroll = () => header.classList.toggle('is-scrolled', window.scrollY > 8);
+    const blue = [...document.querySelectorAll<HTMLElement>('.theme-blue:not(.site-header)')];
+    const pin = document.querySelector<HTMLElement>('.hero__pin');
+    const onScroll = () => {
+      header.classList.toggle('is-scrolled', window.scrollY > 8);
+      // The bar takes the colour of what is under it.
+      const under = blue.some((el) => {
+        const box = el.getBoundingClientRect();
+        return box.top <= 30 && box.bottom > 30;
+      });
+      // While the page moves through the name, the pinned area fills with blue at the end.
+      const through = !!pin && pin.offsetTop >= innerHeight * 0.66 && pin.getBoundingClientRect().bottom > 30;
+      header.classList.toggle('theme-blue', under || through);
+    };
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
   }

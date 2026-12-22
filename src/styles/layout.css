@@ -6,14 +6,15 @@
   top: 0;
   z-index: 50;
   border-bottom: 1px solid transparent;
-  background: var(--veil);
-  backdrop-filter: blur(16px) saturate(1.2);
+  background: transparent;
   transition:
     border-color var(--dur) ease,
     background var(--dur) ease;
 }
 .site-header.is-scrolled {
   border-bottom-color: var(--line);
+  background: var(--veil);
+  backdrop-filter: blur(16px) saturate(1.2);
 }
 .site-header__inner {
   display: flex;
@@ -109,17 +110,11 @@
 }
 
 /* ---- Sections ---- */
-main {
-  counter-reset: section;
-}
 .section {
   padding-block: clamp(64px, 10vw, 136px);
-  counter-increment: section;
 }
-/* Numbered like a catalogue: "01 — Featured". */
-.section-head .eyebrow::before {
-  content: counter(section, decimal-leading-zero) ' — ';
-  color: var(--accent);
+.section-head .eyebrow {
+  display: none;
 }
 .section + .section {
   border-top: 1px solid var(--line);
