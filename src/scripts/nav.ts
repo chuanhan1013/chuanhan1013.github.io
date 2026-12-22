@@ -28,7 +28,7 @@ export function initNav(): void {
       // The bar takes the colour of what is under it.
       const under = blue.some((el) => {
         const box = el.getBoundingClientRect();
-        return box.top <= 30 && box.bottom > 30;
+        return box.top <= header.offsetHeight + 1 && box.bottom > 30;
       });
       // While the page moves through the name, the pinned area fills with blue at the end.
       const through = !!pin && pin.offsetTop >= innerHeight * 0.66 && pin.getBoundingClientRect().bottom > 30;

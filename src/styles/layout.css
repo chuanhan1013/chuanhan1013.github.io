@@ -16,6 +16,10 @@
   background: var(--veil);
   backdrop-filter: blur(16px) saturate(1.2);
 }
+/* Set by nav.ts while blue is under the bar. */
+.site-header.theme-blue {
+  background: var(--paper);
+}
 .site-header__inner {
   display: flex;
   align-items: center;
