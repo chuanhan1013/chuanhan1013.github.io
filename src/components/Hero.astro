@@ -3,29 +3,20 @@ import { hero, person, profile } from '@/data/site';
 import { iconUrl } from '@/lib/icons';
 ---
 
-<section id="about" class="hero theme-dark" aria-labelledby="hero-title">
+<section id="about" class="hero theme-dark" aria-labelledby="hero-title" data-act="avoid">
+  <!-- Still picture of the opening pose; the live arm (src/arm) takes over where it can run. -->
+  <picture class="hero__still" aria-hidden="true">
+    <source media="(max-width: 839px)" srcset={hero.live.posterNarrow} />
+    <img src={hero.live.poster} alt="" width="1600" height="1000" fetchpriority="high" />
+  </picture>
   <div class="container hero__inner">
-    <p class="eyebrow rise" style="--i:0">
-      {hero.eyebrow}
-    </p>
-    <!-- The film is anchored to the name so the two stay aligned at every width. -->
-    <div class="hero__stage">
-      <div class="hero__film" aria-hidden="true">
-        <video
-          class="card-clip"
-          muted
-          loop
-          playsinline
-          preload="none"
-          poster={hero.film.poster}
-          data-src={hero.film.src}
-        ></video>
-      </div>
+    <div class="hero__copy">
+      <p class="eyebrow rise" style="--i:0">
+        {hero.eyebrow}
+      </p>
       <h1 id="hero-title" class="hero__name rise" style="--i:1">
         {person.name}
       </h1>
-    </div>
-    <div class="hero__copy">
       <p class="hero__tagline rise" style="--i:2">
         {hero.tagline}
       </p>
@@ -53,6 +44,18 @@ import { iconUrl } from '@/lib/icons';
     </div>
   </div>
   <div class="container hero__foot rise" style="--i:4">
+    <div class="hero__live" data-live-controls hidden>
+      <p>
+        <span class="hero__hint hero__hint--mouse">{hero.live.hint}</span>
+        <span class="hero__hint hero__hint--touch">{hero.live.hintTouch}</span>
+      </p>
+      <button type="button" aria-pressed="false" data-xray>
+        Collision model
+      </button>
+      <button type="button" aria-pressed="false" data-pause>
+        Pause
+      </button>
+    </div>
     <dl class="hero__facts">
       {hero.facts.map((fact) => (
         <div class:list={{ 'is-live': fact.live }}>
@@ -61,8 +64,5 @@ import { iconUrl } from '@/lib/icons';
         </div>
       ))}
     </dl>
-    <a class="hero__film-note" href={hero.film.href}>
-      {hero.film.note} <span aria-hidden="true">→</span>
-    </a>
   </div>
 </section>

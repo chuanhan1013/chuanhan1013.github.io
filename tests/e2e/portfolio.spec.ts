@@ -1,24 +1,23 @@
 import { expect, scrollThrough, test } from './fixtures';
 
+const EGG_PAGE = '/projects/visual-thermal-fertility.html';
 const EGG = 'Multimodal Visual–Thermal Fertility Detection media';
 
 test.describe('home page', () => {
   test('renders every section without runtime or network errors', async ({ page, pageErrors }) => {
     await page.goto('/');
     await expect(page).toHaveTitle('Chuan-Han Li — Robotics & Embodied AI');
-    for (const id of ['about', 'research', 'projects', 'experience', 'education']) {
+    for (const id of ['about', 'research', 'projects', 'experience', 'education', 'contact']) {
       await expect(page.locator(`section#${id}`)).toBeAttached();
     }
     await scrollThrough(page);
     expect(pageErrors).toEqual([]);
   });
 
-  test('every card links to a working project page', async ({ page, request }) => {
+  test('every entry links to a working project page', async ({ page, request }) => {
     await page.goto('/');
-    const links = await page.$$eval('.research-card h3 a, .project-card h3 a', (as) =>
-      as.map((a) => a.getAttribute('href') ?? ''),
-    );
-    expect(links.length).toBeGreaterThanOrEqual(10);
+    const links = await page.$$eval('.work-row h3 a', (as) => as.map((a) => a.getAttribute('href') ?? ''));
+    expect(links.length).toBe(12);
     expect(new Set(links).size).toBe(links.length);
     for (const href of links) {
       expect(href).toMatch(/^\/projects\/[\w-]+\.html$/);
@@ -26,20 +25,14 @@ test.describe('home page', () => {
     }
   });
 
-  test('category filter shows only matching projects and can be reset', async ({ page }) => {
+  test('the project index jumps to every project entry', async ({ page }) => {
     await page.goto('/');
-    const grid = page.locator('[data-project-grid] > li');
-    const total = await grid.count();
-    const chip = page.locator('[data-filter] button[data-category="humanoids"]');
-    const expected = Number(await chip.locator('.count').textContent());
-    await chip.click();
-    await expect(chip).toHaveAttribute('aria-pressed', 'true');
-    await expect(grid.filter({ visible: true })).toHaveCount(expected);
-    for (const item of await grid.filter({ visible: true }).all()) {
-      await expect(item).toHaveAttribute('data-categories', /\bhumanoids\b/);
+    const index = page.getByRole('navigation', { name: 'All projects' }).getByRole('link');
+    await expect(index).toHaveCount(await page.locator('#projects .work-row').count());
+    for (const link of await index.all()) {
+      const target = page.locator((await link.getAttribute('href')) ?? '');
+      await expect(target.locator('h3')).toHaveText(await link.innerText());
     }
-    await page.locator('[data-filter] button[data-category="all"]').click();
-    await expect(grid.filter({ visible: true })).toHaveCount(total);
   });
 
   test('in-page navigation targets exist and the CV link works', async ({ page, isMobile }) => {
@@ -58,9 +51,7 @@ test.describe('home page', () => {
 test.describe('project pages', () => {
   test('load all media and link to neighbours', async ({ page, request, pageErrors }) => {
     await page.goto('/');
-    const pages = await page.$$eval('.research-card h3 a, .project-card h3 a', (as) =>
-      as.map((a) => a.getAttribute('href') ?? ''),
-    );
+    const pages = await page.$$eval('.work-row h3 a', (as) => as.map((a) => a.getAttribute('href') ?? ''));
     for (const href of pages) {
       await page.goto(href);
       await expect(page.locator('h1')).toBeVisible();
@@ -109,7 +100,7 @@ test('no horizontal overflow on any page type', async ({ page }) => {
 
 test.describe('carousel', () => {
   test('next/prev/dots cycle slides, lazy-load images and keep hidden slides inert', async ({ page }) => {
-    await page.goto('/');
+    await page.goto(EGG_PAGE);
     const carousel = page.getByRole('region', { name: EGG });
     await carousel.scrollIntoViewIfNeeded();
     const slides = carousel.locator('.gallery__slide');
@@ -137,7 +128,7 @@ test.describe('carousel', () => {
   });
 
   test('the cross-page transition name follows the visible slide', async ({ page }) => {
-    await page.goto('/');
+    await page.goto(EGG_PAGE);
     const carousel = page.getByRole('region', { name: EGG });
     const name = await carousel.getAttribute('data-vt-name');
     expect(name).toBeTruthy();
@@ -150,7 +141,7 @@ test.describe('carousel', () => {
 
   test('horizontal swipes change slides; vertical scrolling gestures do not', async ({ page, isMobile }) => {
     test.skip(!isMobile, 'touch gestures');
-    await page.goto('/');
+    await page.goto(EGG_PAGE);
     const carousel = page.getByRole('region', { name: EGG });
     await carousel.scrollIntoViewIfNeeded();
     const swipe = (dx: number, dy: number) =>
@@ -180,7 +171,7 @@ test.describe('carousel', () => {
 
 test.describe('lightbox', () => {
   test('opens from a gallery image, navigates, and closes with focus restored', async ({ page }) => {
-    await page.goto('/');
+    await page.goto(EGG_PAGE);
     const carousel = page.getByRole('region', { name: EGG });
     await carousel.scrollIntoViewIfNeeded();
     const first = carousel.locator('.gallery__slide.is-active img');
@@ -219,7 +210,7 @@ test.describe('lightbox', () => {
   });
 
   test('keeps keyboard focus inside the open dialog', async ({ page }) => {
-    await page.goto('/');
+    await page.goto(EGG_PAGE);
     const carousel = page.getByRole('region', { name: EGG });
     await carousel.scrollIntoViewIfNeeded();
     await carousel.locator('.gallery__slide.is-active img').dispatchEvent('click');
@@ -306,10 +297,10 @@ test.describe('mobile navigation', () => {
   });
 });
 
-test.describe('card clips', () => {
+test.describe('work clips without the live arm', () => {
   test('load only when scrolled into view, then play', async ({ page }) => {
     await page.goto('/');
-    const clip = page.locator('.project-card video.card-clip').first();
+    const clip = page.locator('.work-row video.card-clip').first();
     await expect(clip).toHaveAttribute('data-src', /\.mp4$/);
     expect(await clip.evaluate((v: HTMLVideoElement) => v.getAttribute('src'))).toBeNull();
     await clip.scrollIntoViewIfNeeded();
@@ -320,7 +311,7 @@ test.describe('card clips', () => {
     const context = await browser.newContext({ reducedMotion: 'reduce' });
     const page = await context.newPage();
     await page.goto('/');
-    const clip = page.locator('.project-card video.card-clip').first();
+    const clip = page.locator('.work-row video.card-clip').first();
     await clip.scrollIntoViewIfNeeded();
     await page.waitForTimeout(500);
     expect(await clip.evaluate((v: HTMLVideoElement) => v.getAttribute('src'))).toBeNull();
@@ -338,44 +329,4 @@ test('every page declares a social preview image that exists', async ({ page, re
     expect(local.ok()).toBe(true);
     await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute('content', 'summary_large_image');
   }
-});
-
-test.describe('hero name', () => {
-  test('letters make way for the arm on wide screens and keep the accessible name', async ({
-    page,
-    isMobile,
-  }) => {
-    await page.goto('/');
-    const name = page.locator('.hero__name');
-    if (isMobile) {
-      // The film sits above the text on narrow screens, so the name stays plain text.
-      await expect(name.locator('.hero__ch')).toHaveCount(0);
-      await expect(name).toHaveText('Chuan-Han Li');
-      return;
-    }
-    await expect(name).toHaveAttribute('aria-label', 'Chuan-Han Li');
-    await expect(name.locator('.hero__ch')).toHaveCount('Chuan-Han Li'.length);
-    // Within one loop of the film, the hand passes the text and at least one letter moves.
-    await expect
-      .poll(
-        () =>
-          name
-            .locator('.hero__ch')
-            .evaluateAll((els) => els.some((el) => (el as HTMLElement).style.transform)),
-        { timeout: 12_000 },
-      )
-      .toBe(true);
-  });
-
-  test('stays plain text with reduced motion', async ({ browser }) => {
-    const context = await browser.newContext({
-      reducedMotion: 'reduce',
-      viewport: { width: 1280, height: 800 },
-    });
-    const page = await context.newPage();
-    await page.goto('/');
-    await expect(page.locator('.hero__name .hero__ch')).toHaveCount(0);
-    await expect(page.locator('.hero__name')).toHaveText('Chuan-Han Li');
-    await context.close();
-  });
 });

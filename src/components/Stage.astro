@@ -1,0 +1,12 @@
+---
+import { hero } from '@/data/site';
+---
+
+<!-- Decorative: everything the arm shows is also text and links in the page. -->
+<div class="stage" aria-hidden="true" data-stage data-model={hero.live.model}>
+  <canvas></canvas>
+  <svg class="stage__gap">
+    <line></line>
+  </svg>
+  <span class="stage__distance"></span>
+</div>

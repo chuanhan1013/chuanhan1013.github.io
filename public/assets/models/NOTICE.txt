@@ -1,0 +1,8 @@
+fr3.glb
+
+Franka FR3 visual meshes from MuJoCo Menagerie (franka_fr3),
+https://github.com/google-deepmind/mujoco_menagerie
+commit 3f2a8cf4ae915716b7658bf0508d3ac7dc1f6a5f, Apache License 2.0 (see fr3-LICENSE.txt).
+
+Changes: the OBJ meshes were merged per link, simplified from about 230,000 to about 30,000 triangles,
+given new normals, compressed (meshopt) and packed into one glTF binary. Colours are set by the page.

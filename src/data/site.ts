@@ -17,7 +17,7 @@ export const seo = {
     'Chuan-Han Li — Robotics, embodied AI, motion planning, multimodal perception, and reliable autonomy.',
   ogDescription:
     'Research and engineering portfolio in robotics, embodied AI, motion planning, multimodal perception, and AI engineering.',
-  themeColor: '#f7f9fc',
+  themeColor: '#0a0a0b',
 } as const;
 
 export const nav: Link[] = [
@@ -51,13 +51,19 @@ export const hero = {
     { term: 'Based in', value: person.location },
     { term: 'Open to', value: 'Robotics, embodied AI and research engineering roles', live: true },
   ] as { term: string; value: string; live?: boolean }[],
-  /** Background film: an illustration of the research theme, labelled as such on the page. */
-  film: {
-    src: '/assets/media/dynur/arm-studio.mp4',
-    poster: '/assets/media/dynur/arm-studio-poster.webp',
-    note: 'Illustration · whole-arm avoidance',
-    href: '/projects/dynamic-manipulator-planning.html',
+  /** The live arm behind the page (src/arm). It is a demo, not the research method. */
+  live: {
+    model: '/assets/models/fr3.glb',
+    poster: '/assets/media/stage/hero.webp',
+    posterNarrow: '/assets/media/stage/hero-narrow.webp',
+    hint: 'Live demo with a simple controller. Move the ball, the arm keeps clear.',
+    hintTouch: 'Live demo with a simple controller. Tap to move the ball.',
   },
+};
+
+export const contact = {
+  title: 'Get in touch',
+  text: 'Based in Singapore. Open to robotics, embodied AI and research engineering roles.',
 };
 
 export const footer = {

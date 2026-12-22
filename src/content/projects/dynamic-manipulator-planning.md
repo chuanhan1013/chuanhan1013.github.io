@@ -21,6 +21,12 @@ note: >-
   unpublished results are not shown.
 media:
   badge: NUS ARC · Ongoing
+  card:
+    src: /assets/media/dynur/franka-lab.webp
+    alt: >-
+      Photo of the 7-DoF Franka Research 3 arm with its parallel gripper on a bench in the Advanced Robotics
+      Centre lab at NUS
+    fit: cover
   items:
     - src: /assets/media/dynur/arm-avoidance.mp4
       poster: /assets/media/dynur/arm-avoidance-poster.webp

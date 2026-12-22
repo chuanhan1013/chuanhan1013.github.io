@@ -1,0 +1,30 @@
+---
+import { contact, person, profile } from '@/data/site';
+---
+
+<section id="contact" class="contact theme-dark" aria-labelledby="contact-title" data-act="follow">
+  <div class="container contact__inner">
+    <h2 id="contact-title" class="eyebrow">
+      {contact.title}
+    </h2>
+    <p class="contact__mail">
+      <a href={`mailto:${person.email}`}>
+        {person.email.split('@')[0]}
+        <wbr />@{person.email.split('@')[1]}
+      </a>
+    </p>
+    <p class="contact__text">{contact.text}</p>
+    <div class="hero__actions">
+      <a class="button button--primary" href="/cv.html">
+        Curriculum vitae
+      </a>
+      {profile.links
+        .filter((link) => link.icon !== 'mail')
+        .map((link) => (
+          <a class="button" href={link.href} target="_blank" rel="noreferrer">
+            {link.label}
+          </a>
+        ))}
+    </div>
+  </div>
+</section>
