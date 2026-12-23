@@ -36,8 +36,10 @@
     "eslint-plugin-astro": "3.2.1",
     "globals": "17.14.0",
     "html-validate": "11.18.0",
+    "meshoptimizer": "^1.1.1",
     "prettier": "3.9.10",
     "prettier-plugin-astro": "1.1.2",
+    "sharp": "^0.35.5",
     "typescript": "6.0.3",
     "typescript-eslint": "8.72.1",
     "yaml": "2.9.1"

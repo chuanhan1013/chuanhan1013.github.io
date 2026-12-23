@@ -12,7 +12,7 @@ order: 45
 status: completed
 period: Fall 2026
 context: EE5112 Human–Robot Interaction · NUS
-team: Team of 3 · Tasks 4–5
+team: Team of 3 · scene, tuning and orientation cost
 summary: >-
   Designed a cluttered "carry a cup over a wall" scene in which the template STOMP planner fails on
   every seed, tuned it to 10/10 collision-free plans, and added an end-effector orientation cost
