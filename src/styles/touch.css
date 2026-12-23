@@ -4,8 +4,7 @@
   .site-footer a,
   .back-link,
   .text-link,
-  .hero__film-note,
-  .filter button,
+  .work__pause,
   .gallery__dot {
     min-height: 44px;
   }

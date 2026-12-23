@@ -1,5 +1,5 @@
 /**
- * Project categories, in the order their filter chips appear on the home page.
+ * Project categories.
  * To add a category: add a key here, then use it in a project's `categories` list.
  * Categories with no projects are hidden automatically.
  */

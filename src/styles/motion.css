@@ -49,20 +49,6 @@
     }
   }
 
-  /* ---- Timeline rail draws itself while the section scrolls through. ---- */
-  @supports (animation-timeline: view()) {
-    .timeline::before {
-      animation: draw-rail linear both;
-      animation-timeline: view();
-      animation-range: entry 0% cover 55%;
-    }
-    @keyframes draw-rail {
-      from {
-        transform: scaleY(0);
-      }
-    }
-  }
-
   /* ---- Cross-page transitions between the home page and project pages. ---- */
   @view-transition {
     navigation: auto;

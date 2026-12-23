@@ -3,62 +3,40 @@ import AwardStrip from '@/components/AwardStrip.astro';
 import Contact from '@/components/Contact.astro';
 import EducationCard from '@/components/EducationCard.astro';
 import Hero from '@/components/Hero.astro';
-import SectionHead from '@/components/SectionHead.astro';
-import SkillGroup from '@/components/SkillGroup.astro';
+import SkillTable from '@/components/SkillTable.astro';
 import Timeline from '@/components/Timeline.astro';
-import WorkRow from '@/components/WorkRow.astro';
+import WorkIndex from '@/components/WorkIndex.astro';
 import { awards, education, skills } from '@/data/education';
 import { experience } from '@/data/experience';
 import SiteLayout from '@/layouts/SiteLayout.astro';
 import { getAllProjects } from '@/lib/projects';
 
-const all = await getAllProjects();
-const research = all.filter((p) => p.data.kind === 'research');
-const projects = all.filter((p) => p.data.kind === 'project');
+const entries = await getAllProjects();
 ---
 
 <SiteLayout home>
   <div id="top"></div>
-  <Hero projects={projects} />
+  <Hero projects={entries.filter((p) => p.data.kind === 'project')} />
+  <WorkIndex entries={entries} />
 
-  <section id="research" class="work theme-blue" aria-labelledby="research-title">
-    <h2 id="research-title">Research</h2>
-    {research.map((entry) => (
-      <WorkRow entry={entry} />
-    ))}
-  </section>
-
-  <section id="projects" class="work theme-blue" aria-labelledby="projects-title">
-    <h2 id="projects-title">Projects</h2>
-    {projects.map((entry) => (
-      <WorkRow entry={entry} />
-    ))}
-  </section>
-  <div class="preview" aria-hidden="true" data-preview></div>
-
-  <section id="experience" class="section" aria-labelledby="experience-title">
-    <div class="container">
-      <SectionHead id="experience" eyebrow="Background" title="Experience" />
+  <div class="container background">
+    <section id="experience" aria-labelledby="experience-title">
+      <h2 id="experience-title">Experience</h2>
       <Timeline entries={experience} />
-    </div>
-  </section>
-
-  <section id="education" class="section" aria-labelledby="education-title">
-    <div class="container">
-      <SectionHead id="education" eyebrow="Education" title="Education & Skills" />
-      <div class="education-grid">
-        {education.map((entry) => (
-          <EducationCard entry={entry} />
-        ))}
-      </div>
-      <div class="skills">
-        {skills.map((group) => (
-          <SkillGroup group={group} />
-        ))}
-      </div>
+    </section>
+    <section id="education" aria-labelledby="education-title">
+      <h2 id="education-title">Education</h2>
+      {education.map((entry) => (
+        <EducationCard entry={entry} />
+      ))}
+      <h3 class="awards-title">Awards</h3>
       <AwardStrip awards={awards} />
-    </div>
-  </section>
+    </section>
+    <section id="skills" class="background__wide" aria-labelledby="skills-title">
+      <h2 id="skills-title">Skills</h2>
+      <SkillTable groups={skills} />
+    </section>
+  </div>
 
   <Contact />
 </SiteLayout>

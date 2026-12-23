@@ -1,6 +1,11 @@
 ---
 title: Multimodal Visual–Thermal Fertility Detection
 blurb: Classifies duck-egg fertility by fusing visible and thermal images.
+glance:
+  name: Egg Fertility Detection
+  what: Visible and thermal image fusion
+  value: '~93%'
+  note: accuracy
 kind: research
 categories: [perception]
 order: 20

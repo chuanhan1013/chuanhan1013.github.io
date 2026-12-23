@@ -1,0 +1,65 @@
+---
+import { stillOf } from '@/lib/media';
+import { coverOf, type ProjectEntry } from '@/lib/projects';
+import WorkRow from './WorkRow.astro';
+
+/** All work on one screen: the list on the left, footage of the chosen entry on the right. */
+interface Props {
+  entries: ProjectEntry[];
+}
+
+const { entries } = Astro.props;
+const groups = [
+  { id: 'research', title: 'Research', rows: entries.filter((p) => p.data.kind === 'research') },
+  { id: 'all-projects', title: 'Projects', rows: entries.filter((p) => p.data.kind === 'project') },
+];
+const [first] = entries;
+---
+
+<section id="projects" class="work theme-blue" aria-labelledby="projects-title">
+  <div class="container work__grid">
+    <div class="work__list">
+      <div class="work__head">
+        <h2 id="projects-title">Research &amp; Projects</h2>
+        <button type="button" class="work__pause" data-tour hidden>
+          Pause preview
+        </button>
+      </div>
+      {groups.map((group) => (
+        <div class="work__group" id={group.id}>
+          <h3 class="eyebrow">{group.title}</h3>
+          <ul>
+            {group.rows.map((entry) => (
+              <WorkRow entry={entry} />
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
+
+    <!-- A bigger look at the chosen line. The same words are on its project page. -->
+    <div class="viewer" aria-hidden="true" data-viewer>
+      <div class="viewer__frame">
+        {first && <img src={stillOf(coverOf(first))} alt="" loading="lazy" decoding="async" />}
+        <video muted loop playsinline preload="none"></video>
+      </div>
+      <div class="viewer__captions">
+        {entries.map((entry, i) => {
+          const p = entry.data;
+          const headline = p.results?.[0];
+          return (
+            <div class:list={['viewer__caption', { 'is-active': i === 0 }]} data-caption={entry.id}>
+              <p class="viewer__blurb">{p.blurb ?? p.summary}</p>
+              {headline && (
+                <p>
+                  <b>{headline.value}</b> {p.headlineLabel ?? headline.label}
+                </p>
+              )}
+              <p>{[p.team ?? p.context.split(' · ')[0], p.period].join(' · ')}</p>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  </div>
+</section>

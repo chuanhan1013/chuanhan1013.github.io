@@ -2,6 +2,10 @@
 title: Safe LLM-to-Simulation Pipeline for the Unitree G1
 shortTitle: G1 Safe Pipeline
 blurb: 'An LLM drafts the robot model; deterministic checks gate every motion before it reaches the simulated G1.'
+glance:
+  what: Safety gate for LLM-driven motion
+  value: '20 / 20'
+  note: 'trials, sim'
 headlineLabel: live end-to-end trials with the LLM in the loop
 kind: project
 categories: [humanoids]

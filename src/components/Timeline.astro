@@ -11,7 +11,7 @@ const { entries } = Astro.props;
 
 <ol class="timeline">
   {entries.map((entry) => (
-    <li class:list={['timeline__item', 'reveal', { 'timeline__item--featured': entry.featured }]}>
+    <li class="timeline__item reveal">
       <div class="timeline__when">
         {/* each date range stays on one line */}
         {entry.when.split(' · ').map((range, i) => (

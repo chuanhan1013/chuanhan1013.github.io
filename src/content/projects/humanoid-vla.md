@@ -2,6 +2,10 @@
 title: Language-Guided Humanoid Manipulation in MuJoCo
 shortTitle: Humanoid Manipulation
 blurb: A simulated G1 humanoid follows English or Chinese instructions to find, pick up and place objects.
+glance:
+  what: G1 follows English or Chinese text
+  value: '24 / 24'
+  note: 'tasks, sim'
 headlineLabel: end-to-end tasks completed in the final test batch (simulation)
 kind: project
 categories: [humanoids, perception]

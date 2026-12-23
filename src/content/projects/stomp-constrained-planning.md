@@ -2,6 +2,10 @@
 title: Orientation-Constrained STOMP Planning for a UR5e
 shortTitle: Constrained STOMP
 blurb: Tuned a STOMP motion planner so a robot arm carries a cup over a wall without collisions or tilting it.
+glance:
+  what: Arm carries a cup without tilting it
+  value: '10 / 10'
+  note: collision-free
 kind: project
 categories: [motion-planning]
 order: 45

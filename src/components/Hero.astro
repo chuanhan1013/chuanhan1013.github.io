@@ -63,12 +63,15 @@ const parts = ['Chuan-', 'Han', 'Li'].map((part) =>
     <div class="hero__below hero__fade">
       <div class="rise" style="--i:3">
         <p class="hero__tagline">{hero.tagline}</p>
+        <p class="hero__open">
+          {hero.openTo} · {person.location}
+        </p>
         <div class="hero__actions">
           <a class="button button--primary" href="#projects">
             View projects
           </a>
           <a class="button" href="/cv.html">
-            Curriculum vitae
+            CV
           </a>
           <span class="hero__links">
             {profile.links.map((link) => (
@@ -85,14 +88,18 @@ const parts = ['Chuan-', 'Han', 'Li'].map((part) =>
           </span>
         </div>
       </div>
-      <dl class="hero__facts rise" style="--i:4">
-        {hero.facts.map((fact) => (
-          <div class:list={{ 'is-live': fact.live }}>
-            <dt>{fact.term}</dt>
-            <dd>{fact.value}</dd>
-          </div>
+      <ul class="hero__background rise" style="--i:4" aria-label="Background">
+        {hero.background.map((item) => (
+          <li>
+            <a href={item.href}>
+              <img src={item.logo} alt="" width="64" height="40" />
+              <strong>{item.role}</strong>
+              <span>{item.org}</span>
+              <span>{item.when}</span>
+            </a>
+          </li>
         ))}
-      </dl>
+      </ul>
     </div>
     <!-- Names the project behind the letter that is lit up. -->
     <p class="hero__caption hero__fade" aria-hidden="true" data-caption></p>

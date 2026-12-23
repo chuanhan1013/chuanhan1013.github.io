@@ -52,12 +52,10 @@ body:has([data-windows]) {
 }
 .hero__below {
   display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
-  align-items: end;
-  gap: 32px clamp(32px, 6vw, 96px);
+  gap: clamp(24px, 4svh, 40px);
 }
 .hero__tagline {
-  max-width: 21em;
+  max-width: 34em;
   margin: 0;
   color: var(--ink);
   font-size: clamp(var(--fs-xl), 2vw, 1.875rem);
@@ -84,31 +82,66 @@ body:has([data-windows]) {
   width: 18px;
   height: 18px;
 }
-.hero__facts {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px 32px;
-  margin: 0;
-}
-.hero__facts dt {
+.hero__open {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--muted);
-  font-size: var(--fs-sm);
+  align-items: baseline;
+  gap: 12px;
+  margin: 16px 0 0;
+  color: var(--text);
+  font-size: var(--fs-md);
+  line-height: 1.5;
 }
-.hero__facts .is-live dt::before {
+.hero__open::before {
   content: '';
+  flex: none;
   width: 7px;
   height: 7px;
+  margin-left: 4px;
   border-radius: 50%;
   background: var(--ok);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--ok) 20%, transparent);
+  translate: 0 -1px;
 }
-.hero__facts dd {
-  margin: 2px 0 0;
-  color: var(--ink);
+
+/* The résumé in one row: logo, role, place, dates. */
+.hero__background {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0 clamp(16px, 2.4vw, 32px);
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line-strong);
+  list-style: none;
+}
+.hero__background a {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  gap: 2px 12px;
+  padding-top: 16px;
+  color: var(--muted);
   font-size: var(--fs-sm);
-  line-height: 1.5;
+  line-height: 1.4;
+  text-decoration: none;
+}
+.hero__background img {
+  grid-row: 1 / span 3;
+  width: 56px;
+  height: 40px;
+  padding: 4px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: #fff;
+  object-fit: contain;
+}
+.hero__background strong {
+  color: var(--ink);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.hero__background a:hover strong {
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 /* The project behind the lit letter, top right. */
 .hero__caption {
@@ -136,10 +169,11 @@ body:has([data-windows]) {
   position: absolute;
 }
 
-@media (prefers-reduced-motion: no-preference) {
+/* Wide screens: the page moves through the name. Phones scroll straight on to the work. */
+@media (prefers-reduced-motion: no-preference) and (min-width: 840px) {
   /* Room to scroll while the name is pinned. */
   .has-windows .hero {
-    height: 176svh;
+    height: 150svh;
   }
   .has-windows .hero__pin {
     position: sticky;
@@ -151,6 +185,8 @@ body:has([data-windows]) {
     opacity: calc(1 - var(--zoom, 0) * 6);
     visibility: visible;
   }
+}
+@media (prefers-reduced-motion: no-preference) {
   .hero__caption.is-new {
     animation: caption-in 0.5s var(--ease-out);
   }
@@ -169,7 +205,7 @@ body:has([data-windows]) {
     font-size: min(calc((100vw - 2 * var(--gutter)) / 3.36), 26svh);
     line-height: 0.92;
   }
-  .hero__part:first-child {
+  .sr-only + .hero__part {
     display: block;
   }
   .hero__caption {
@@ -184,11 +220,39 @@ body:has([data-windows]) {
     position: relative;
   }
   .hero__below {
-    grid-template-columns: minmax(0, 1fr);
     gap: 24px;
     order: 2;
   }
-  .hero__facts {
-    gap: 12px 20px;
+  .hero__actions,
+  .hero__links {
+    gap: 8px;
+  }
+  .hero__background {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 24px;
+  }
+  .hero__background a {
+    padding-block: 12px;
+  }
+}
+@media (max-width: 599px) {
+  .hero .button:not(.button--icon) {
+    padding-inline: 16px;
+  }
+  .hero__background {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hero__background li + li {
+    border-top: 1px solid var(--line);
+  }
+  .hero__background a {
+    grid-template-columns: 56px minmax(0, 1fr) auto;
+  }
+  .hero__background img {
+    grid-row: 1 / span 2;
+  }
+  .hero__background span:last-child {
+    grid-column: 3;
+    grid-row: 1;
   }
 }
