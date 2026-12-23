@@ -382,3 +382,34 @@ test.describe('with reduced motion', () => {
     await expectOutside(page);
   });
 });
+
+test.describe('three rooms are lit, the others wake up on the way', () => {
+  const asleep = (page: Page, key: string) => page.locator(`[data-room="${key}"][data-asleep]`);
+
+  test('only those three when the visitor arrives', async ({ page }) => {
+    await page.goto('/');
+    const lit = await page.$$eval('.floor .bay:not([data-asleep])', (bays) => bays.map((bay) => bay.id));
+    expect(lit).toEqual(['astar', 'drl', 'catch']);
+  });
+
+  test('with the mouse, the keyboard, or by scrolling there on a phone', async ({ page, isMobile }) => {
+    await page.goto('/');
+    await expect(asleep(page, 'vla')).toBeAttached();
+    if (isMobile) await page.evaluate(() => window.scrollTo({ top: 3000, behavior: 'instant' }));
+    else await bay(page, 'vla').hover();
+    await expect(asleep(page, 'vla')).not.toBeAttached();
+    if (isMobile) return;
+    await expect(asleep(page, 'egg')).toBeAttached();
+    await bay(page, 'egg').focus();
+    await expect(asleep(page, 'egg')).not.toBeAttached();
+  });
+
+  test('a room leads on to a related one, and that is lit on the way back', async ({ page }) => {
+    await page.goto('/');
+    await bay(page, 'drl').click();
+    await expectInside(page, 'drl');
+    await page.locator('[data-sheet="drl"] .sheet__next').click();
+    await expectInside(page, 'avoid');
+    await expect(asleep(page, 'avoid')).not.toBeAttached();
+  });
+});

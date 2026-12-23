@@ -94,6 +94,8 @@ interface Slot {
   onStage: Framing;
   special?: View | undefined;
   lamp: { on: boolean; since: number; seen: boolean };
+  /** `now`: 0 = the light in the room is off and nothing moves (`data-asleep` on the page), 1 = on. */
+  wake: { on: boolean; since: number; now: number };
 }
 /** A camera of its own for a room, in metres. */
 export interface View {
@@ -281,6 +283,7 @@ export class Building {
           cut: Number(element.dataset['cut'] ?? 0),
         },
         lamp: { on: false, since: 9, seen: false },
+        wake: { on: !('asleep' in element.dataset), since: 9, now: 'asleep' in element.dataset ? 0 : 1 },
       });
       await pause();
     }
@@ -501,19 +504,24 @@ export class Building {
       }
       lamp.since += dt;
       // a tube light: a flash, a dip, then steady
+      const tube = (s: number) =>
+        s < 0.06 ? 1.15 : s < 0.11 ? 0.55 : mix(0.55, 1, clamp((s - 0.11) / 0.22));
       const s = lamp.since;
-      const flicker = !on ? 0 : s < 0.06 ? 1.15 : s < 0.11 ? 0.55 : mix(0.55, 1, clamp((s - 0.11) / 0.22));
+      const flicker = on ? tube(s) : 0;
+      const w = this.wake(slot, dt, tube);
       const rest = lamp.seen ? 0.3 : 0.1;
       const chosen = slot === this.inside || (slot === this.hovered && !this.inside);
-      const goal = (on ? 1.25 * flicker : rest) * (chosen ? 1.35 : this.inside ? 0.6 : 1);
-      const k = dt > 0 ? 1 - exp(-(on && s < 0.4 ? 60 : 9) * dt) : 1;
+      const goal =
+        (on ? 1.25 * flicker * mix(0.2, 1, w) : mix(0.04, rest, w)) * (chosen ? 1.35 : this.inside ? 0.6 : 1);
+      const k = dt > 0 ? 1 - exp(-((on && s < 0.4) || slot.wake.since < 0.4 ? 60 : 9) * dt) : 1;
       const { uLamp, uGlow, uDay } = room.uniforms;
       uLamp.value += (goal - uLamp.value) * k;
-      uGlow.value += ((on ? 1.05 : 0.7) * (chosen ? 1.15 : 1) - uGlow.value) * k;
+      uGlow.value += ((on ? 1.05 : 0.7) * (chosen ? 1.15 : 1) * mix(0.3, 1, w) - uGlow.value) * k;
       uDay.value
         .setRGB(1, 1, 1)
         .lerp(new Color(0.62, 0.46, 0.38), dusk)
-        .multiplyScalar(mix(1, 0.05, n));
+        .multiplyScalar(mix(1, 0.05, n))
+        .multiply(this.unlit.clone().lerp(new Color(1, 1, 1), w));
     }
     if (this.guide) {
       const { uDay, uLamp, uGlow } = this.guide.room.uniforms;
@@ -524,11 +532,25 @@ export class Building {
       uLamp.value = uGlow.value = max(n, warm * 0.8);
     }
   }
+  /** Daylight in a room whose light is off, as a share of the full one. */
+  private readonly unlit = new Color(0.3, 0.32, 0.36);
+  private wake({ element, wake, room }: Slot, dt: number, tube: (since: number) => number): number {
+    const on = !('asleep' in element.dataset);
+    if (on !== wake.on) {
+      wake.on = on;
+      wake.since = 0;
+      if (on && dt > 0) this.options.onLamp?.(room.key);
+    }
+    wake.since += dt;
+    const goal = on ? tube(wake.since) : 0;
+    wake.now += (goal - wake.now) * (dt > 0 ? 1 - exp(-(wake.since < 0.4 ? 40 : 8) * dt) : 1);
+    return wake.now;
+  }
   /** Direct sun in one room: the evening shadow takes it away from below. */
   private sunFor(slot: Slot): Sun {
     const { sun, day } = this;
     const left = step(-0.45, 0.45, (day.lineNow - slot.rect.y - slot.rect.h / 2) / slot.rect.h);
-    return { ...sun, strength: sun.strength * left };
+    return { ...sun, strength: sun.strength * left * mix(0.16, 1, min(slot.wake.now, 1)) };
   }
 
   // ---------------------------------------------------------------- views
@@ -871,7 +893,8 @@ export class Building {
       });
     };
     const act = (slot: Slot) => {
-      if (this.options.reducedMotion && !indoors.has(slot) && slot !== inside && dt > 0) return;
+      const still = this.options.reducedMotion || (!slot.wake.on && this.turn > 2);
+      if (still && !indoors.has(slot) && slot !== inside && dt > 0) return;
       if (turnOf(slot)) update(slot, dt);
     };
     // a room that has slid out of the picture hears that it was left

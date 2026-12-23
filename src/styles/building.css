@@ -195,10 +195,19 @@
   height: calc(var(--height) * 1vw);
 }
 .bay .still {
-  transition: opacity 0.32s;
+  transition:
+    opacity 0.32s,
+    filter 0.4s;
 }
 .bay.is-live .still {
   opacity: 0;
+}
+/* The light is off until somebody comes near (scripts/wake.ts). */
+.bay[data-asleep] .still {
+  filter: brightness(0.5) contrast(1.12);
+}
+.is-night .bay[data-asleep] .still {
+  filter: var(--night-picture) brightness(0.55);
 }
 .label {
   display: grid;
@@ -232,6 +241,14 @@
 .label__what {
   grid-row: 3;
   color: var(--text);
+}
+/* What a room is about is written under the three lit ones; the others tell it inside. */
+.bay:not(.bay--lit) .label__what {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 .label__result {
   grid-row: 4 / -1;
@@ -353,7 +370,8 @@
     );
     --label: calc(2 * var(--small) * 1.32 + var(--medium) * 1.25 + 15px);
     --roof: calc(var(--dock-height) + var(--sign-size) * 0.76 + 28px);
-    --av: calc(100svh - var(--roof) - 3 * var(--label) - 10px);
+    --label-low: calc(var(--small) * 1.32 + var(--medium) * 1.25 + 15px); /* floors without a lit room */
+    --av: calc(100svh - var(--roof) - 2 * var(--label) - var(--label-low) - 10px);
     --metre: calc((var(--building-width) - var(--rail) - 56px) / var(--metres));
     width: var(--building-width);
     margin-inline: auto;
@@ -446,9 +464,15 @@
     font-stretch: 95%;
     line-height: 1.32;
   }
+  .floor--low .label {
+    min-height: var(--label-low);
+  }
   .label__name {
     font-size: calc(var(--medium) + 1px);
     line-height: 1.2;
+  }
+  .bay--lit .label__name {
+    font-size: calc(var(--medium) + 4px);
   }
   .label__by {
     margin-left: 4px;

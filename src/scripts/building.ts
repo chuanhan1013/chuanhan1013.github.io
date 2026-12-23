@@ -11,6 +11,7 @@ import type { Handles } from './handles';
 import { reducedMotion, Rooms } from './rooms';
 import { DOOR, ShakeButton } from './shake-button';
 import type { Sound } from './sound';
+import { initWaking } from './wake';
 
 const root = document.documentElement;
 type Connection = { saveData?: boolean; effectiveType?: string };
@@ -96,11 +97,12 @@ export function initBuilding(): void {
   const track = dialog?.querySelector<HTMLElement>('[data-track]');
   let shake: ShakeButton | null = null;
   let handles: Handles | null = null;
+  const wake = initWaking(section);
   const rooms =
     dialog && track
       ? new Rooms(dialog, track, {
-          enter: (key) => (placeButtons(), sound?.enter(key)),
-          walk: (key, side) => (placeButtons(), sound?.walk(key, side)),
+          enter: (key) => (wake(key), placeButtons(), sound?.enter(key)),
+          walk: (key, side) => (wake(key), placeButtons(), sound?.walk(key, side)),
           leave: (key) => (placeButtons(), sound?.leave(key)),
           poke: (key) => sound?.poke(key),
         })

@@ -31,7 +31,7 @@ const { rooms } = Astro.props;
     {rooms.map((room) => (
       <>
         {room.contact && halls.map((hall) => <HallSheet hall={hall} />)}
-        <Sheet room={room} />
+        <Sheet room={room} next={rooms.find((other) => other.key === room.next)} />
       </>
     ))}
   </div>

@@ -20,10 +20,11 @@ const note = dot ? room.note?.slice(2) : room.note;
 ---
 
 <li
-  class:list={['bay', { 'bay--full': columns === 12, 'bay--narrow': columns < 5 }]}
+  class:list={['bay', { 'bay--lit': room.lit, 'bay--full': columns === 12, 'bay--narrow': columns < 5 }]}
   id={room.key}
   style={`--columns:${columns};--height:${height};--columns-tablet:${tabletColumns};--height-tablet:${tabletHeight}`}
   data-room={room.key}
+  data-asleep={room.lit ? undefined : ''}
   data-keep={room.keep.join(',')}
   data-wide={room.wide?.join(',')}
   data-cut={room.cut}

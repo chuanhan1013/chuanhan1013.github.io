@@ -16,9 +16,11 @@ import Still from './Still.astro';
 
 interface Props {
   room: Room;
+  /** The room to see next, for somebody who liked this one. */
+  next?: Room | undefined;
 }
 
-const { room } = Astro.props;
+const { room, next } = Astro.props;
 const project = room.entry?.data;
 const cover = room.entry && coverOf(room.entry);
 /** Only where the picture could be taken for something else. */
@@ -137,6 +139,18 @@ const id = `room-${room.key}`;
           </a>
         ))}
       </div>
+    )}
+    {next && (
+      <a class="sheet__next" href={next.href} data-enter={next.key}>
+        <span class="window">
+          <Still room={next} />
+        </span>
+        <span>
+          See next
+          <b>{next.name}</b>
+          {next.what}
+        </span>
+      </a>
     )}
   </div>
 </section>

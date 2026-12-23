@@ -25,7 +25,7 @@ const surfaces: { what: string; path: string; ranks: Ranks; wall?: boolean }[] =
     ranks: {
       name: '.bay .label__name',
       figure: '.bay .label__result b',
-      text: '.bay .label__what',
+      text: '.bay--lit .label__what', // the others are for screen readers only
       quiet: '.bay .label__by, .bay .label__result span',
     },
   },

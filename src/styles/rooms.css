@@ -165,6 +165,28 @@ html:not(.is-live) .rooms {
   flex-wrap: wrap;
   gap: 8px;
 }
+/* Where to go from here: a small window and a name. */
+.sheet__next {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 18px;
+  text-decoration: none;
+}
+.sheet__next .window {
+  height: 60px;
+}
+.sheet__next b {
+  display: block;
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 20px;
+}
 /* The footage is small beside the title until somebody enlarges it (scripts/footage.ts). */
 .sheet__footage {
   scroll-margin: 16px 0 calc(var(--dock-height) + 28px + env(safe-area-inset-bottom));
