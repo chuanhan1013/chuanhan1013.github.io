@@ -4,32 +4,44 @@
  * note, low on the lowest floor and high under the roof. This module and its files are loaded with
  * the first click on the switch.
  *
- * Recordings, all CC0: marimba and vibraphone from the Versilian Community Sample Library, plucked
- * bass from VSCO 2 Community Edition. Eight notes, 100 KB; in between, a note is played a little
- * faster or slower.
+ * Recordings, all CC0: marimba from the Versilian Community Sample Library; cellos and upright piano
+ * (recorded by Simon Dalzell, Ivy Audio) from VSCO 2 Community Edition. Sixteen notes, 350 KB; in
+ * between, a note is played a little faster or slower.
  */
 import type { ShakeEvent } from '../building/handshake';
 import { Music, type Voice } from './music';
 
 const BASE = '/assets/sound/';
-/** The recorded notes, as MIDI numbers (one is a little sharp). */
+/** The recorded notes, as MIDI numbers. */
 const SAMPLES: [voice: Voice, file: string, note: number][] = [
   ['marimba', 'marimba-g3', 55],
   ['marimba', 'marimba-f4', 65],
   ['marimba', 'marimba-c5', 72],
   ['marimba', 'marimba-g5', 79],
-  ['vibes', 'vibes-g4', 67],
-  ['vibes', 'vibes-d5', 74],
-  ['vibes', 'vibes-a5', 81],
-  ['bass', 'bass-d2', 38],
-  ['bass', 'bass-a2', 45.39],
+  ['piano', 'piano-f2', 41],
+  ['piano', 'piano-cs3', 49],
+  ['piano', 'piano-a3', 57],
+  ['piano', 'piano-cs4', 61],
+  ['piano', 'piano-f4', 65],
+  ['piano', 'piano-a4', 69],
+  ['piano', 'piano-cs5', 73],
+  ['cello', 'cello-e2', 40],
+  ['cello', 'cello-b2', 47],
+  ['cello', 'cello-f3', 53],
+  ['cello', 'cello-c4', 60],
+  ['cello', 'cello-e4', 64],
 ];
+/** How a held note begins and ends, in seconds. Marimba notes die away by themselves. */
+const TOUCH: Partial<Record<Voice, [begin: number, end: number]>> = {
+  piano: [0, 0.16],
+  cello: [0.12, 0.22],
+};
 const SCALE = [0, 2, 4, 7, 9];
 const LOWEST = 50; // D3
 const note = (step: number) => LOWEST + 12 * Math.floor(step / 5) + (SCALE[step % 5] ?? 0);
 const level = (decibels: number) => 10 ** (decibels / 20);
 /** How loud the music is on the page, and beside the sounds of a room, in decibels. */
-const MUSIC = { page: 2, room: -4 };
+const MUSIC = { page: 6, room: 0 };
 /** D major, for the handshake. */
 const STROKES = [69, 71, 74];
 const CHORD = [62, 69, 78, 86];
@@ -71,7 +83,8 @@ export class Sound {
     this.echo(this.band, out);
     this.music = new Music(
       () => context.currentTime,
-      (voice, midi, decibels, at, pan) => this.strike(voice, midi, decibels, at, pan, this.band),
+      (voice, midi, decibels, at, pan, length) =>
+        this.strike(voice, midi, decibels, at, pan, this.band, length),
     );
     document.addEventListener('visibilitychange', () => this.fade());
   }
@@ -130,15 +143,33 @@ export class Sound {
   private play(midi: number, decibels: number, delay = 0, pan = 0): void {
     if (this.on) this.strike('marimba', midi, decibels, this.context.currentTime + delay, pan, this.out);
   }
-  private strike(voice: Voice, midi: number, db: number, at: number, pan: number, to: AudioNode): void {
+  private strike(
+    voice: Voice,
+    midi: number,
+    decibels: number,
+    at: number,
+    pan: number,
+    to: AudioNode,
+    length = 0,
+  ): void {
     const own = this.samples.filter((sample) => sample.voice === voice);
     const nearest = own.sort((a, b) => Math.abs(a.note - midi) - Math.abs(b.note - midi))[0];
     if (!nearest) return;
     const source = this.context.createBufferSource();
     source.buffer = nearest.buffer;
     source.playbackRate.value = 2 ** ((midi - nearest.note) / 12);
-    source.connect(this.channel(db, pan, to));
+    const channel = this.channel(decibels, pan, to);
+    source.connect(channel);
     source.start(at);
+    const touch = TOUCH[voice];
+    if (!touch) return;
+    const [begin, end] = touch;
+    if (begin) {
+      channel.gain.setValueAtTime(0, at);
+      channel.gain.linearRampToValueAtTime(level(decibels), at + begin);
+    }
+    channel.gain.setTargetAtTime(0, at + length, end);
+    source.stop(at + length + end * 6);
   }
   private channel(decibels: number, pan: number, to: AudioNode = this.out): GainNode {
     const gain = this.context.createGain();
