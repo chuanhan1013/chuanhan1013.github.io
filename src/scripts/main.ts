@@ -1,22 +1,21 @@
 /** Client entry point shared by all portfolio pages. */
+import { initBuilding } from './building';
 import { initCarousels } from './carousel';
-import { initFilter } from './filter';
-import { initHeroAvoid } from './hero-avoid';
+import { initDirectory } from './directory';
+import { initFootage } from './footage';
 import { initLightbox } from './lightbox';
-import { initNav } from './nav';
-import { initReveal } from './reveal';
-import { initCardClips, initVideos } from './video';
+import { initPlace } from './place';
+import { initVideos } from './video';
 
 // Each feature initialises independently, so a failure in one cannot disable the others.
 for (const init of [
-  initNav,
+  initPlace,
+  initDirectory,
+  initFootage,
   initCarousels,
   initLightbox,
-  initFilter,
-  initReveal,
   initVideos,
-  initCardClips,
-  initHeroAvoid,
+  initBuilding,
 ]) {
   try {
     init();

@@ -1,6 +1,5 @@
 /** Helpers for the `projects` content collection, shared by pages and components. */
 import { getCollection, type CollectionEntry } from 'astro:content';
-import { categories, type CategoryKey } from '@/data/categories';
 import type { MediaItem } from '@/data/schemas';
 
 export type ProjectEntry = CollectionEntry<'projects'>;
@@ -18,20 +17,6 @@ export async function getAllProjects(): Promise<ProjectEntry[]> {
 
 export const projectUrl = (entry: ProjectEntry) => `/projects/${entry.id}.html`;
 
-/** Categories that have at least one project, in the configured order, with counts. */
-export function usedCategories(entries: ProjectEntry[]) {
-  return (Object.keys(categories) as CategoryKey[])
-    .map((key) => ({
-      key,
-      ...categories[key],
-      count: entries.filter((e) => e.data.categories.includes(key)).length,
-    }))
-    .filter((c) => c.count > 0);
-}
-
-/** The image used on cards: the first gallery item. */
+/** The footage shown in the project's room. */
 export const coverOf = (entry: ProjectEntry): MediaItem =>
   entry.data.media.card ?? (entry.data.media.items[0] as MediaItem);
-
-/** Unique, CSS-safe view-transition names linking a card to its detail page. */
-export const transitionName = (entry: ProjectEntry, part: 'cover' | 'title') => `${part}-${entry.id}`;

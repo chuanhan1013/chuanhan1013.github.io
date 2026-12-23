@@ -1,21 +1,22 @@
 /*
- * Printable CV page (/cv.html). Independent from the portfolio styles: it follows the look
- * of the owner's PDF CV (navy headings and rules, centred header).
+ * The CV (/cv.html) on screen and as an A4 sheet. Independent from the portfolio styles: a plain
+ * document with a centred header, in the colours of the site.
  */
+@import '@fontsource-variable/archivo/wdth.css';
+
 :root {
-  --ink: #17202a;
-  --muted: #4f5b66;
-  --line: #234d70;
-  --navy: #234d70;
+  --ink: #141412;
+  --muted: #4f504b;
+  --line: #141412;
 }
 * {
   box-sizing: border-box;
 }
 body {
   margin: 0;
-  background: #f4f6f8;
+  background: #dcddd8;
   color: var(--ink);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: 'Archivo Variable', Arial, Helvetica, sans-serif;
   line-height: 1.42;
 }
 .page {
@@ -30,7 +31,6 @@ header {
 }
 h1 {
   margin: 0;
-  color: var(--navy);
   font-size: 32px;
 }
 header p {
@@ -46,6 +46,7 @@ header p a:hover {
   text-decoration: underline;
 }
 .summary {
+  text-wrap: balance;
   margin: 16px 0;
   font-size: 12.5px;
   text-align: center;
@@ -54,7 +55,6 @@ h2 {
   margin: 19px 0 9px;
   padding-bottom: 4px;
   border-bottom: 1px solid var(--line);
-  color: var(--navy);
   font-size: 17px;
 }
 .entry {
@@ -105,24 +105,53 @@ li {
   display: flex;
   justify-content: space-between;
 }
-.actions a,
-.actions button {
-  border: 1px solid #ccd8e1;
-  background: #fff;
-  padding: 8px 12px;
-  border-radius: 6px;
-  color: var(--ink);
-  text-decoration: none;
-  font-weight: 700;
-  cursor: pointer;
-  min-height: 44px;
+.actions a {
   display: inline-flex;
   align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  box-shadow: inset 0 0 0 1px var(--ink);
+  color: var(--ink);
+  font-weight: 680;
+  text-decoration: none;
+}
+.actions .actions__pdf {
+  background: var(--ink);
+  color: #fff;
+}
+.actions a:focus-visible,
+.page a:focus-visible {
+  outline: 3px solid #d9361d;
+  outline-offset: 2px;
 }
 
+/* At night a sheet of paper on a dark desk. */
+@media screen {
+  .is-night body {
+    background: #0f0d0b;
+  }
+  .is-night .page {
+    background: #e4e2dc;
+  }
+  .is-night .actions a {
+    box-shadow: inset 0 0 0 1px #fff8ec;
+    color: #fff8ec;
+  }
+  .is-night .actions .actions__pdf {
+    background: #fff8ec;
+    color: #141412;
+  }
+}
+
+/* One A4 page: the same text, set tighter (tools/cv-pdf.mjs). */
+@page {
+  size: A4;
+  margin: 9mm 13mm;
+}
 @media print {
   body {
     background: #fff;
+    line-height: 1.22;
   }
   .actions {
     display: none;
@@ -133,13 +162,55 @@ li {
     padding: 0;
     box-shadow: none;
   }
+  h1 {
+    font-size: 27px;
+    line-height: 1.1;
+  }
+  header p {
+    margin-top: 3px;
+  }
+  .summary {
+    margin: 7px 0 0;
+  }
+  h2 {
+    margin: 8px 0 4px;
+    padding-bottom: 2px;
+    font-size: 14.5px;
+  }
+  .entry {
+    margin: 4px 0 0;
+  }
+  ul {
+    margin-top: 1px;
+  }
+  li {
+    margin: 1px 0 0;
+  }
+  .skills p {
+    margin: 2px 0;
+  }
 }
 
+/* The sheet keeps print sizes, enlarged as a whole on wide screens; phones get readable ones. */
+@media screen and (min-width: 600px) {
+  .page {
+    zoom: 1.15;
+  }
+  .actions {
+    width: min(1035px, calc(100% - 32px));
+  }
+}
 @media screen and (max-width: 599px) {
   .page {
     padding: 28px 20px;
   }
-  /* The sheet keeps print sizes; phones get readable ones. */
+  header p,
+  header p a {
+    line-height: 44px; /* room for a finger on each link */
+  }
+  header p a {
+    display: inline-block;
+  }
   .summary,
   .entry-head strong,
   .entry-sub,

@@ -1,0 +1,69 @@
+/* The Directory: every room on one screen, on concrete. */
+.directory {
+  width: 100%;
+  max-width: 560px;
+  height: 100dvh;
+  max-height: none;
+  margin: 0 auto;
+  padding: 12px 12px calc(24px + env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  background: var(--concrete);
+  color: var(--text);
+}
+.directory::backdrop {
+  background: rgb(0 0 0 / 0.4);
+}
+.directory__head {
+  display: flex;
+  align-items: center;
+}
+.directory__head h2 {
+  flex: 1;
+  padding-left: 4px;
+  font-size: 24px;
+}
+.directory h3 {
+  padding: 12px 4px 4px;
+  font-size: 18px;
+  line-height: 20px;
+}
+.directory ul {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+.directory :is(a, button:not([aria-label])) {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+  height: 48px;
+  color: var(--text);
+  font-size: 14px;
+  font-stretch: 94%;
+  font-weight: 560;
+  line-height: 16px;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+}
+.directory .window {
+  height: 48px;
+}
+.directory .directory__halls {
+  margin-top: 16px;
+}
+.directory .directory__halls :is(a, button) {
+  display: flex;
+  width: 100%;
+  padding: 0 12px;
+  text-align: left;
+  background: var(--slab);
+}
+.directory :is(a, button):hover {
+  text-decoration: underline;
+  text-decoration-color: var(--signal);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}

@@ -1,5 +1,5 @@
 /** Identity, contact details and page-level copy shared by the portfolio and the CV. */
-import type { IconName } from '@/lib/icons';
+import type { IconName } from '@/lib/icon-names';
 import type { Link } from './types';
 
 export const person = {
@@ -11,60 +11,59 @@ export const person = {
   linkedin: 'https://linkedin.com/in/chuanhan-li',
 } as const;
 
+/** The CV as a page, and the same text as a file (made by `npm run cv:pdf`). */
+export const cvLinks = { page: '/cv.html', pdf: '/assets/chuan-han-li-cv.pdf' } as const;
+
+/**
+ * When and for what I can be hired: `short` stands on the roof, `open` in the CV, `full` elsewhere.
+ * The dates stand in guide.ts as well.
+ */
+const open = 'Open to a full-time internship from May to December 2027, and a full-time role from mid-2028';
+export const availability = {
+  short:
+    'Based in Singapore. Open to a full-time internship, May to December 2027, and a full-time role from mid-2028.',
+  open: `${open}.`,
+  full: `Based in Singapore. ${open}, in robotics, embodied AI and research engineering.`,
+} as const;
+
 export const seo = {
   title: 'Chuan-Han Li — Robotics & Embodied AI',
   description:
     'Chuan-Han Li — Robotics, embodied AI, motion planning, multimodal perception, and reliable autonomy.',
   ogDescription:
     'Research and engineering portfolio in robotics, embodied AI, motion planning, multimodal perception, and AI engineering.',
-  themeColor: '#f7f9fc',
+  /** Colour of the browser's own bars: the top of the sky. */
+  themeColor: '#c6c8c3',
 } as const;
 
-export const nav: Link[] = [
-  { label: 'Research', href: '#research' },
-  { label: 'Projects', href: '#projects' },
+/** Ground-floor rooms, in page order. */
+export const nav = [
   { label: 'Experience', href: '#experience' },
   { label: 'Education', href: '#education' },
-];
+  { label: 'Skills', href: '#skills' },
+  { label: 'Contact', href: '#contact' },
+] satisfies Link[];
 
 export const profile = {
   avatar: { src: '/assets/media/profile-chuanhan.jpg', alt: 'Chuan-Han Li' },
-  role: 'M.Sc. Robotics · National University of Singapore',
+  /** One line each. */
+  role: ['Robotics research intern at A*STAR,', 'M.Sc. Robotics at NUS'],
   links: [
-    { icon: 'mail', label: 'Email', href: `mailto:${person.email}` },
-    { icon: 'github', label: 'GitHub', href: person.github, external: true },
-    { icon: 'linkedin', label: 'LinkedIn', href: person.linkedin, external: true },
-  ] satisfies (Link & { icon: IconName })[],
+    { icon: 'mail', label: 'Email', href: `mailto:${person.email}`, text: person.email },
+    { icon: 'github', label: 'GitHub', href: person.github, external: true, text: 'github.com/chuanhan1013' },
+    {
+      icon: 'linkedin',
+      label: 'LinkedIn',
+      href: person.linkedin,
+      external: true,
+      text: 'linkedin.com/in/chuanhan-li',
+    },
+  ] satisfies (Link & { icon: IconName; text: string })[],
 };
 
-export const hero = {
-  eyebrow: 'Robotics · Embodied AI',
-  /** One plain line under the name. */
-  tagline: 'I build robotic systems across perception, planning, and reliable autonomy.',
-  /** Scannable facts instead of paragraphs. `live` marks the availability line. */
-  facts: [
-    {
-      term: 'Now',
-      value: 'M.Sc. Robotics at NUS · research at the Advanced Robotics Centre and A*STAR IAIC',
-    },
-    { term: 'Research', value: 'Deep RL for manipulator motion planning in dynamic environments' },
-    { term: 'Based in', value: person.location },
-    { term: 'Open to', value: 'Robotics, embodied AI and research engineering roles', live: true },
-  ] as { term: string; value: string; live?: boolean }[],
-  /** Background film: an illustration of the research theme, labelled as such on the page. */
-  film: {
-    src: '/assets/media/dynur/arm-studio.mp4',
-    poster: '/assets/media/dynur/arm-studio-poster.webp',
-    note: 'Illustration · whole-arm avoidance',
-    href: '/projects/dynamic-manipulator-planning.html',
-  },
-};
+export const contactTitle = 'Contact';
 
 export const footer = {
-  text: 'Robotics and embodied AI portfolio. Built with Astro.',
-  links: [
-    { label: 'Email', href: `mailto:${person.email}` },
-    { label: 'GitHub', href: person.github },
-    { label: 'LinkedIn', href: person.linkedin },
-  ] satisfies Link[],
+  credits:
+    'The rooms are illustrations. Robot models: Unitree, Franka, Universal Robots, via MuJoCo Menagerie.',
 };

@@ -1,0 +1,27 @@
+---
+/** The building as a small icon. The floor or room the visitor is at is lit (scripts/place.ts, building.ts). */
+import { door, floors, hallKey, halls } from '@/data/building';
+
+interface Props {
+  /** Key of a room that is lit from the start. */
+  at?: string | undefined;
+}
+
+const { at } = Astro.props;
+const lit = (key: string) => (key === at ? 'true' : undefined);
+---
+
+<span class="house" aria-hidden="true">
+  {floors.map((floor) => (
+    <span data-level={floor.id}>
+      {floor.rooms.map((room) => (
+        <i data-cell={room.key} aria-current={lit(room.key)} />
+      ))}
+    </span>
+  ))}
+  <span data-level="ground">
+    {[...halls.map(hallKey), door.key].map((key) => (
+      <i data-cell={key} aria-current={lit(key)} />
+    ))}
+  </span>
+</span>

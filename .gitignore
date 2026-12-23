@@ -18,3 +18,5 @@ blob-report/
 docs/illustrations/**/fr3.xml
 docs/illustrations/**/assets/
 docs/illustrations/**/raw.mp4
+
+__pycache__

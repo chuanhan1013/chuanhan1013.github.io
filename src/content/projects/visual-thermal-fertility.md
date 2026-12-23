@@ -1,6 +1,11 @@
 ---
 title: Multimodal Visual–Thermal Fertility Detection
 blurb: Classifies duck-egg fertility by fusing visible and thermal images.
+glance:
+  name: Egg Fertility Detection
+  what: Visible and thermal image fusion
+  value: '~93%'
+  note: accuracy
 kind: research
 categories: [perception]
 order: 20
@@ -9,6 +14,7 @@ period: 2024–2025
 context: Lab of Machine Learning and Machine Vision, NTU · Advisor Prof. Yan-Fu Kuo
 contextLogo: { src: /assets/icons/mlmv-lab.png, shape: square, small: true }
 contextUrl: https://www.mlmvlab.bime.ntu.edu.tw/?lang=en
+part: Imaging setup, detection and classification pipeline, sensor fusion
 summary: >-
   Built a controlled visible + thermal imaging setup for duck eggs and a two-stage pipeline: YOLOv8n
   finds each egg, and ResNet18 classifies every crop. The 4,290 eggs were labelled by hand by
@@ -26,6 +32,10 @@ stack:
 tags: [Computer Vision, Thermal Imaging, Sensor Fusion, YOLOv8, ResNet18]
 media:
   badge: ACPA 2025
+  card:
+    src: /assets/media/egg-tray.webp
+    alt: Backlit tray of duck eggs in the imaging rig
+    fit: cover
   items:
     - src: /assets/media/egg-setup.webp
       alt: Controlled visible + thermal imaging setup and illuminated egg tray

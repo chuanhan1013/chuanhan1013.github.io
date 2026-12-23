@@ -1,217 +1,241 @@
-/* Element defaults, typography and shared utilities. */
+/* Element defaults and the few parts that every page shares. */
 *,
 *::before,
 *::after {
   box-sizing: border-box;
 }
+/* `hidden` wins over any display value set below. */
+[hidden] {
+  display: none !important;
+}
 html {
   scroll-behavior: smooth;
-  scroll-padding-top: calc(var(--header-h) + 16px);
+  scroll-padding: 16px 0 88px;
+  background: var(--pave);
   -webkit-text-size-adjust: 100%;
+}
+/* There the dock is the header line. */
+@media (min-width: 840px) and (min-height: 481px) {
+  html {
+    scroll-padding: calc(var(--dock-height) + 8px) 0 16px;
+  }
 }
 body {
   margin: 0;
   color: var(--text);
-  background: var(--paper);
   font-family: var(--font);
-  font-size: var(--fs-base);
-  line-height: 1.65;
+  font-size: 15px;
+  font-weight: var(--weight);
+  line-height: 1.45;
+  letter-spacing: var(--tracking);
   -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
 }
 h1,
 h2,
 h3,
-h4 {
+p,
+ul,
+ol,
+dl,
+dd,
+figure {
+  margin: 0;
+}
+ul,
+ol {
+  padding: 0;
+  list-style: none;
+}
+h1,
+h2,
+h3 {
   color: var(--ink);
-  font-weight: 600;
-  line-height: 1.15;
-  letter-spacing: -0.03em;
+  font-weight: 700;
+  letter-spacing: -0.02em;
   text-wrap: balance;
 }
-p {
-  text-wrap: pretty;
+b,
+strong {
+  font-weight: 680;
 }
 a {
-  color: var(--ink);
-  text-decoration-color: var(--line-strong);
-  text-decoration-thickness: 1px;
-  text-underline-offset: 4px;
-  transition: text-decoration-color var(--dur-fast) ease;
-}
-a:hover {
-  text-decoration-color: var(--signal);
+  color: inherit;
 }
 img,
-svg {
+video {
   display: block;
   max-width: 100%;
 }
+button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
 ::selection {
   background: var(--ink);
-  color: var(--paper);
+  color: var(--concrete);
 }
 :focus-visible {
-  outline: 2px solid var(--signal);
-  outline-offset: 3px;
-  border-radius: 4px;
+  outline: 3px solid var(--signal);
+  outline-offset: 2px;
 }
-@media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
+h2:focus {
+  outline: none; /* receives focus from script, to start reading there */
 }
-
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
-
-/* Skip link: hidden until focused with the keyboard. */
 .skip-link {
   position: absolute;
   top: 8px;
   left: 8px;
   z-index: 100;
-  padding: 8px 16px;
-  border-radius: var(--radius-sm);
-  background: var(--primary);
-  color: var(--on-primary);
-  font-weight: 600;
+  padding: 12px 16px;
+  background: var(--ink);
+  color: var(--concrete);
+  font-weight: 680;
   text-decoration: none;
   transform: translateY(-200%);
 }
 .skip-link:focus {
   transform: none;
 }
-
-.container {
-  width: min(var(--page), 100% - 2 * var(--gutter));
-  margin-inline: auto;
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
-/* Small uppercase label above headings (monospace, like an instrument marking). */
-.eyebrow {
-  margin: 0 0 16px;
-  color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: var(--fs-xs);
-  font-weight: 500;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
-/* Keyword label: hairline box, monospace. */
-.pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 8px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-sm);
-  color: var(--text);
-  font-family: var(--font-mono);
-  font-size: var(--fs-xs);
-  letter-spacing: 0.02em;
-  line-height: 1.3;
-}
-.pill-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* Buttons and button-like links. */
-.button {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
+/* ---- Buttons: solid for the one main action, outlined for the others ---- */
+.solid,
+.outline {
+  display: inline-grid;
+  place-items: center;
   min-height: 44px;
-  padding: 10px 20px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--ink);
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  letter-spacing: 0.01em;
+  padding: 0 16px;
+  font-weight: 680;
+  white-space: nowrap;
   text-decoration: none;
-  transition:
-    background var(--dur-fast) ease,
-    border-color var(--dur-fast) ease,
-    transform var(--dur-fast) var(--ease-out),
-    box-shadow var(--dur-fast) ease;
 }
-.button:hover {
-  border-color: var(--ink);
+.solid {
+  background: var(--ink);
+  color: var(--concrete);
 }
-.button--primary {
-  border-color: var(--primary);
-  background: var(--primary);
-  color: var(--on-primary);
-}
-.button--primary:hover {
-  border-color: var(--signal);
-  background: var(--signal);
-  color: #fff;
-}
-.button--sm {
-  min-height: 34px;
-  padding: 6px 12px;
-  font-size: var(--fs-sm);
-}
-.button img {
-  width: 16px;
-  height: 16px;
-}
-
-/* Status badge (Ongoing research / Completed / …). */
-.status {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 8px;
-  border-radius: var(--radius-sm);
-  background: var(--accent-soft);
+.outline {
+  box-shadow: inset 0 0 0 1px var(--ink);
   color: var(--ink);
-  font-family: var(--font-mono);
-  font-size: var(--fs-xs);
-  font-weight: 500;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
-.status::before {
-  content: '';
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--muted);
+@media (hover: hover) {
+  .solid:hover {
+    background: var(--signal);
+    color: var(--on-signal);
+  }
+  .outline:hover {
+    background: var(--ink);
+    color: var(--concrete);
+  }
 }
-.status--ongoing::before {
-  background: var(--signal);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--signal) 22%, transparent);
+.icon-link {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
 }
-.status--prototype::before,
-.status--in-progress::before {
-  background: var(--warn);
+.is-night .icon-link img,
+.is-night .icon--ink {
+  filter: invert(1);
 }
 
-/* Organisation names that link to the organisation's own site: quiet until hovered. */
-.org-link {
-  color: inherit;
-  text-decoration-line: underline;
-  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+/* ---- The sun: day and night ---- */
+.sun {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
 }
-.org-link:hover {
-  text-decoration-color: var(--signal);
+.sun::before {
+  content: '';
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #f2a33a;
+  transition:
+    background-color 0.3s,
+    box-shadow 0.5s var(--ease-out);
+}
+.is-night .sun::before {
+  background: transparent;
+  box-shadow: inset -7px -3px 0 1px var(--ink);
+}
+.sound {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--ink);
+}
+.sound path[class] {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.sound[aria-pressed='true'] .sound__off,
+.sound:not([aria-pressed='true']) .sound__on {
+  display: none;
+}
+/* A cross drawn with two strokes, centred in its button. */
+.close {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--ink);
+}
+.close::before {
+  content: '';
+  width: 18px;
+  height: 18px;
+  background:
+    linear-gradient(45deg, transparent 46%, currentColor 46% 54%, transparent 54%),
+    linear-gradient(-45deg, transparent 46%, currentColor 46% 54%, transparent 54%);
+}
+
+/* A logo keeps its own colours on a white plate. */
+.plate {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 44px;
+  padding: 4px;
+  background: var(--paper);
+}
+/* By day a plate is as bright as the wall; at night it would outshine every word. */
+.is-night :is(.plate, .footage--plate) {
+  filter: brightness(0.8);
+}
+.plate img {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+}
+
+.street {
+  padding: 16px 24px calc(96px + env(safe-area-inset-bottom));
+  background: var(--pave);
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 18px;
+}
+@media (min-width: 840px) and (min-height: 481px) {
+  .street {
+    padding: 16px calc((100vw - var(--building-width)) / 2) 24px;
+  }
 }

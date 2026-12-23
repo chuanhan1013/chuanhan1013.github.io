@@ -1,0 +1,46 @@
+---
+/**
+ * The still picture of a room, cropped to fit any box (styles/still.css). The picture shows exactly
+ * the front opening of the room: from wall to wall, and from the edge of the floor to the ceiling.
+ * The parent must be a size container.
+ */
+import type { Range, RoomInfo } from '@/data/building';
+import { rangeFor, windowShape } from '@/lib/rooms';
+
+interface Props {
+  room: RoomInfo;
+  /** Uses the wide range where the window of the building is wide enough. */
+  inWindow?: boolean;
+  eager?: boolean;
+  [attribute: `data-${string}`]: string | boolean;
+}
+
+const { room, inWindow = false, eager = false, ...rest } = Astro.props;
+/** Windows on laptops have nearly the shape of the room, so there only little is cut off at the top. */
+const LAPTOP_CUT = 0.35;
+
+const [w, h] = room.size;
+/** Middle and width of a range, as custom properties with a suffix per layout. */
+const frame = ([a, b]: Range, suffix = '') =>
+  `--middle${suffix}:${((a + b) / 2).toFixed(3)};--range${suffix}:${(b - a).toFixed(2)}`;
+const frames = inWindow
+  ? [
+      frame(rangeFor(room, windowShape(room.phone))),
+      frame(rangeFor(room, windowShape(room.tablet)), '-tablet'),
+      frame(room.laptop ?? room.wide ?? room.keep, '-laptop'),
+      `--top-laptop:${(room.cut * LAPTOP_CUT).toFixed(3)}`,
+    ]
+  : [frame(room.keep)];
+---
+
+<img
+  class="still"
+  src={`/assets/building/still/${room.key}.webp`}
+  alt=""
+  width={Math.round(w * 160)}
+  height={Math.round(h * 160)}
+  style={[`--w:${w};--h:${h};--top:${room.cut}`, ...frames].join(';')}
+  loading={eager ? 'eager' : 'lazy'}
+  decoding="async"
+  {...rest}
+/>

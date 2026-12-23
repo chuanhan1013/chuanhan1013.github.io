@@ -1,0 +1,176 @@
+/*
+ * The dock: a glass plate under the thumb with the main controls. The same plate serves the page
+ * (components/SiteHeader.astro) and the inside of a room (components/Rooms.astro), at the same place.
+ * On laptops the page's dock is a header line, part of the sky until the name has scrolled away.
+ */
+.dock {
+  position: fixed;
+  right: 12px;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  left: 12px;
+  z-index: 50;
+  max-width: 560px;
+  height: var(--dock-height);
+  margin-inline: auto;
+  padding: 0 6px;
+  background: var(--dock);
+  backdrop-filter: blur(28px) saturate(1.8);
+  box-shadow:
+    0 0 0 1px var(--edge),
+    0 8px 24px rgb(0 0 0 / 0.22);
+  color: var(--ink);
+}
+.dock,
+.site-dock nav {
+  display: flex;
+  align-items: center;
+}
+.site-dock nav {
+  width: 100%;
+}
+.dock a {
+  text-decoration: none;
+}
+/* On the narrowest phones the words find no place beside the house: they wrap, out of sight. */
+.dock__home {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: flex-start;
+  gap: 0 10px;
+  min-width: 0;
+  height: 44px;
+  padding-inline: 6px 4px;
+  overflow: hidden;
+  text-align: left;
+}
+.dock__home .house {
+  margin-block: 8px;
+}
+.dock__home b,
+.dock__home small {
+  display: block;
+  white-space: nowrap;
+}
+.dock__home b {
+  font-size: 15px;
+  line-height: 17px;
+}
+.dock__home small {
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 15px;
+  text-overflow: ellipsis;
+}
+.dock__home > span:last-child {
+  flex: 1 0 72px; /* "Directory"; the line below it may be longer and is cut off */
+  min-width: 0;
+}
+.dock .solid {
+  flex: none;
+}
+.site-dock__me,
+.site-dock__sections,
+.site-dock .site-dock__switch {
+  display: none;
+}
+
+/* ---- The house: one cell per room, lit where the visitor is ---- */
+.house {
+  display: grid;
+  flex: none;
+  gap: 2px;
+  width: 28px;
+  height: 28px;
+}
+.house > span {
+  display: grid;
+  grid-auto-flow: column;
+  gap: 2px;
+}
+.house i {
+  background: var(--ink);
+  opacity: 0.3;
+}
+.house > .is-here i,
+.house i[aria-current] {
+  background: var(--signal);
+  opacity: 1;
+}
+
+/* ---- Laptops: the page's dock is a line at the top of the sky ---- */
+@media (min-width: 840px) and (min-height: 481px) {
+  .site-dock {
+    inset: 0 0 auto;
+    max-width: none;
+    padding: 0 calc((100vw - var(--building-width)) / 2);
+    background: none;
+    backdrop-filter: none;
+    box-shadow: none;
+    font-size: 14px;
+    transition: background-color 0.3s;
+  }
+  .site-dock.is-solid,
+  .site-dock--page {
+    background: var(--dock);
+    backdrop-filter: blur(28px) saturate(1.8);
+    box-shadow: 0 1px 0 var(--edge);
+  }
+  .site-dock .dock__home {
+    display: none;
+  }
+  .site-dock--page .dock__home {
+    display: flex;
+    flex: none;
+    margin-left: 24px;
+  }
+  .site-dock__me {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
+    margin-right: auto;
+  }
+  .site-dock__me img {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    object-fit: cover;
+  }
+  .site-dock__me span {
+    font-size: 15px;
+    font-weight: 680;
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .is-solid .site-dock__me span,
+  .site-dock__me:focus-visible span,
+  .site-dock--page .site-dock__me span {
+    opacity: 1;
+  }
+  .site-dock--page .site-dock__me {
+    margin-right: 0;
+  }
+  .site-dock__sections {
+    display: flex;
+    margin-left: auto;
+  }
+  .site-dock__sections a {
+    padding: 12px;
+    font-weight: 560;
+  }
+  .site-dock__sections a:hover {
+    text-decoration: underline;
+    text-decoration-color: var(--signal);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 6px;
+  }
+  .site-dock .solid {
+    min-height: 40px;
+    margin: 0 8px;
+  }
+  .site-dock .site-dock__switch {
+    display: grid;
+  }
+}

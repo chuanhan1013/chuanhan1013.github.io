@@ -2,6 +2,10 @@
 title: FR3Avoid — Learning Whole-Arm Obstacle Avoidance and Return
 shortTitle: FR3Avoid
 blurb: A Franka arm learns to dodge a moving ball with any part of its body, then return to where it started.
+glance:
+  what: RL arm that dodges a moving ball
+  value: '596 / 600'
+  note: 'avoided, sim'
 headlineLabel: held-out test scenarios avoided without collision (simulation)
 kind: project
 categories: [robot-learning, motion-planning]

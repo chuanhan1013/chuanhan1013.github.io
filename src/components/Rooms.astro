@@ -1,0 +1,57 @@
+---
+/**
+ * Inside the building: one dialog with a sheet per room, side by side in a track that is swiped, in the
+ * order of the page: the projects, the halls of the ground floor, the street door.
+ * The 3D room is drawn behind the transparent part (`data-stage`). scripts/building.ts opens the
+ * dialog, moves the camera with the track and sets the state classes used in styles/rooms.css.
+ */
+import { halls } from '@/data/building';
+import type { Room } from '@/lib/rooms';
+import HallSheet from './HallSheet.astro';
+import House from './House.astro';
+import Sheet from './Sheet.astro';
+import SoundButton from './SoundButton.astro';
+
+interface Props {
+  rooms: Room[];
+}
+
+const { rooms } = Astro.props;
+---
+
+<dialog class="rooms" aria-label="Rooms" data-rooms>
+  <div class="rooms__stage" data-stage-wide>
+    <img src={`/assets/building/still/${rooms[0]?.key}.webp`} alt="" loading="lazy" data-still-wide hidden />
+    <p class="scene-tag" data-scene-tag>
+      Illustration
+    </p>
+    <p class="hint" data-hint></p>
+  </div>
+  <div class="rooms__track" data-track>
+    {rooms.map((room) => (
+      <>
+        {room.contact && halls.map((hall) => <HallSheet hall={hall} />)}
+        <Sheet room={room} />
+      </>
+    ))}
+  </div>
+  <div class="rooms__corner">
+    <SoundButton />
+    <button type="button" class="close" data-leave aria-label="Back to the building"></button>
+  </div>
+  <nav class="dock rooms__dock" aria-label="Room">
+    <button type="button" class="dock__home" data-leave>
+      <House />
+      <b>Building</b>
+    </button>
+    <button type="button" class="dock__step" data-step="-1" aria-label="Previous room">
+      ‹
+    </button>
+    <button type="button" class="dock__step" data-step="1" aria-label="Next room">
+      ›
+    </button>
+    <a class="solid" href={rooms[0]?.href} data-room-action>
+      Full write-up
+    </a>
+  </nav>
+</dialog>

@@ -1,0 +1,15 @@
+---
+/**
+ * The guide on the roof: a button of two words and a small 3D figure. It opens a few fixed questions
+ * with short answers, as a native popover, so this works without JavaScript.
+ * scripts/guide.ts shows the greeting once per visitor; src/building draws the figure into
+ * `data-figure` (it sits on the lower edge of that box) and sets `.is-live` on `data-guide`.
+ */
+---
+
+<div class="guide" data-guide>
+  <button type="button" class="guide__button" popovertarget="guide">
+    <span class="guide__words">Ask me</span>
+    <span class="guide__figure" data-figure></span>
+  </button>
+</div>

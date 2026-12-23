@@ -1,0 +1,986 @@
+/**
+ * Draws the building behind the page. The HTML lays the building out; this module puts a 3D room
+ * behind every window, so text, focus and links stay ordinary HTML and nothing depends on WebGL.
+ *
+ * Everything on the canvas is measured in page pixels, y down, from the canvas's top left corner.
+ * Rooms are drawn one after the other into their windows, then the concrete goes over them.
+ */
+import {
+  BoxGeometry,
+  Color,
+  DirectionalLight,
+  ExtrudeGeometry,
+  Group,
+  Mesh,
+  PCFShadowMap,
+  Path,
+  PerspectiveCamera,
+  Scene,
+  Shape,
+  Vector3,
+  WebGLRenderer,
+  type IUniform,
+  type ShaderMaterial,
+} from 'three';
+import type { Act, RoomState } from './acts';
+import { loadAssets, type Assets } from './assets';
+import { facadeMaterial, toneMapping } from './materials';
+import { Room, type Canvas, type Eye, type Frame, type Framing, type Rect, type Sun } from './room';
+
+const { abs, exp, hypot, max, min, log, PI, sin, cos } = Math;
+const clamp = (x: number, a = 0, b = 1) => min(max(x, a), b);
+const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+const step = (a: number, b: number, x: number) => {
+  const t = clamp((x - a) / (b - a));
+  return t * t * (3 - 2 * t);
+};
+/** Cubic Bézier easing, as in CSS. */
+export function bezier(x1: number, y1: number, x2: number, y2: number): (x: number) => number {
+  const at = (a: number, b: number, t: number) =>
+    ((1 - 3 * b + 3 * a) * t + (3 * b - 6 * a)) * t * t + 3 * a * t;
+  return (x) => {
+    let [lo, hi] = [0, 1];
+    for (let i = 0; i < 18; i++) {
+      const t = (lo + hi) / 2;
+      if (at(x1, x2, t) < x) lo = t;
+      else hi = t;
+    }
+    return at(y1, y2, (lo + hi) / 2);
+  };
+}
+const EASE_IN = bezier(0.32, 0.72, 0, 1);
+const EASE_OUT = bezier(0.3, 0.7, 0.1, 1);
+const EASE_STEP = bezier(0.45, 0, 0.15, 1);
+
+const ALL: Framing = { keep: [-1, 1], cut: 0 };
+/** "-0.4,0.4" from a data attribute. */
+function range(text: string | undefined): [number, number] | undefined {
+  const [a, b] = (text ?? '').split(',').map(Number);
+  return a !== undefined && b !== undefined && b > a ? [a, b] : undefined;
+}
+
+/** The crop of a window's still picture (src/styles/still.css), so that picture and scene line up. */
+function framingOf(view: HTMLElement): Framing | undefined {
+  const css = getComputedStyle(view.querySelector('img') ?? view);
+  const [at, need, cut] = ['--at', '--need', '--cut'].map((name) => parseFloat(css.getPropertyValue(name)));
+  if (at === undefined || !need || cut === undefined || Number.isNaN(at + need + cut)) return undefined;
+  return { keep: [at - need / 2, at + need / 2], cut };
+}
+const blend = (a: Framing, b: Framing, t: number): Framing => {
+  const to = b.wide ?? b.keep;
+  return t <= 0
+    ? a
+    : t >= 1
+      ? b
+      : { keep: [mix(a.keep[0], to[0], t), mix(a.keep[1], to[1], t)], cut: mix(a.cut, b.cut, t) };
+};
+
+/** Concrete between two rooms when the camera passes from one to the other. */
+const WALL = 14;
+const ROOF = 20;
+/** Thickness of the board that it sits on above the name, pixels. */
+const BOARD = 3;
+/** Height of the figure's seat in its own small scene, metres (tools/building/sets.py, `guide`). */
+const SEAT = 0.46;
+
+interface Slot {
+  room: Room;
+  element: HTMLElement;
+  view: HTMLElement;
+  /** Window in section pixels. */
+  rect: Rect;
+  /** What the window shows (from the CSS of its picture, which changes with the screen) and what the stage shows. */
+  framing: Framing;
+  onStage: Framing;
+  special?: View | undefined;
+  lamp: { on: boolean; since: number; seen: boolean };
+}
+/** A camera of its own for a room, in metres. */
+export interface View {
+  /** Width of the picture and where its middle is, from the middle of the room. */
+  width: number;
+  x: number;
+  /** Floor that is cut off at the bottom. */
+  lift: number;
+  /** Height of the eye and its distance from the window. */
+  eye: [number, number];
+}
+/** Where a room is shown while the visitor is inside: `at` is where its subject goes. */
+export interface Stage extends Rect {
+  at: number;
+}
+
+export interface BuildingOptions {
+  section: HTMLElement;
+  /** Everything that zooms with the facade. */
+  facade: HTMLElement;
+  sign: HTMLElement | null;
+  reducedMotion: boolean;
+  /** Fewer pixels and smaller textures. */
+  small: boolean;
+  /** A room's lamp has just gone on. */
+  onLamp?: (key: string) => void;
+  /** The 3D view is over: this machine is too slow for it, or the browser took its graphics memory away. */
+  onEnd?: (reason: 'slow' | 'lost') => void;
+}
+
+export class Building {
+  readonly canvas: HTMLCanvasElement;
+  private readonly renderer: WebGLRenderer;
+  private readonly slots: Slot[] = [];
+  /** The figure beside the name, and where it sits (section pixels). */
+  private guide: { room: Room; slot: HTMLElement; seat: Rect; rect: Rect } | undefined;
+
+  private readonly scene = new Scene();
+  private readonly camera = new PerspectiveCamera();
+  private readonly sunLight = new DirectionalLight(0xffffff, 7);
+  private readonly concrete: ShaderMaterial;
+  private readonly steel: ShaderMaterial;
+  private readonly posts: ShaderMaterial;
+  private readonly sky: IUniform<Color> = { value: new Color() };
+  private readonly neon: IUniform<Color> = { value: new Color(0, 0, 0) };
+  private readonly frame = new Group();
+  private readonly box = new BoxGeometry(1, 1, 1);
+
+  private size = { w: 1, h: 1, section: 1 };
+  private body: Rect = { x: 0, y: 0, w: 1, h: 1 };
+  private top = 0;
+  private ratio: number;
+  private look = { x: 0, y: 0, tx: 0, ty: 0 };
+  private pointer: { x: number; y: number } | null = null;
+  private hovered: Slot | undefined;
+
+  private day = { goal: 0, now: 0, line: Infinity, lineNow: Infinity };
+  private night = { goal: 0, now: 0 };
+  private readonly sun: Sun = { direction: new Vector3(), color: new Color(), strength: 7 };
+
+  private inside: Slot | undefined;
+  private stage: Stage = { x: 0, y: 0, w: 1, h: 1, at: 0 };
+  private entry = {
+    value: 0,
+    from: 0,
+    to: 0,
+    p: 1,
+    time: 0,
+    ease: EASE_IN,
+    done: undefined as (() => void) | undefined,
+  };
+  private pass: {
+    other: Slot;
+    from: number;
+    to: number;
+    p: number;
+    time: number;
+    done?: (() => void) | undefined;
+  } | null = null;
+  private shift = 0;
+
+  private running = false;
+  private last = 0;
+  private slow = 0;
+  private stuck = 0;
+  private clock = 0;
+  private turn = 0;
+
+  static async create(options: BuildingOptions): Promise<Building> {
+    const building = new Building(options, await loadAssets(options.small));
+    await building.build();
+    return building;
+  }
+
+  private constructor(
+    private readonly options: BuildingOptions,
+    private readonly assets: Assets,
+  ) {
+    this.ratio = min(window.devicePixelRatio, 2);
+    this.canvas = document.createElement('canvas');
+    this.canvas.className = 'building__canvas';
+    this.canvas.setAttribute('aria-hidden', 'true');
+    this.renderer = new WebGLRenderer({
+      canvas: this.canvas,
+      antialias: true,
+      alpha: true,
+      powerPreference: 'high-performance',
+    });
+    this.renderer.toneMapping = toneMapping;
+    this.renderer.toneMappingExposure = 1.46;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = PCFShadowMap;
+    this.renderer.setClearColor(0, 0);
+    this.renderer.autoClear = false;
+    const { maps, meta } = assets;
+    const light = { uSky: this.sky };
+    const layer = meta.names['concrete_floor_02'] ?? 0;
+    this.concrete = facadeMaterial(
+      maps,
+      { color: '#d9dad8', layer, size: 520, strength: layer ? 0.13 : 0, rough: 0.9 },
+      light,
+    );
+    this.posts = facadeMaterial(
+      maps,
+      { color: '#8f918e', layer: 0, size: 1, strength: 0, rough: 0.8 },
+      light,
+    );
+    this.steel = facadeMaterial(
+      maps,
+      { color: '#0d0d0d', layer: 0, size: 1, strength: 0, rough: 0.62, glow: this.neon },
+      light,
+    );
+    this.sunLight.castShadow = true;
+    this.sunLight.shadow.mapSize.setScalar(options.small ? 1024 : 2048);
+    this.sunLight.shadow.normalBias = 0.6;
+    this.sunLight.shadow.radius = 2;
+    this.scene.add(this.sunLight, this.sunLight.target, this.frame);
+    options.section.prepend(this.canvas);
+    this.canvas.addEventListener('webglcontextlost', () => this.end('lost'));
+  }
+  /** Gives the page back to the still pictures, for good. */
+  private end(reason: 'slow' | 'lost'): void {
+    if (this.ended) return;
+    this.ended = true;
+    this.stop();
+    const { done } = this.entry;
+    this.approach(null, 0);
+    this.show(false);
+    this.canvas.remove();
+    this.renderer.dispose();
+    if (reason === 'slow') this.renderer.forceContextLoss();
+    this.options.onEnd?.(reason);
+    // somebody may be waiting for a flight to finish
+    done?.();
+  }
+  private ended = false;
+  /** Fades the still pictures out or in. */
+  private show(live: boolean): void {
+    this.lit = live;
+    for (const slot of this.slots) slot.element.classList.toggle('is-live', live);
+    this.guide?.slot.closest('[data-guide]')?.classList.toggle('is-live', live);
+  }
+
+  /** Builds the rooms one by one, so the page stays responsive meanwhile. */
+  private async build(): Promise<void> {
+    const { section, small } = this.options;
+    const pause = () => new Promise<void>((done) => setTimeout(done));
+    for (const element of section.querySelectorAll<HTMLElement>('[data-room]')) {
+      const key = element.dataset['room'] ?? '';
+      const view = element.querySelector<HTMLElement>('[data-window]');
+      const spec = this.assets.meta.rooms[key];
+      // a room without a 3D set simply keeps its picture
+      if (!view || !spec) continue;
+      const room = new Room(key, spec, this.assets);
+      room.setShadow(small ? 768 : 1024);
+      this.slots.push({
+        room,
+        element,
+        view,
+        rect: { x: 0, y: 0, w: 1, h: 1 },
+        framing: ALL,
+        onStage: {
+          keep: range(element.dataset['keep']) ?? [-0.5, 0.5],
+          wide: range(element.dataset['wide']),
+          cut: Number(element.dataset['cut'] ?? 0),
+        },
+        lamp: { on: false, since: 9, seen: false },
+      });
+      await pause();
+    }
+    const figure = this.assets.meta.rooms['guide'];
+    const slot = this.options.facade.querySelector<HTMLElement>('[data-figure]');
+    if (figure && slot) {
+      const room = new Room('guide', figure, this.assets, true);
+      room.setShadow(512);
+      this.guide = { room, slot, seat: this.body, rect: this.body };
+    }
+    this.layout();
+    const first = this.slots[0]?.room;
+    if (first) await this.renderer.compileAsync(first.scene, first.camera);
+  }
+
+  // ---------------------------------------------------------------- layout
+
+  private slab(
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    z0: number,
+    z1: number,
+    material: ShaderMaterial,
+  ): Mesh {
+    const mesh = new Mesh(this.box, material);
+    mesh.scale.set(w, h, z1 - z0);
+    mesh.position.set(x + w / 2, -(y + h / 2), (z0 + z1) / 2);
+    return this.solid(mesh);
+  }
+  private solid(mesh: Mesh): Mesh {
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    mesh.frustumCulled = false;
+    this.frame.add(mesh);
+    return mesh;
+  }
+
+  /** Reads the HTML layout and moves the 3D parts to it. */
+  layout(): void {
+    const { section, facade, sign } = this.options;
+    const keep = facade.style.transform;
+    facade.style.transform = 'none';
+    const origin = section.getBoundingClientRect();
+    const read = (e: Element): Rect => {
+      const r = e.getBoundingClientRect();
+      return { x: r.left - origin.left, y: r.top - origin.top, w: r.width, h: r.height };
+    };
+    const vh = window.innerHeight;
+    const h = Math.ceil(clamp(origin.height, vh, vh * 1.4));
+    this.size = { w: section.clientWidth, h, section: origin.height };
+    this.renderer.setPixelRatio(this.ratio);
+    this.renderer.setSize(this.size.w, h);
+    for (const slot of this.slots) {
+      slot.rect = read(slot.view);
+      slot.framing = framingOf(slot.view) ?? slot.onStage;
+    }
+    if (this.guide) {
+      const { room, slot } = this.guide;
+      const { w, h } = room.spec;
+      const seat = read(slot);
+      // the slot is as high as the figure above its seat; its legs hang down below
+      const scale = seat.h / (h - SEAT);
+      this.guide.seat = seat;
+      this.guide.rect = { x: seat.x + (seat.w - w * scale) / 2, y: seat.y, w: w * scale, h: h * scale };
+    }
+    const wall = facade.querySelector('[data-wall]');
+    this.body = wall ? read(wall) : { ...this.body };
+    this.buildFrame(sign ? read(sign) : null);
+    facade.style.transform = keep;
+    this.scroll();
+    if (!this.running) this.draw(0);
+  }
+
+  private buildFrame(sign: Rect | null): void {
+    const { body } = this;
+    for (const child of this.frame.children)
+      if (child instanceof Mesh && child.geometry !== this.box && !child.userData['keep'])
+        (child.geometry as ExtrudeGeometry).dispose();
+    this.frame.clear();
+    // one plate of concrete with a hole for every window
+    const plate = new Shape();
+    // the top goes on behind the parapet, so that no window touches the edge
+    const [l, r, t, b] = [body.x, body.x + body.w, -body.y + ROOF / 2, -(body.y + body.h)];
+    plate.moveTo(l, b).lineTo(r, b).lineTo(r, t).lineTo(l, t).lineTo(l, b);
+    const holes = [...this.options.facade.querySelectorAll('[data-window]')].map((view) => {
+      const known = this.slots.find((slot) => slot.view === view);
+      if (known) return known.rect;
+      const o = this.options.section.getBoundingClientRect();
+      const v = view.getBoundingClientRect();
+      return { x: v.left - o.left, y: v.top - o.top, w: v.width, h: v.height };
+    });
+    for (const w of holes) {
+      const hole = new Path();
+      hole
+        .moveTo(w.x, -w.y)
+        .lineTo(w.x + w.w, -w.y)
+        .lineTo(w.x + w.w, -(w.y + w.h))
+        .lineTo(w.x, -(w.y + w.h))
+        .lineTo(w.x, -w.y);
+      plate.holes.push(hole);
+    }
+    const lip = 9;
+    const face = new ExtrudeGeometry(plate, {
+      depth: lip + 5,
+      bevelThickness: 1,
+      bevelSize: 1,
+      bevelOffset: -1,
+      bevelSegments: 1,
+    });
+    const mesh = this.solid(new Mesh(face, this.concrete));
+    mesh.position.z = -6;
+    // a sill under every row of windows, and the edge of the roof
+    const rows = new Map<number, Rect>();
+    for (const w of holes) {
+      const y = Math.round(w.y + w.h);
+      const row = rows.get(y);
+      const x = min(row?.x ?? w.x, w.x);
+      rows.set(y, { x, y, w: max((row ? row.x + row.w : 0) - x, w.x + w.w - x), h: 4 });
+    }
+    for (const row of rows.values()) this.slab(row.x - 3, row.y, row.w + 6, row.h, 0, lip + 9, this.concrete);
+    this.slab(body.x - 5, body.y - ROOF, body.w + 10, ROOF, -30, lip + 12, this.concrete);
+    if (sign) this.buildSign(sign);
+  }
+
+  /** The name stands on the roof: real letters on a steel scaffold. */
+  private buildSign(rect: Rect): void {
+    const { sign } = this.assets.meta;
+    const letters = this.solid(new Mesh(this.assets.mesh(sign.mesh), this.steel));
+    letters.userData['keep'] = true;
+    const cap = sign.cap * rect.w;
+    const roof = this.body.y - ROOF;
+    // on short posts at the front edge of the roof, where the parapet cannot hide it from below
+    const base = roof - 8;
+    letters.scale.setScalar(rect.w);
+    letters.position.set(rect.x, -base, 4);
+    const t = max(1, cap * 0.012);
+    const rod = (x: number, y: number, w: number, h: number) =>
+      this.slab(x, y, max(w, t), max(h, t), -16 - t, -16, this.posts);
+    const n = 9;
+    for (let i = 0; i <= n; i++)
+      rod(rect.x + (rect.w * (i + 0.18)) / (n + 0.36), base - cap * 0.8, 0, roof - base + cap * 0.8);
+    for (const y of [base - cap * 0.8, base - cap * 0.2]) rod(rect.x + 2, y, rect.w - 4, 0);
+    // where the figure sits on the name, it has a board under it, on two posts
+    const seat = this.guide?.seat;
+    const level = seat ? seat.y + seat.h : 0;
+    if (!seat || level > base - cap * 0.9 || seat.x < rect.x) return;
+    const [x, w] = [seat.x - 4, min(seat.w + 8, rect.x + rect.w - seat.x + 4)];
+    this.slab(x, level, w, BOARD, -18, 9, this.posts);
+    for (const post of [x + 5, x + w - 5 - t]) rod(post, level + BOARD, 0, roof - level - BOARD);
+  }
+
+  private viewport(): Rect {
+    const r = this.options.section.getBoundingClientRect();
+    return { x: -r.left, y: -r.top, w: this.size.w, h: window.innerHeight };
+  }
+
+  /** Keeps the canvas over the visible part of the section. */
+  scroll(): void {
+    const v = this.viewport();
+    const { h, section } = this.size;
+    const spare = h - v.h;
+    let top: number;
+    if (this.entry.value > 0) top = v.y - spare / 2;
+    else {
+      top = clamp(v.y - spare / 2, 0, max(0, section - h));
+      // moving the canvas is not needed for every pixel
+      if (abs(top - this.top) < spare / 5 && top !== 0 && top !== section - h) top = this.top;
+    }
+    this.top = top;
+    this.canvas.style.transform = `translate(${v.x}px, ${top}px)`;
+  }
+
+  // ---------------------------------------------------------------- light
+
+  /** `value`: 0 = morning, 1 = evening. `line`: below this height (section pixels) it is evening already. */
+  setDay(value: number, line = Infinity): void {
+    this.day.goal = clamp(value);
+    this.day.line = line;
+  }
+  setNight(on: boolean, instant = false): void {
+    this.night.goal = on ? 1 : 0;
+    if (instant) this.night.now = this.night.goal;
+  }
+  private updateLight(dt: number): void {
+    const { day, night, sun } = this;
+    const follow = dt > 0 ? 1 - exp(-10 * dt) : 1;
+    day.now += (day.goal - day.now) * follow;
+    const line = min(day.line, this.size.section + 400);
+    if (!isFinite(day.lineNow)) day.lineNow = line;
+    day.lineNow += (line - day.lineNow) * follow;
+    const move = dt > 0 ? dt / 0.9 : 1;
+    night.now += clamp(night.goal - night.now, -move, move);
+    const t = day.now;
+    const n = step(0, 1, night.now);
+    const az = mix(-52, 46, t) * (PI / 180);
+    const el = mix(mix(25, 36, step(0, 0.35, t)), 9, step(0.35, 1, t)) * (PI / 180);
+    sun.direction.set(sin(az) * cos(el), sin(el), cos(az) * cos(el));
+    const warm = step(0.45, 1, t);
+    sun.color.setRGB(1, mix(0.93, 0.62, warm), mix(0.84, 0.32, warm));
+    sun.strength = 7 * (1 - n) * mix(1, 0.75, warm);
+    this.sky.value
+      .setRGB(0.66, 0.67, 0.665)
+      .lerp(new Color(0.6, 0.575, 0.545), warm)
+      .lerp(new Color(0.036, 0.0325, 0.028), n);
+    this.neon.value.setRGB(1, 0.86, 0.66).multiplyScalar(n * 1.15);
+    for (const slot of this.slots) {
+      const { lamp, rect, room } = slot;
+      const middle = rect.y + rect.h / 2;
+      const dusk = 1 - step(-rect.h * 0.5, rect.h * 0.6, day.lineNow - middle);
+      const dark = max(dusk, n);
+      const on = dark > (lamp.on ? 0.42 : 0.55);
+      if (on !== lamp.on) {
+        lamp.on = on;
+        lamp.since = 0;
+        if (on && dt > 0) this.options.onLamp?.(room.key);
+      }
+      lamp.since += dt;
+      // a tube light: a flash, a dip, then steady
+      const s = lamp.since;
+      const flicker = !on ? 0 : s < 0.06 ? 1.15 : s < 0.11 ? 0.55 : mix(0.55, 1, clamp((s - 0.11) / 0.22));
+      const rest = lamp.seen ? 0.3 : 0.1;
+      const chosen = slot === this.inside || (slot === this.hovered && !this.inside);
+      const goal = (on ? 1.25 * flicker : rest) * (chosen ? 1.35 : this.inside ? 0.6 : 1);
+      const k = dt > 0 ? 1 - exp(-(on && s < 0.4 ? 60 : 9) * dt) : 1;
+      const { uLamp, uGlow, uDay } = room.uniforms;
+      uLamp.value += (goal - uLamp.value) * k;
+      uGlow.value += ((on ? 1.05 : 0.7) * (chosen ? 1.15 : 1) - uGlow.value) * k;
+      uDay.value
+        .setRGB(1, 1, 1)
+        .lerp(new Color(0.62, 0.46, 0.38), dusk)
+        .multiplyScalar(mix(1, 0.05, n));
+    }
+    if (this.guide) {
+      const { uDay, uLamp, uGlow } = this.guide.room.uniforms;
+      uDay.value
+        .setRGB(0.8, 0.8, 0.8)
+        .lerp(new Color(0.74, 0.57, 0.45), warm)
+        .multiplyScalar(mix(1, 0.05, n));
+      uLamp.value = uGlow.value = max(n, warm * 0.8);
+    }
+  }
+  /** Direct sun in one room: the evening shadow takes it away from below. */
+  private sunFor(slot: Slot): Sun {
+    const { sun, day } = this;
+    const left = step(-0.45, 0.45, (day.lineNow - slot.rect.y - slot.rect.h / 2) / slot.rect.h);
+    return { ...sun, strength: sun.strength * left };
+  }
+
+  // ---------------------------------------------------------------- views
+
+  private slot(key: string): Slot | undefined {
+    return this.slots.find((s) => s.room.key === key);
+  }
+  has(key: string): boolean {
+    return !!this.slot(key);
+  }
+
+  /** Flies into a room. `stage` is where the room goes, in viewport pixels. */
+  enter(key: string, stage: Stage, done?: () => void): boolean {
+    const slot = this.slot(key);
+    if (!slot) return false;
+    this.stage = stage;
+    this.focus(slot);
+    this.pass = null;
+    this.shift = 0;
+    this.go(1, stage.w < 600 ? 0.62 : 0.76, EASE_IN, done);
+    return true;
+  }
+  leave(done?: () => void): void {
+    this.pass = null;
+    this.go(0, this.stage.w < 600 ? 0.52 : 0.64, EASE_OUT, () => {
+      this.focus(undefined);
+      done?.();
+    });
+  }
+  /** Walks through the wall into another room; `side` is 1 when it lies to the right. */
+  walk(key: string, side: 1 | -1, done?: () => void): boolean {
+    const next = this.slot(key);
+    if (!next || !this.inside) return false;
+    if (this.pass && this.pass.p < 1) this.arrive();
+    const distance = this.stage.w + WALL;
+    this.pass = {
+      other: next,
+      from: this.shift,
+      to: -side * distance,
+      p: 0,
+      time: this.options.reducedMotion ? 0 : 0.52,
+      done,
+    };
+    this.start();
+    return true;
+  }
+  private arrive(): void {
+    const { pass } = this;
+    if (!pass) return;
+    this.focus(pass.other);
+    this.pass = null;
+    this.shift = 0;
+    pass.done?.();
+  }
+  /**
+   * Follows a finger or a native swipe: the room `key` stands `dx` pixels beside the stage, and
+   * `neighbour` can be seen behind the wall on the side that opens.
+   */
+  track(key: string, neighbour: string | null, dx: number): void {
+    const slot = this.slot(key);
+    if (!slot) return;
+    if (slot !== this.inside) this.focus(slot);
+    if (this.entry.p >= 1 && this.entry.value < 1) this.entry.value = 1;
+    this.pass = null;
+    this.shift = dx;
+    this.beside = neighbour ? this.slot(neighbour) : undefined;
+  }
+  /** Makes a room the one the visitor is in. */
+  private focus(slot: Slot | undefined): void {
+    const { small } = this.options;
+    if (!small) this.inside?.room.setShadow(1024);
+    if (!small) slot?.room.setShadow(2048);
+    if (slot) slot.lamp.seen = true;
+    this.inside = slot;
+  }
+  private beside: Slot | undefined;
+  /** Rooms that the visitor sees from within the building, where nothing of the facade is in sight. */
+  private indoors = new Set<Slot | undefined>();
+
+  /** Frames a room in its own way, both in its window and on the stage. */
+  setView(key: string, view: View | null): void {
+    const slot = this.slot(key);
+    if (slot) slot.special = view ?? undefined;
+  }
+  /** Where a point of a room (metres) is in the viewport, and how many pixels a metre is there. */
+  project(key: string, x: number, y: number, z: number): { x: number; y: number; scale: number } | null {
+    const slot = this.slot(key);
+    if (!slot) return null;
+    const p = slot.room.project(new Vector3(x, y, z));
+    const v = this.viewport();
+    return { x: p.x - v.x, y: p.y + this.top - v.y, scale: p.scale };
+  }
+  private frameOf(slot: Slot, rect: Rect, from: Eye, at: number): Frame {
+    const view = slot.special;
+    // From far below, a floor would hide what stands on it. So on the facade every room is seen from
+    // about the height of its own middle, and only leans a little towards the real eye.
+    const middle = rect.y + rect.h / 2;
+    const lean = clamp((from.y - middle) / this.size.h, -0.6, 0.6);
+    const eye = {
+      ...from,
+      y: mix(rect.y + rect.h * (0.44 + lean * 0.4), from.y, slot === this.inside ? this.entry.value : 0),
+    };
+    if (!view) {
+      const e = slot === this.inside || this.entry.value >= 1 ? this.entry.value : 0;
+      return { rect, eye, framing: blend(slot.framing, slot.onStage, e), at };
+    }
+    const { w, h } = slot.room.spec;
+    const zoom = rect.w / view.width / max(rect.w / w, rect.h / h);
+    const scale = rect.w / view.width;
+    const x = (view.x * 2) / w;
+    return {
+      rect,
+      framing: { keep: [x - 0.001, x + 0.001], cut: 0 },
+      at,
+      zoom,
+      lift: view.lift,
+      eye: {
+        x: rect.x + rect.w / 2 + (eye.x - this.size.w / 2) * 0.5,
+        y: rect.y + rect.h + (view.lift - view.eye[0]) * scale,
+        z: view.eye[1] * scale,
+      },
+    };
+  }
+
+  /** Sets how far the camera is inside a room by hand, for example from the scroll position. */
+  approach(key: string | null, value: number, stage?: Stage): void {
+    const slot = key ? this.slot(key) : undefined;
+    if (stage) this.stage = stage;
+    const next = value > 0 ? slot : undefined;
+    if (next !== this.inside) this.focus(next);
+    this.entry = { ...this.entry, value, from: value, to: value, p: 1, time: 0, done: undefined };
+    this.applyFacade();
+  }
+  /** Moves the stage without a flight, for example after a resize. */
+  setStage(stage: Stage): void {
+    this.stage = stage;
+  }
+
+  private go(to: number, time: number, easing: (x: number) => number, done?: () => void): void {
+    this.entry = {
+      value: this.entry.value,
+      from: this.entry.value,
+      to,
+      p: 0,
+      time: this.options.reducedMotion ? 0 : time,
+      ease: easing,
+      done,
+    };
+    this.start();
+  }
+  private advance(dt: number): void {
+    const { entry, pass } = this;
+    if (entry.p < 1) {
+      entry.p = entry.time > 0 ? min(1, entry.p + dt / entry.time) : 1;
+      // exactly at the goal in the end, or the facade would go on being drawn
+      entry.value = entry.p >= 1 ? entry.to : mix(entry.from, entry.to, entry.ease(entry.p));
+      this.applyFacade();
+      if (entry.p >= 1) {
+        const { done } = entry;
+        entry.done = undefined;
+        done?.();
+        this.applyFacade();
+      }
+    }
+    if (pass) {
+      pass.p = pass.time > 0 ? min(1, pass.p + dt / pass.time) : 1;
+      this.shift = pass.p >= 1 ? pass.to : mix(pass.from, pass.to, EASE_STEP(pass.p));
+      if (pass.p >= 1) this.arrive();
+    }
+  }
+
+  /** Where the entered room is right now, and how the facade around it is zoomed. */
+  private zoom(): { rect: Rect; s: number; x: number; y: number } | null {
+    const { inside, stage, top } = this;
+    const e = this.entry.value;
+    if (!inside || e <= 0) return null;
+    const v = this.viewport();
+    const from = { ...inside.rect, y: inside.rect.y - top };
+    const to = { x: stage.x, y: stage.y + v.y - top, w: stage.w, h: stage.h };
+    const size = (a: number, b: number) => exp(mix(log(a), log(b), e));
+    const [w, h] = [size(from.w, to.w), size(from.h, to.h)];
+    // move so that the middle travels in a straight line while the size changes evenly
+    const k = abs(to.h - from.h) > 1 ? (h - from.h) / (to.h - from.h) : e;
+    const cx = mix(from.x + from.w / 2, to.x + to.w / 2, k);
+    const cy = mix(from.y + from.h / 2, to.y + to.h / 2, k);
+    const s = h / from.h;
+    return {
+      rect: { x: cx - w / 2, y: cy - h / 2, w, h },
+      s,
+      x: cx - (from.x + from.w / 2) * s,
+      y: cy - (from.y + from.h / 2) * s,
+    };
+  }
+  /** The HTML labels move with the facade. */
+  private applyFacade(): void {
+    const { facade } = this.options;
+    const zoom = this.zoom();
+    if (!zoom) {
+      facade.style.transform = facade.style.opacity = '';
+      return;
+    }
+    const [x, y] = [facade.offsetLeft, facade.offsetTop - this.top];
+    facade.style.transform = `translate(${zoom.x + x * (zoom.s - 1)}px, ${zoom.y + y * (zoom.s - 1)}px) scale(${zoom.s})`;
+    facade.style.opacity = String(clamp(1 - this.entry.value * 2.2));
+  }
+
+  private eye(): Eye {
+    const { look, body, size, top, stage } = this;
+    const v = this.viewport();
+    const wide = size.w >= 840;
+    const out: Eye = {
+      x: body.x + body.w * (0.5 + look.x * 0.16),
+      y: v.y + v.h / 2 - top + look.y * body.w * 0.06,
+      z: body.w * (wide ? 2.3 : 2.1),
+    };
+    const e = this.entry.value;
+    if (e <= 0) return out;
+    const z = max(stage.w, stage.h * 1.5) * 1.3;
+    const near: Eye = {
+      x: stage.x + stage.w * (0.5 + look.x * 0.2),
+      y: stage.y + v.y - top + stage.h * (0.46 + look.y * 0.08),
+      z,
+    };
+    return { x: mix(out.x, near.x, e), y: mix(out.y, near.y, e), z: exp(mix(log(out.z), log(near.z), e)) };
+  }
+
+  // ---------------------------------------------------------------- pointer
+
+  /** Pointer in viewport pixels, or null when it leaves. Returns the room under it. */
+  point(p: { x: number; y: number } | null): string | undefined {
+    if (!p) {
+      this.pointer = null;
+      this.hovered = undefined;
+      this.look.tx = this.look.ty = 0;
+      return undefined;
+    }
+    const v = this.viewport();
+    this.look.tx = (p.x / this.size.w) * 2 - 1;
+    this.look.ty = (p.y / window.innerHeight) * 2 - 1;
+    this.pointer = { x: p.x + v.x, y: p.y + v.y - this.top };
+    this.pick();
+    return this.hovered?.room.key;
+  }
+  private pick(): void {
+    const p = this.pointer;
+    this.hovered = p
+      ? this.inside
+        ? this.inside.room.covers(p)
+          ? this.inside
+          : undefined
+        : this.slots.find((slot) => slot.room.covers(p))
+      : undefined;
+  }
+  private pointing(slot: Slot): Pick<RoomState, 'pointer' | 'floor'> {
+    const p = slot === this.hovered ? this.pointer : null;
+    return {
+      pointer: (depth) => p && slot.room.into(p, depth),
+      floor: (height = 0) => p && slot.room.onto(p, height),
+    };
+  }
+  poke(key: string): void {
+    const slot = this.slot(key);
+    if (slot) slot.room.act.poke?.(this.pointing(slot));
+  }
+  act(key: string): Act | undefined {
+    return this.slot(key)?.room.act;
+  }
+
+  // ---------------------------------------------------------------- loop
+
+  start(): void {
+    if (this.running || this.ended) return;
+    this.running = true;
+    this.last = 0;
+    this.renderer.setAnimationLoop((now) => this.tick(now));
+  }
+  stop(): void {
+    this.running = false;
+    this.renderer.setAnimationLoop(null);
+  }
+  private tick(now: number): void {
+    const raw = this.last ? (now - this.last) / 1000 : 1 / 60;
+    this.last = now;
+    // seconds of jerky motion and of a slide show so far; better ones make up for them, and one long
+    // frame says little. A phone that saves power draws 30 frames a second: jerky, but good enough.
+    const count = (sum: number, limit: number) => (raw > limit ? sum + min(raw, 0.4) : max(0, sum - raw * 2));
+    this.slow = count(this.slow, 1 / 34);
+    this.stuck = count(this.stuck, 1 / 16);
+    if (this.slow > 1.5 && this.ratio > 1) {
+      // first fewer pixels
+      this.ratio = max(1, this.ratio - 0.5);
+      this.renderer.setPixelRatio(this.ratio);
+      this.slow = this.stuck = 0;
+    } else if (this.stuck > 3 && !document.documentElement.dataset['force3d']) {
+      // still a slide show: the pictures are better
+      this.end('slow');
+      return;
+    }
+    this.draw(min(raw, 0.05), min(raw, 0.3));
+  }
+
+  /** Renders one frame `dt` seconds after the last one. Flights go by the `real` time, so a slow machine is not kept waiting. */
+  draw(dt: number, real = dt): void {
+    this.clock += dt;
+    this.turn++;
+    this.advance(real);
+    const k = 1 - exp(-5 * dt);
+    this.look.x += (this.look.tx - this.look.x) * k;
+    this.look.y += (this.look.ty - this.look.y) * k;
+    this.scroll();
+    this.updateLight(dt);
+
+    const { renderer, size, inside } = this;
+    const canvas = { w: size.w, h: size.h, ratio: renderer.getPixelRatio() };
+    const eye = this.eye();
+    const zoom = this.zoom();
+    const e = this.entry.value;
+    renderer.setScissorTest(false);
+    renderer.clear();
+    renderer.setScissorTest(true);
+    // rooms nobody looks at closely move and get new shadows only every other frame
+    const turnOf = (slot: Slot) =>
+      dt === 0 ||
+      slot === inside ||
+      slot === this.hovered ||
+      (this.slots.indexOf(slot) + this.turn) % 2 === 0;
+    // the room beside the open one, while it slides into the picture
+    const other = this.pass?.other ?? (this.shift === 0 ? undefined : this.beside);
+    // from the first moment of the flight back, the visitor is outside again
+    const indoors = new Set(e > 0.5 && this.entry.to > 0.5 ? [inside, other] : []);
+    const update = (slot: Slot, seconds: number) => {
+      const chosen = slot === this.hovered || slot === inside;
+      slot.room.act.update({
+        t: this.clock,
+        dt: chosen ? seconds : seconds * 2,
+        hover: chosen,
+        inside: slot === inside,
+        indoors: indoors.has(slot),
+        ...this.pointing(slot),
+      });
+    };
+    const act = (slot: Slot) => {
+      if (this.options.reducedMotion && !indoors.has(slot) && slot !== inside && dt > 0) return;
+      if (turnOf(slot)) update(slot, dt);
+    };
+    // a room that has slid out of the picture hears that it was left
+    for (const slot of this.indoors) if (slot && slot !== inside && !indoors.has(slot)) update(slot, 0.1);
+    this.indoors = indoors;
+
+    if (e < 1) {
+      const s = zoom?.s ?? 1;
+      const place = (r: Rect): Rect => ({
+        x: (zoom?.x ?? 0) + r.x * s,
+        y: (zoom?.y ?? 0) + (r.y - this.top) * s,
+        w: r.w * s,
+        h: r.h * s,
+      });
+      const seen = (r: Rect) => r.y < size.h && r.y + r.h > 0 && r.x < size.w && r.x + r.w > 0;
+      for (const slot of this.slots) {
+        if (slot === inside) continue;
+        const rect = place(slot.rect);
+        if (!seen(rect)) continue;
+        act(slot);
+        slot.room.draw(
+          renderer,
+          canvas,
+          this.frameOf(slot, rect, eye, rect.x + rect.w / 2),
+          this.sunFor(slot),
+          turnOf(slot),
+        );
+      }
+      this.drawFrame(canvas, eye, s, zoom?.x ?? 0, (zoom?.y ?? 0) - this.top * s);
+      if (this.guide) {
+        const { room, slot, rect: seat } = this.guide;
+        const rect = place(seat);
+        if (seen(rect)) {
+          room.act.update({
+            t: this.clock,
+            dt: this.options.reducedMotion ? 0 : dt,
+            hover:
+              (slot.closest('button')?.matches(':hover, :focus-visible') ?? false) ||
+              slot.closest('.is-greeting') !== null,
+            inside: false,
+            pointer: () => (this.pointer ? room.into(this.pointer, -1) : null),
+            floor: () => null,
+          });
+          renderer.clearDepth();
+          room.draw(renderer, canvas, { rect, eye, framing: ALL, at: rect.x + rect.w / 2 }, this.sun, true);
+        }
+      }
+    }
+    if (inside && zoom) {
+      const { stage } = this;
+      const at = mix(zoom.rect.x + zoom.rect.w / 2, stage.at, e);
+      const show = (slot: Slot, dx: number) => {
+        act(slot);
+        const rect = { ...zoom.rect, x: zoom.rect.x + dx };
+        slot.room.draw(renderer, canvas, this.frameOf(slot, rect, eye, at + dx), this.sunFor(slot), true);
+      };
+      if (other || this.shift !== 0) {
+        // the cut wall between the rooms
+        renderer.setScissor(0, 0, size.w, size.h);
+        renderer.setClearColor(this.wallColor, 1);
+        renderer.clear();
+        renderer.setClearColor(0, 0);
+      }
+      show(inside, this.shift);
+      const side = this.pass ? -Math.sign(this.pass.to) : -Math.sign(this.shift);
+      if (other && side) show(other, this.shift + side * (stage.w + WALL));
+    }
+    renderer.setScissorTest(false);
+    if (!this.lit) this.show(true);
+    this.pick();
+  }
+  private lit = false;
+  private readonly wallColor = new Color('#cfd0ce');
+
+  /** The concrete, the sign and the sills, over the rooms. */
+  private drawFrame(canvas: Canvas, eye: Eye, s: number, tx: number, ty: number): void {
+    const { camera, renderer, sunLight, sun, body } = this;
+    const [x, y, z] = [(eye.x - tx) / s, (eye.y - ty) / s, eye.z / s];
+    const near = z * 0.3;
+    const k = near / eye.z;
+    camera.position.set(x, -y, z);
+    camera.projectionMatrix.makePerspective(
+      -eye.x * k,
+      (canvas.w - eye.x) * k,
+      eye.y * k,
+      (eye.y - canvas.h) * k,
+      near,
+      z + 400,
+      camera.coordinateSystem,
+    );
+    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+    const v = this.viewport();
+    const y0 = max(0, v.y - 100);
+    const y1 = min(body.y + body.h, v.y + v.h + 100);
+    const reach = hypot(body.w, max(200, y1 - y0)) / 2 + 40;
+    sunLight.target.position.set(body.x + body.w / 2, -(y0 + y1) / 2, 0);
+    sunLight.position.copy(sunLight.target.position).addScaledVector(sun.direction, 1500);
+    // the stone stays neutral, also in the evening
+    sunLight.color.copy(sun.color).lerp(new Color(1, 0.94, 0.87), 0.75);
+    sunLight.intensity = sun.strength * 0.62;
+    const c = sunLight.shadow.camera;
+    c.left = c.bottom = -reach;
+    c.right = c.top = reach;
+    c.near = 1500 - reach - 100;
+    c.far = 1500 + reach + 100;
+    c.updateProjectionMatrix();
+    renderer.setViewport(0, 0, canvas.w, canvas.h);
+    renderer.setScissor(0, 0, canvas.w, canvas.h);
+    renderer.clearDepth();
+    renderer.render(this.scene, camera);
+  }
+}

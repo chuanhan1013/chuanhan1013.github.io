@@ -1,0 +1,85 @@
+---
+/**
+ * The home page: a building in section. The roof says who, the floors hold the projects, the ground
+ * floor the rest of the résumé. Everything is plain HTML with links; with WebGL a canvas behind it
+ * draws the same shapes in 3D (src/building) and src/scripts/building.ts opens the rooms.
+ */
+import { floors, type Floor } from '@/data/building';
+import { availability, footer, person, profile } from '@/data/site';
+import type { Room } from '@/lib/rooms';
+import Bay from './Bay.astro';
+import GroundFloor from './GroundFloor.astro';
+import Guide from './Guide.astro';
+import SoundButton from './SoundButton.astro';
+import SunButton from './SunButton.astro';
+
+interface Props {
+  rooms: Room[];
+}
+
+const { rooms } = Astro.props;
+const door = rooms.find((room) => room.contact);
+if (!door) throw new Error('The building has no street door');
+
+const metres = (floor: Floor) => floor.rooms.reduce((sum, room) => sum + (room.span ?? room.size[0]), 0);
+const columns = (floor: Floor) =>
+  floor.rooms.map((room) => `minmax(0,${room.span ?? room.size[0]}fr)`).join(' ');
+/** The laptop layout sizes the windows so that all floors fit on one screen: see styles/building.css. */
+const longest = Math.max(...floors.map(metres));
+const tallest = floors.reduce((sum, floor) => sum + floor.height, 0);
+---
+
+<section class="building" id="top" aria-labelledby="name" style={`--metres:${longest}`} data-building>
+  <div class="building__facade" data-facade>
+    <div class="roof">
+      <div class="roof__who">
+        <img src={profile.avatar.src} alt="" width="44" height="44" />
+        <p class="roof__role">
+          {profile.role[0]}
+          <br />
+          {profile.role[1]}
+        </p>
+        <SoundButton />
+        <SunButton />
+        <p class="roof__open">{availability.short}</p>
+      </div>
+      <Guide />
+      <h1 class="sign" id="name">
+        <span data-sign>{person.name}</span>
+      </h1>
+    </div>
+    <div class="parapet" data-parapet></div>
+
+    <div class="body">
+      <div class="body__wall" data-wall></div>
+      <div id="projects">
+        {floors.map((floor) => (
+          <section
+            class="floor"
+            style={`--floor-height:${floor.height};--least:${floor.least};--share:${(floor.height / tallest).toFixed(3)};--bays:${columns(floor)}`}
+            aria-labelledby={`floor-${floor.id}`}
+            data-place={floor.where}
+            data-level={floor.id}
+          >
+            <h2 class="floor__slab" id={`floor-${floor.id}`}>
+              <b>{floor.where}</b>
+              <span class="floor__study">
+                {floor.degree && <span>{floor.degree}</span>}
+                <span class="floor__when">{floor.when}</span>
+              </span>
+            </h2>
+            <ul class="floor__bays">
+              {rooms
+                .filter((room) => room.floor === floor)
+                .map((room) => (
+                  <Bay room={room} eager={floor === floors[0]} />
+                ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+      <p class="credits">{footer.credits}</p>
+      <GroundFloor door={door} />
+    </div>
+  </div>
+</section>

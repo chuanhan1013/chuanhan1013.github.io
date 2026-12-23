@@ -1,0 +1,36 @@
+---
+/** Greeting and answers of the guide (components/Guide.astro). They lie above the page, not in the roof. */
+import { greeting, questions, title } from '@/data/guide';
+import type { Room } from '@/lib/rooms';
+
+interface Props {
+  rooms: Room[];
+}
+
+const { rooms } = Astro.props;
+const hrefOf = (key: string) => {
+  const room = rooms.find((other) => other.key === key);
+  if (!room) throw new Error(`guide.ts: there is no room "${key}"`);
+  return room.href;
+};
+---
+
+<button type="button" class="greeting" popovertarget="guide" data-greeting hidden>
+  {greeting}
+</button>
+<section class="answers" id="guide" popover aria-labelledby="guide-title" data-answers>
+  <h2 id="guide-title">{title}</h2>
+  {questions.map((question) => (
+    <details name="guide">
+      <summary>{question.q}</summary>
+      <p>{question.a}</p>
+      <div class="answers__links">
+        {question.links.map(({ room, text }) => (
+          <a href={hrefOf(room)} data-enter={room}>
+            {text}
+          </a>
+        ))}
+      </div>
+    </details>
+  ))}
+</section>

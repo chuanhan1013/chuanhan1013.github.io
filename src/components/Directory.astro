@@ -1,0 +1,57 @@
+---
+/** Every room on one screen: opened from the dock, one tap from anywhere on the page (scripts/directory.ts). */
+import { floors } from '@/data/building';
+import { nav } from '@/data/site';
+import type { Room } from '@/lib/rooms';
+import SoundButton from './SoundButton.astro';
+import Still from './Still.astro';
+import SunButton from './SunButton.astro';
+
+interface Props {
+  rooms: Room[];
+}
+
+const { rooms } = Astro.props;
+---
+
+<dialog class="directory" aria-labelledby="directory-title" data-directory>
+  <div class="directory__head">
+    <h2 id="directory-title">Directory</h2>
+    <SoundButton />
+    <SunButton />
+    <button type="button" class="close" data-close aria-label="Close"></button>
+  </div>
+  {floors.map((floor) => (
+    <>
+      <h3>{floor.where}</h3>
+      <ul>
+        {rooms
+          .filter((room) => room.floor === floor)
+          .map((room) => (
+            <li>
+              <a href={room.href} data-enter={room.key}>
+                <span class="window">
+                  <Still room={room} />
+                </span>
+                <span>{room.name}</span>
+              </a>
+            </li>
+          ))}
+      </ul>
+    </>
+  ))}
+  <ul class="directory__halls">
+    {nav.map((item) => (
+      <li>
+        <a href={item.href} data-close>
+          {item.label}
+        </a>
+      </li>
+    ))}
+    <li>
+      <button type="button" popovertarget="guide" data-close>
+        Ask me a question
+      </button>
+    </li>
+  </ul>
+</dialog>

@@ -43,8 +43,6 @@ export const mediaItemSchema = z
     background: z.string().optional(),
     /** Still frame for clips (shown before playback, on cards, and with reduced motion). */
     poster: z.string().optional(),
-    /** Hosted elsewhere: loaded with `referrerpolicy="no-referrer"`. */
-    remote: z.boolean().optional(),
     /**
      * A full-length video rather than a short loop: native controls and sound, no autoplay or
      * looping. Cards and thumbnails use a separate short clip.
@@ -60,7 +58,7 @@ export const projectSchema = z.object({
   title: z.string(),
   /** Drafts are kept in the repo but excluded from every page (e.g. work awaiting grading). */
   draft: z.boolean().default(false),
-  /** `research` entries appear under "Research"; `project` entries in the filterable grid. */
+  /** `research` entries appear under "Research"; `project` entries under "Projects". */
   kind: z.enum(['research', 'project']),
   categories: z.array(z.enum(categoryKeys)).min(1),
   /** Sort key within its section (ascending). */
@@ -72,6 +70,8 @@ export const projectSchema = z.object({
   context: z.string(),
   /** e.g. "Solo", "Team of 4 · control & simulation lead". */
   team: z.string().optional(),
+  /** What he did himself, where `team` does not say it. */
+  part: z.string().max(110).optional(),
   contextLogo: logoMarkSchema.optional(),
   /** Official site of the organisation named first in `context`; that name becomes a link. */
   contextUrl: z.url().optional(),
@@ -82,7 +82,19 @@ export const projectSchema = z.object({
    * Kept short so it is never cut off on a tile.
    */
   blurb: z.string().max(125).optional(),
-  /** Shorter label for the first result on home-page tiles (defaults to that result's label). */
+  /**
+   * The entry's line in the home-page index, where all entries fit on one screen: what it is in a
+   * few words, and one outcome. `name` defaults to `shortTitle`.
+   */
+  glance: z
+    .object({
+      name: z.string().max(26).optional(),
+      what: z.string().max(36),
+      value: z.string().max(16),
+      note: z.string().max(18),
+    })
+    .strict(),
+  /** Shorter label for the first result on the home page (defaults to that result's label). */
   headlineLabel: z.string().max(80).optional(),
   results: z
     // strict: an unquoted comma in a YAML label would otherwise be dropped silently as a stray key

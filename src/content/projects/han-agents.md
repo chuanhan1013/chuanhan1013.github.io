@@ -2,6 +2,10 @@
 title: HAN-Agents — Persistent Multi-Agent Coding Harness
 shortTitle: HAN-Agents
 blurb: An orchestration layer that gives AI coding assistants memory, task planning and verified quality checks.
+glance:
+  what: Harness for AI coding assistants
+  value: 'Weeks → ~1 day'
+  note: first tests
 kind: project
 categories: [ai-engineering]
 order: 70
@@ -10,6 +14,7 @@ period: 2025–2026
 context: ChainSea Information Integration · AI Engineering Intern (R&D)
 contextLogo: { src: /assets/icons/chainsea-official.png, shape: wide, small: true }
 contextUrl: https://www.chainsea.com.tw/
+part: Memory, code graph, task orchestration and automated quality checks
 summary: >-
   Built a task orchestration layer for AI coding assistants combining a skill layer, live code
   graph, semantic memory, resumable checkpoints, hierarchical tasks, automated Executor → Critic →

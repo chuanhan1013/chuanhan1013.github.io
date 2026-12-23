@@ -1,0 +1,23 @@
+---
+/** A contact link shown as its logo. */
+import type { profile } from '@/data/site';
+import { iconUrl } from '@/lib/icons';
+
+interface Props {
+  link: (typeof profile.links)[number];
+}
+
+const { link } = Astro.props;
+const external = 'external' in link;
+---
+
+<a
+  class="icon-link"
+  href={link.href}
+  aria-label={link.label}
+  title={link.label}
+  target={external ? '_blank' : undefined}
+  rel={external ? 'noreferrer' : undefined}
+>
+  <img src={iconUrl(link.icon)} alt="" width="20" height="20" />
+</a>

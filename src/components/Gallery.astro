@@ -4,19 +4,17 @@
  * (behaviour in src/scripts/carousel.ts; every image opens the lightbox).
  */
 import type { MediaItem } from '@/data/schemas';
-import { isVideo, mediaStyle, PLACEHOLDER_SRC } from '@/lib/media';
+import { isVideo, PLACEHOLDER_SRC, slideStyle } from '@/lib/media';
 
 interface Props {
   items: MediaItem[];
   label: string;
   badge?: string;
-  /** view-transition-name for the first image (links a card cover to its detail page). */
-  transitionName?: string;
   /** Load the first image eagerly (above-the-fold galleries). */
   eager?: boolean;
 }
 
-const { items, label, badge, transitionName, eager = false } = Astro.props;
+const { items, label, badge, eager = false } = Astro.props;
 const isCarousel = items.length > 1;
 ---
 
@@ -25,7 +23,6 @@ const isCarousel = items.length > 1;
   data-carousel={isCarousel ? '' : undefined}
   aria-roledescription={isCarousel ? 'carousel' : undefined}
   aria-label={label}
-  data-vt-name={isCarousel ? transitionName : undefined}
 >
   <div class="gallery__stage">
     {items.map((item, i) => (
@@ -38,7 +35,7 @@ const isCarousel = items.length > 1;
           },
           { 'is-active': i === 0 },
         ]}
-        style={mediaStyle(item, 'slide')}
+        style={slideStyle(item)}
         inert={i > 0}
       >
         {isVideo(item) && item.full ? (
@@ -50,7 +47,6 @@ const isCarousel = items.length > 1;
             controls
             playsinline
             preload={i === 0 ? 'metadata' : 'none'}
-            style={i === 0 && transitionName ? `view-transition-name:${transitionName}` : undefined}
           />
         ) : isVideo(item) ? (
           <video
@@ -61,7 +57,6 @@ const isCarousel = items.length > 1;
             loop
             playsinline
             preload={i === 0 ? 'metadata' : 'none'}
-            style={i === 0 && transitionName ? `view-transition-name:${transitionName}` : undefined}
           />
         ) : (
           <img
@@ -70,10 +65,8 @@ const isCarousel = items.length > 1;
             alt={item.alt}
             loading={i === 0 && eager ? 'eager' : 'lazy'}
             decoding="async"
-            referrerpolicy={item.remote ? 'no-referrer' : undefined}
             tabindex="0"
             role="button"
-            style={i === 0 && transitionName ? `view-transition-name:${transitionName}` : undefined}
           />
         )}
         {isVideo(item) && <p class="sr-only">{item.alt}</p>}

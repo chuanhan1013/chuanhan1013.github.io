@@ -1,69 +1,52 @@
 /*
- * Motion layer. Everything here is gated on `prefers-reduced-motion: no-preference`;
- * with reduced motion the page is fully static. Only opacity/transform-type properties
- * animate, so nothing triggers layout.
- *
- * Scroll reveal uses the individual `translate` property, so it composes with the
- * `transform` used by hover effects instead of overriding it.
+ * Motion of the page itself, only where the visitor allows it. Text is always in place from the first
+ * frame; the 3D view has its own motion in src/building.
  */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
-  /* ---- Hero entrance: staggered rise (order set per element via --i). ---- */
-  .rise {
-    animation: rise var(--dur-slow) var(--ease-out) both;
-    animation-delay: calc(var(--i, 0) * 70ms + 60ms);
+  /* Entering a room: card and dock arrive while the camera is still flying. */
+  .rooms[open]:not(.is-jump) :is(.sheet__card, .rooms__corner) {
+    animation: arrive 0.38s 0.08s var(--ease-camera) both;
   }
-  @keyframes rise {
+  .rooms.is-leaving :is(.sheet__card, .rooms__corner, .rooms__dock) {
+    animation: leave 0.18s ease-in both;
+  }
+  .rooms.is-leaving .sheet--hall {
+    opacity: 0; /* the same hall is behind it */
+    transition: opacity 0.18s;
+  }
+  @keyframes arrive {
     from {
+      transform: translateY(100%);
+    }
+  }
+  @keyframes leave {
+    to {
       opacity: 0;
-      translate: 0 18px;
+      transform: translateY(24px);
+    }
+  }
+  .directory[open] {
+    animation: open-directory 0.28s var(--ease-out);
+  }
+  @keyframes open-directory {
+    from {
+      transform: translateY(24px);
+      opacity: 0;
     }
   }
 
-  /* ---- Scroll reveal (class set by an inline script before first paint). ---- */
-  .reveal-ready .reveal {
-    opacity: 0;
-    translate: 0 22px;
-    transition:
-      opacity var(--dur-slow) var(--ease-out),
-      translate var(--dur-slow) var(--ease-out),
-      transform var(--dur) var(--ease-out),
-      box-shadow var(--dur) ease,
-      border-color var(--dur) ease;
-  }
-  .reveal-ready .reveal.is-visible {
-    opacity: 1;
-    translate: none;
-  }
-
-  /* ---- Live dot on ongoing work. ---- */
-  .status--ongoing::before {
-    animation: pulse 2.4s var(--ease-in-out) infinite;
-  }
-  @keyframes pulse {
-    0%,
-    100% {
-      box-shadow: 0 0 0 0 rgba(31, 122, 77, 0.45);
-    }
-    60% {
-      box-shadow: 0 0 0 6px rgba(31, 122, 77, 0);
-    }
-  }
-
-  /* ---- Timeline rail draws itself while the section scrolls through. ---- */
-  @supports (animation-timeline: view()) {
-    .timeline::before {
-      animation: draw-rail linear both;
-      animation-timeline: view();
-      animation-range: entry 0% cover 55%;
-    }
-    @keyframes draw-rail {
-      from {
-        transform: scaleY(0);
-      }
-    }
-  }
-
-  /* ---- Cross-page transitions between the home page and project pages. ---- */
+  /* From a room to its project page and back. */
   @view-transition {
     navigation: auto;
   }
@@ -77,7 +60,7 @@
   }
 }
 
-/* During a lightbox morph only the image being opened/closed keeps its transition name. */
+/* During a lightbox morph only the picture being opened or closed keeps its transition name. */
 .lb-morphing *:not([data-morph]) {
   view-transition-name: none !important;
 }

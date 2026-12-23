@@ -1,0 +1,52 @@
+---
+/**
+ * One room seen from the street: a window and, below it on the concrete, its label. The window shows a
+ * still picture until the 3D room is drawn behind it.
+ */
+import type { Room } from '@/lib/rooms';
+import Still from './Still.astro';
+
+interface Props {
+  room: Room;
+  eager?: boolean;
+}
+
+const { room, eager = false } = Astro.props;
+const [columns, height] = room.phone;
+const [tabletColumns, tabletHeight] = room.tablet;
+/** "· Nov 2026": the dot is dropped where value and note stand on lines of their own. */
+const dot = room.note?.startsWith('· ');
+const note = dot ? room.note?.slice(2) : room.note;
+---
+
+<li
+  class:list={['bay', { 'bay--full': columns === 12, 'bay--narrow': columns < 5 }]}
+  id={room.key}
+  style={`--columns:${columns};--height:${height};--columns-tablet:${tabletColumns};--height-tablet:${tabletHeight}`}
+  data-room={room.key}
+  data-keep={room.keep.join(',')}
+  data-wide={room.wide?.join(',')}
+  data-cut={room.cut}
+>
+  <a href={room.href} data-enter={room.key}>
+    <span class="window" data-window>
+      <Still room={room} inWindow eager={eager} />
+    </span>
+    <span class="label">
+      <strong class="label__name">
+        <span>{room.name}</span>
+      </strong>
+      {room.by && <span class="label__by">{room.by}</span>}
+      <span class="label__what">{room.what}</span>
+      <span class="label__result">
+        <b>{room.value}</b>{' '}
+        {note && (
+          <span>
+            {dot && <i>· </i>}
+            {note}
+          </span>
+        )}
+      </span>
+    </span>
+  </a>
+</li>

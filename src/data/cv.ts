@@ -1,5 +1,5 @@
 /**
- * Printable CV (`/cv.html`).
+ * The CV (`/cv.html`, and the PDF made from it by `npm run cv:pdf`: run that after a change here).
  *
  * This mirrors the owner's private CV source, `chuanhan1013/cv-private` (`src/general.tex`):
  * same core entries and wording, with additional online projects. When that file changes, update this
@@ -87,7 +87,7 @@ export const cv = {
           sub: 'Lab of Machine Learning and Machine Vision, NTU · Advisor: Prof. Yan-Fu Kuo',
           subRight: 'Sep 2024–Dec 2025',
           bullets: [
-            'Built a visible–thermal imaging setup and two-stage pipeline: YOLOv8n egg detection/cropping followed by ResNet18 classification. Used 4,290 egg images annotated by researchers at the Eastern Region Branch, Taiwan Livestock Research Institute, Ministry of Agriculture; achieved ~93% accuracy through multimodal fusion.',
+            'Built a visible–thermal imaging setup and two-stage pipeline: YOLOv8n egg detection/cropping followed by ResNet18 classification. Used 4,290 visible–thermal egg image pairs annotated by researchers at the Eastern Region Branch, Taiwan Livestock Research Institute, Ministry of Agriculture; achieved ~93% accuracy through multimodal fusion.',
             'Presented the work at ACPA 2025 as an extended abstract and oral presentation.',
           ],
         },

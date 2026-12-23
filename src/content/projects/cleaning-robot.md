@@ -2,13 +2,17 @@
 title: Autonomous Cleaning Robot
 shortTitle: Cleaning Robot
 blurb: An autonomous cleaning robot for a course competition, with camera vision and a custom-built vacuum.
+glance:
+  what: Camera vision and custom vacuum
+  value: '113 / 120'
+  note: competition
 kind: project
 categories: [mechatronics, perception]
 order: 22
 status: completed
 period: Fall 2025
 context: Mechatronics IV · NTU
-team: Group 10
+team: Group 10 · integrated Raspberry Pi vision, ultrasonic/IMU sensing and Arduino C++ control via serial
 summary: >-
   Built an autonomous competition robot integrating Raspberry Pi vision, Arduino-based control,
   wall-following, obstacle sensing, red-zone recognition, and a custom vacuum module developed

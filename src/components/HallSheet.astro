@@ -1,0 +1,35 @@
+---
+/**
+ * A hall of the ground floor as a stop in the room view: the same text as on the page, over the whole
+ * screen, because there is no 3D room to show. On wide screens its wall lies over the stage as well
+ * and follows the track (scripts/rooms.ts sets `--off`).
+ *
+ * A group and not a section, because the landmark of this name is the hall on the page.
+ */
+import { hallKey, type Hall } from '@/data/building';
+import { cvLinks } from '@/data/site';
+import HallText from './HallText.astro';
+
+interface Props {
+  hall: Hall;
+}
+
+const { hall } = Astro.props;
+const key = hallKey(hall);
+---
+
+<div
+  class="sheet sheet--hall"
+  role="group"
+  data-sheet={key}
+  data-href={cvLinks.page}
+  data-action="CV"
+  aria-labelledby={`room-${key}`}
+>
+  <div class={`hall hall--${hall.id}`} data-wall-text>
+    <h2 id={`room-${key}`} tabindex="-1">
+      {hall.title}
+    </h2>
+    <HallText hall={hall} />
+  </div>
+</div>
