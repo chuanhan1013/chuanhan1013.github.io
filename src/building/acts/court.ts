@@ -4,7 +4,7 @@
  * is taken from him, and goes on when it is back.
  */
 import { Vector3 } from 'three';
-import { between, blend, DRIBBLE, Player, type Pose } from '../player';
+import { between, blend, DRIBBLE, Player, SHOOT, type Pose } from '../player';
 import { Ball } from './ball';
 import { clamp, damp, Hold, need, smoothstep, Spring, type MakeAct } from './shared';
 
@@ -23,12 +23,10 @@ const FREE: Pose = {
   left_shoulder_roll: 0.02,
   left_elbow: 0.95,
   left_forearm: 0.3,
-  left_fingers: 0.3,
-  left_tips: 0.35,
+  left_fingers: 0.45,
+  left_tips: 0.5,
   left_thumb: 0.15,
 };
-/** Standing easy, while somebody else has the ball. */
-const EASY = { hips: 0.63, body: { left_hip_roll: 0.05, right_hip_roll: -0.05, waist_pitch: 0.05 } };
 
 export const court: MakeAct = ({ nodes, robots, spec, sound, still }, at) => {
   const k = spec.scale;
@@ -63,6 +61,8 @@ export const court: MakeAct = ({ nodes, robots, spec, sound, still }, at) => {
   let touches = 1;
   let busy = 1;
   let palm = DRIBBLE.high;
+  /** He gives a little in the knees when he pushes the ball down: 0 to 1. */
+  let dip = 0;
   const eyes = new Vector3();
   const play = (dt: number, clock: number, visitor: Vector3 | null) => {
     const his = dribble && !hold.on;
@@ -75,13 +75,20 @@ export const court: MakeAct = ({ nodes, robots, spec, sound, still }, at) => {
     const wish = clamp((ball.p.y + ball.r) / player.scale + PALM, DRIBBLE.low + 0.04, DRIBBLE.high);
     palm = damp(palm, wish, 45, dt);
     const curl = { right_fingers: 0.22, right_tips: 0.25, right_thumb: -0.1 };
-    const arm = blend(OPEN, DRIBBLE.hand(palm), touches);
+    const low = 1 - (palm - DRIBBLE.low) / (DRIBBLE.high - DRIBBLE.low);
+    dip = damp(dip, clamp(low * 1.3, 0, 1) * touches, 11, dt);
+    // the hand's height is measured from the higher stance
+    const sunk = dip * (DRIBBLE.stance.hips - DRIBBLE.deep.hips);
+    const arm = blend(OPEN, DRIBBLE.hand(palm + sunk), touches);
+    const free = { ...FREE, left_shoulder_pitch: -0.25 - 0.14 * dip, left_elbow: 0.95 + 0.2 * dip };
+    // standing easy, while somebody else has the ball
+    const stance = between(SHOOT.stance, between(DRIBBLE.stance, DRIBBLE.deep, dip), busy);
     // he looks at the visitor, and now and then down; a ball that flies he follows
     const down = !his || hits > 0 || clock % 5 > 3.9;
     if (down) eyes.copy(ball.p);
     else if (visitor) eyes.copy(visitor);
     else eyes.set(Math.sin(clock * 0.37) * 1.1, 1.25, 3);
-    player.pose(between(EASY, DRIBBLE.stance, busy), { ...FREE, ...curl, ...arm }, eyes, dt);
+    player.pose(stance, { ...free, ...curl, ...arm }, eyes, dt);
   };
 
   const up = (height: number) => Math.sqrt(2 * GRAVITY * height);

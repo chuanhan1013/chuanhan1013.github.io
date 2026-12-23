@@ -29,6 +29,8 @@ export function blend(a: Pose, b: Pose, f: number): Pose {
 const { dribble, shoot } = table;
 export const DRIBBLE = {
   stance: { hips: dribble.hips, body: dribble.body as Pose } satisfies Stance,
+  /** Deeper in the knees. */
+  deep: { hips: dribble.deep.hips, body: dribble.deep.body as Pose } satisfies Stance,
   low: dribble.low,
   high: dribble.high,
   /** The right hand flat on a ball: the palm is `height` metres above the floor. */
@@ -61,6 +63,8 @@ export const SHOOT = {
     const at = (a: number, b: number) => named(shoot.joints, shoot.poses[a * SHOOT.up[2] + b] ?? []);
     return blend(blend(at(i, j), at(i, j + 1), u), blend(at(i + 1, j), at(i + 1, j + 1), u), f);
   },
+  /** Without a ball: the arms hang. */
+  rest: named(shoot.joints, shoot.rest),
   /** The arms after the ball has left. */
   end: named(shoot.joints, shoot.end.pose),
   endStance: { hips: shoot.end.hips, body: shoot.end.body as Pose } satisfies Stance,

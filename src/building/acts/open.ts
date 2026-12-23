@@ -88,8 +88,9 @@ export const door: MakeAct = ({ nodes, robots, spec, sound, still }) => {
       leaf.rotation.y = angle;
       place();
       open = goal === WIDE ? open + dt : 0;
-      const welcome = smoothstep(open, 0.1, 0.8) * (1 - smoothstep(open, 2.6, 3.5));
-      handshake?.update(t, dt, pointer(-handshake.palm.z), welcome);
+      // the hand comes up, goes outwards with the door, and down again when it stands open
+      const welcome = smoothstep(open, 0, 0.35) * (1 - smoothstep(open, 1.7, 2.4));
+      handshake?.update(t, dt, pointer(-handshake.palm.z), welcome, smoothstep(open, 0.3, 1.1));
     },
     ...(handshake && { handshake }),
   };

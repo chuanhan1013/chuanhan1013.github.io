@@ -283,8 +283,8 @@ def open_(S, M):
     # a letter slot: the way in is an e-mail
     M.box((.88, 2.452, .88), (.34, .012, .085), BR(), bevel=.005); M.box((.88, 2.444, .88), (.25, .008, .026), K1(), bevel=0)
     # the host, right hand out
-    q = figure_pose({'left_shoulder_pitch': .05, 'left_shoulder_roll': -.1, 'left_elbow': .35, 'left_fingers': .25, 'left_tips': .3, 'neck_yaw': .1, 'waist_yaw': .374, 'waist_pitch': .105, 'right_shoulder_pitch': -.444, 'right_shoulder_roll': -.05, 'right_shoulder_yaw': -.35, 'right_elbow': 1.369, 'right_forearm': .309, 'right_wrist': -.052})
-    figure(M, q, (.27, .78, 0), -.663, 1.2)
+    q = figure_pose({'left_shoulder_pitch': .05, 'left_shoulder_roll': -.1, 'left_elbow': .35, 'left_fingers': .25, 'left_tips': .3, 'neck_yaw': .1, 'waist_yaw': .439, 'waist_pitch': .103, 'right_shoulder_pitch': -.658, 'right_shoulder_roll': -.05, 'right_shoulder_yaw': -.267, 'right_elbow': 1.246, 'right_forearm': .348, 'right_wrist': -.069})
+    figure(M, q, (.27, .78, 0), -.85, 1.2)
     # a seat kept free
     prop(S, 'modern_arm_chair_01', (-1.0, 1.72, 0), yaw=.5, scale=.98, faces=3900); prop(S, 'potted_plant_02', (-1.36, .62, 0), yaw=.8, scale=.8, faces=3700)
     S.cyl((-.4, 2.05, .47), .2, .028, oak(), seg=48); S.cyl((-.4, 2.05, .235), .022, .47, BR(), seg=16); S.cyl((-.4, 2.05, .012), .14, .024, BR(), seg=40)
@@ -467,7 +467,7 @@ def shot(S, M):
     for k in range(16):
         a = 2 * math.pi * k / 16
         for s in (-1, 1): b = a + s * .5; M.at('net', (hx, 2.17, 1.39), bake=False); P = [(hx + (.225 - .095 * t) * math.cos(a + s * .5 * t), 2.17 + (.225 - .095 * t) * math.sin(a + s * .5 * t), 1.39 - .35 * t) for t in (0, .33, .66, 1)]; M.tube(P, .0055, red, 4)
-    M.at('ball', (-.12, 1.74, 2.02), bake=False, shade=[(0, 0, 0, .13)]); ball(M, (-.12, 1.74, 2.02), .13, 28)
+    M.at('ball', (-.12, 1.74, 2.02), bake=False, shade=[(0, 0, 0, .18)]); ball(M, (-.12, 1.74, 2.02), .13, 28)
     # a jointed mannequin arm holds the follow-through; two motion sensors sit on its black sleeve
     wood = oak(); slv = tmat('cotton_jersey', .3, '#26272a', rough=1.); s, e, w = Vector((-1.42, 1.5, 1.0)), Vector((-1.04, 1.45, 1.14)), Vector((-.94, 1.42, 1.6))
     M.at('stand', (-1.42, 1.5, 0), bake=False, shade=[(0, .02, 0, .19)])
@@ -485,7 +485,7 @@ def shot(S, M):
     a, b = s.lerp(e, .62) + Vector((0, -.09, .01)), e.lerp(w, .4) + Vector((0, -.09, 0)); M.at('cable', tuple(e), bake=False)
     for k, c in enumerate(('#d6352a', '#f0b92a', '#f4f2ec')): M.tube([tuple(a.lerp(b, t) + Vector((-.02 * k, -.03 - .02 * k, 0)) + Vector((.07 + .025 * k, 0, -.08)) * math.sin(math.pi * t)) for t in [i / 12 for i in range(13)]], .005, mat(c, .5), 6)
     # inside the room the figure stands in for the stand: it wears the two sensors (src/building/acts/shot.ts)
-    player(M, (-1.2, 1.62, 0), 1.36); M.at('upper', bake=False); worn(M, 'right_shoulder_yaw', .150, .011); M.at('lower', bake=False); worn(M, 'right_forearm', .318, .009, (.062, .034))
+    player(M, (-1.2, 1.62, 0), 1.1, ((.11, .03), (-.11, -.03))); M.at('upper', bake=False); worn(M, 'right_shoulder_yaw', .150, .011); M.at('lower', bake=False); worn(M, 'right_forearm', .318, .009, (.062, .034))
     M.at('lead', bake=False)
     for k, c in enumerate(('#d6352a', '#f0b92a', '#f4f2ec')): M.tube([(.2 * t, .004 * (k - 1), -(.030 + .008 * k) * math.sin(math.pi * t)) for t in [i / 12 for i in range(13)]], .0028, mat(c, .5), 6)
     # dashboard: two sensors, every shot cut out of the signal
@@ -499,10 +499,10 @@ def shot(S, M):
     ball(S, (.08, 2.28, .55), .125, 24); gr = mat('#2f6b4f', .35)
     for x in (-.55, .8): dome(S, x, 1.0, 2.0, .2, gr, 45)
 
-def player(M, at, yaw):
-    """The owner's figure, only there while a visitor stands in the room: it gives and takes no stored light, and three
-    soft balls darken the floor under it. src/building/player.ts moves it (poses: playtable.py)."""
-    figure(M, figure_pose(), at, yaw, 1.2, sport=True); M.nobake.add(M.node); k = 1.2; c, s = math.cos(yaw), math.sin(yaw); M.at('under', (at[0], at[1], 0), bake=False, shade=[(x * k * c + z * k * s, y * k, -x * k * s + z * k * c, r * k) for x, y, z, r in ((.1, .05, .02, .10), (-.1, .05, .02, .10), (0, .42, 0, .17))]); M.box((at[0], at[1], -.06), (.02, .02, .02), K1(), bevel=0)
+def player(M, at, yaw, feet):
+    """The owner's figure, only there while a visitor stands in the room: it gives and takes no stored light, and
+    soft balls darken the floor under its two `feet` (sideways, forward) and its body. src/building/player.ts moves it (poses: playtable.py)."""
+    figure(M, figure_pose(), at, yaw, 1.2, sport=True); M.nobake.add(M.node); k = 1.2; c, s = math.cos(yaw), math.sin(yaw); M.at('under', (at[0], at[1], 0), bake=False, shade=[(x * k * c + z * k * s, y * k, -x * k * s + z * k * c, r * k) for x, y, z, r in [(x, .045, z + d, .14) for x, z in feet for d in (-.015, .075)] + [(0, .42, 0, .36)]]); M.box((at[0], at[1], -.06), (.02, .02, .02), K1(), bevel=0)
 
 def court(S, M):
     ox = plaster('#6c1824'); shell(S, ox, court_floor(), skirt=oak(), strip=0); w = mat('#f4f2ec', .4)
@@ -522,9 +522,9 @@ def court(S, M):
         for y in (1.2, 1.44): S.rod((.98, y, z), (1.84, y, z), .012, CH())
         for k in range(3): ball(S, (1.13 + k * .28, 1.32, z + .1), .125, 18)
     for x in (.98, 1.84): S.rod((x, 1.32, 0), (x, 1.32, .9), .016, CH())
-    M.at('ball', (.1, 1.0, .5), bake=False, shade=[(0, 0, 0, .15)]); ball(M, (.1, 1.0, .5), .15, 30)
+    M.at('ball', (.1, 1.0, .5), bake=False, shade=[(0, 0, 0, .2)]); ball(M, (.1, 1.0, .5), .15, 30)
     dome(S, .75, 1.15, 1.98, .24, BR(), 40, mat('#fff4e0', .5)); dome(S, -1.3, 1.15, 1.98, .24, BR(), 40, mat('#fff4e0', .5))
-    player(M, (.406, 1.33, 0), 0)
+    player(M, (.406, 1.33, 0), 0, ((.13, .055), (-.125, -.065)))
 
 def clean(S, M):
     tl = tmat('factory_brick', .95, '#f4f1e8', rough=.4, bump=.7); shell(S, plaster('#a8d5c8'), tmat('floor_tiles_06', 1.7, '#dcd8cc', rough=.45), strip=0)

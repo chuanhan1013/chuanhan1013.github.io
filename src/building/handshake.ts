@@ -15,15 +15,19 @@ const { clamp, damp, lerp, smoothstep } = MathUtils;
 export type ShakeEvent = 'grip' | 'stroke' | 'release';
 type Point = [number, number, number];
 const AXES = [table.box.x, table.box.y, table.box.z] as [Point, Point, Point];
-const OFFER: Point = [0.33, -0.12, 0.775];
+const OFFER: Point = [0.385, -0.1, 0.82];
 /** Where the open hand points after a shake: down to the visitor's right, where the links are. */
-const SHOW: Point = [0.3, -0.07, 0.715];
-/** The left arm shows the way in: joint, and its angle with the arm held out. */
-const WELCOME: [joint: string, angle: number][] = [
-  ['left_shoulder_pitch', 0.15],
-  ['left_shoulder_roll', 0.85],
-  ['left_shoulder_yaw', -0.5],
-  ['left_elbow', 0.45],
+const SHOW: Point = [0.34, -0.06, 0.75];
+/** The left hand shows the way in, palm up: joint, its angle before the chest and with the hand held out. */
+const WELCOME: [joint: string, from: number, to: number][] = [
+  ['left_shoulder_pitch', -0.662, -0.673],
+  ['left_shoulder_roll', -0.35, -0.304],
+  ['left_shoulder_yaw', 0.698, -1.057],
+  ['left_elbow', 1.29, 1.237],
+  ['left_forearm', -0.684, -0.606],
+  ['left_wrist', 0, 0],
+  ['left_fingers', 0.1, 0.05],
+  ['left_tips', 0.15, 0.08],
 ];
 /** How far the right hand closes around another one. */
 const GRIP: [joint: string, angle: number][] = [
@@ -76,7 +80,7 @@ export class Handshake {
   private readonly head = { yaw: 0, pitch: 0 };
   /** Addresses of the joints that move here, in the joint vector. */
   private readonly table: number[];
-  private readonly welcome: [joint: number, angle: number][];
+  private readonly welcome: [joint: number, from: number, to: number][];
   private readonly fingers: [joint: number, angle: number][];
   private grip = 0;
   private readonly joint: Record<'waist' | 'bow' | 'forearm' | 'yaw' | 'pitch', number>;
@@ -101,7 +105,7 @@ export class Handshake {
     this.rest = [...figure.q];
     const adr = (joint: string) => figure.adr(joint);
     this.table = table.joints.map(adr);
-    this.welcome = WELCOME.map(([joint, angle]) => [adr(joint), angle]);
+    this.welcome = WELCOME.map(([joint, from, to]) => [adr(joint), from, to]);
     this.fingers = GRIP.map(([joint, angle]) => [adr(joint), angle]);
     this.joint = {
       waist: adr('waist_yaw'),
@@ -167,9 +171,9 @@ export class Handshake {
 
   /**
    * `pointer` is the visitor's finger in the room, on the palm's plane; `welcome` is how far the
-   * left arm shows the way in, 0 to 1.
+   * left arm is raised to show the way in, and `sweep` how far it has moved outwards, 0 to 1 each.
    */
-  update(t: number, dt: number, pointer: Vector3 | null, welcome: number): void {
+  update(t: number, dt: number, pointer: Vector3 | null, welcome: number, sweep: number): void {
     const finger = pointer && !this.alone ? this.inFigure(pointer) : null;
     const goal: Point = [...OFFER];
     goal[2] += Math.sin(t * 1.6) * 0.006;
@@ -195,7 +199,7 @@ export class Handshake {
     const aside = near * clamp(((finger?.[1] ?? OFFER[1]) - OFFER[1]) * 0.5, -0.1, 0.1);
     this.yaw = damp(this.yaw, show * 0.12 + aside + welcome * 0.1, 5, dt);
     // a glance at the door, or at the hand that it holds
-    this.head.yaw = damp(this.head.yaw, lerp(0.42 + show * 0.15, 0.85, welcome) - this.yaw, 5, dt);
+    this.head.yaw = damp(this.head.yaw, lerp(0.8 + show * 0.05, 1.15, welcome) - this.yaw, 5, dt);
     this.head.pitch = damp(this.head.pitch, this.held ? 0.16 : show * 0.12, 5, dt);
     this.bow = damp(
       this.bow,
@@ -205,7 +209,7 @@ export class Handshake {
     );
     this.grip = damp(this.grip, this.held ? 1 : 0, this.held ? 16 : 11, dt);
     this.effort = Math.min(1, Math.hypot(...this.speed) / 0.6);
-    this.pose(show, welcome);
+    this.pose(show, welcome, sweep);
     this.count();
   }
 
@@ -242,7 +246,7 @@ export class Handshake {
       }
   }
 
-  private pose(show: number, welcome: number): void {
+  private pose(show: number, welcome: number, sweep: number): void {
     const q = [...this.rest];
     const add = (joint: number, angle: number) => (q[joint] = (q[joint] ?? 0) + angle);
     const { waist, bow, forearm, yaw, pitch } = this.joint;
@@ -258,7 +262,8 @@ export class Handshake {
     add(forearm, -show * 1.1);
     add(yaw, this.head.yaw - turned);
     add(pitch, this.head.pitch - this.bow);
-    for (const [joint, angle] of this.welcome) q[joint] = lerp(q[joint] ?? 0, angle, welcome);
+    for (const [joint, from, to] of this.welcome)
+      q[joint] = lerp(q[joint] ?? 0, lerp(from, to, sweep), welcome);
     for (const [joint, angle] of this.fingers) add(joint, angle * this.grip);
     this.figure.pose(q);
     this.palm.copy(this.inRoom(this.at));

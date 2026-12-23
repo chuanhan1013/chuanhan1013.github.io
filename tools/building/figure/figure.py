@@ -33,7 +33,7 @@ def weights(name, P):
     if name in ('skin', 'earL', 'earR', 'cap') or name.startswith('lock'): return one('neck_pitch')
     if name.startswith(('arm', 'sleeve')):
         t = (P - SH * [s, 1, 1]) @ u(s); up, fore, hand = (ID[f'{side}_{x}'] for x in ('shoulder_yaw', 'forearm', 'wrist'))
-        if name.startswith('sleeve'): return np.full(n, up), np.full(n, fore), .55 * step(t, .16, .29)
+        if name.startswith('sleeve'): near = t < .10; return np.where(near, ID['waist_pitch'], up), np.where(near, up, fore), np.where(near, step(t, -.02, .06), .55 * step(t, .16, .29))     # sewn to the shirt
         far = t > .325; first, second, w = np.where(far, fore, up), np.where(far, hand, fore), np.where(far, step(t, .345, .40), step(t, .20, .30))
         Q = np.stack([t, (P - SH * [s, 1, 1]) @ IN(s), P[:, 2]], 1) - hh.MID; dist = lambda pts: np.min([np.linalg.norm(Q - p - np.clip(((Q - p) @ (q - p)) / ((q - p) @ (q - p)), 0, 1)[:, None] * (q - p), axis=1) for p, q in zip(pts[:-1], pts[1:])], axis=0)
         D = np.stack([dist(pts) / r for pts, r in fingers], 1); own = D.argmin(1); isth = (dist(list(thumb)) / .0115 < D.min(1)) & (Q[:, 0] > .385); F1, F2, TH = (ID[f'{side}_{x}'] for x in ('fingers', 'tips', 'thumb')); base = np.array([p[0][0] for p, _ in fingers])[own]; l = np.array([L for _, L, _ in hh.FINGERS])[own]; k = (Q[:, 0] - base) / l
@@ -46,8 +46,8 @@ def weights(name, P):
         hip, knee, foot = (ID[f'{side}_{x}'] for x in ('hip_yaw', 'knee', 'ankle')); low = y < .23; return np.where(low, knee, hip), np.where(low, foot, knee), np.where(low, step(-y, -.150, -.100), step(-y, -.385, -.305))
     if name == 'shorts': return np.full(n, ID['base']), np.where(P[:, 0] > 0, ID['left_hip_yaw'], ID['right_hip_yaw']), step(-y, -.64, -.52) * step(np.abs(P[:, 0]), 0, .02)
     if name.startswith('shoe'): return one(f'{side}_ankle')
-    # the shirt swings with the chest; its hem stays with the hips
-    return np.full(n, ID['base']), np.full(n, ID['waist_pitch']), step(y, .62, .80)
+    # the shirt swings with the chest; its hem stays with the hips, and in front lies on the thighs when he sits
+    low = (y < .70) & (name in ('shirt', 'tee')); lap = .8 * step(-y, -.70, -.61) * step(P[:, 2], -.05, .02); return np.full(n, ID['base']), np.where(low, np.where(P[:, 0] > 0, ID['left_hip_yaw'], ID['right_hip_yaw']), ID['waist_pitch']), np.where(low, lap, step(y, .70, .82) if name in ('shirt', 'tee') else step(y, .62, .80))
 # ---- level, wide shoulders: the arms sit further out and higher, the cloth beside the neck lower
 def shoulders(k, V):
     if k.startswith(('arm', 'sleeve')): return V + OUT * [1 if k[-1] == 'L' else -1, 1, 1]

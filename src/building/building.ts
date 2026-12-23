@@ -78,6 +78,8 @@ const blend = (a: Framing, b: Framing, t: number): Framing => {
 /** Concrete between two rooms when the camera passes from one to the other. */
 const WALL = 14;
 const ROOF = 20;
+/** Thickness of the board that it sits on above the name, pixels. */
+const BOARD = 3;
 /** Height of the figure's seat in its own small scene, metres (tools/building/sets.py, `guide`). */
 const SEAT = 0.46;
 
@@ -127,7 +129,7 @@ export class Building {
   private readonly renderer: WebGLRenderer;
   private readonly slots: Slot[] = [];
   /** The figure beside the name, and where it sits (section pixels). */
-  private guide: { room: Room; slot: HTMLElement; rect: Rect } | undefined;
+  private guide: { room: Room; slot: HTMLElement; seat: Rect; rect: Rect } | undefined;
 
   private readonly scene = new Scene();
   private readonly camera = new PerspectiveCamera();
@@ -287,7 +289,7 @@ export class Building {
     if (figure && slot) {
       const room = new Room('guide', figure, this.assets, true);
       room.setShadow(512);
-      this.guide = { room, slot, rect: this.body };
+      this.guide = { room, slot, seat: this.body, rect: this.body };
     }
     this.layout();
     const first = this.slots[0]?.room;
@@ -343,6 +345,7 @@ export class Building {
       const seat = read(slot);
       // the slot is as high as the figure above its seat; its legs hang down below
       const scale = seat.h / (h - SEAT);
+      this.guide.seat = seat;
       this.guide.rect = { x: seat.x + (seat.w - w * scale) / 2, y: seat.y, w: w * scale, h: h * scale };
     }
     const wall = facade.querySelector('[data-wall]');
@@ -422,6 +425,13 @@ export class Building {
     for (let i = 0; i <= n; i++)
       rod(rect.x + (rect.w * (i + 0.18)) / (n + 0.36), base - cap * 0.8, 0, roof - base + cap * 0.8);
     for (const y of [base - cap * 0.8, base - cap * 0.2]) rod(rect.x + 2, y, rect.w - 4, 0);
+    // where the figure sits on the name, it has a board under it, on two posts
+    const seat = this.guide?.seat;
+    const level = seat ? seat.y + seat.h : 0;
+    if (!seat || level > base - cap * 0.9 || seat.x < rect.x) return;
+    const [x, w] = [seat.x - 4, min(seat.w + 8, rect.x + rect.w - seat.x + 4)];
+    this.slab(x, level, w, BOARD, -18, 9, this.posts);
+    for (const post of [x + 5, x + w - 5 - t]) rod(post, level + BOARD, 0, roof - level - BOARD);
   }
 
   private viewport(): Rect {

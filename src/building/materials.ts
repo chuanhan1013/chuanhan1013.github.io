@@ -278,6 +278,11 @@ const FRAGMENT = /* glsl */ `
     vec3 shine = mix( vec3( 0.04 ), color, metal );
     float NV = clamp( abs( dot( N, V ) ), 0.02, 1.0 );
     vec3 result = body * soft + glow * uGlow;
+    float gloss = 1.0;
+    #ifdef FIGURE
+      // the light in its eyes is painted
+      gloss -= smoothstep( 0.93, 0.98, rough );
+    #endif
 
     // reflections, weaker where little light arrives
     vec4 r = rough * vec4( -1.0, -0.0275, -0.572, 0.022 ) + vec4( 1.0, 0.0425, 1.04, -0.04 );
@@ -288,7 +293,7 @@ const FRAGMENT = /* glsl */ `
       // under the open sky black hair would turn grey
       open *= 0.3;
     #endif
-    result += reflected( reflect( -V, N ), rough ) * ( shine * ab.x + ab.y ) * open;
+    result += reflected( reflect( -V, N ), rough ) * ( shine * ab.x + ab.y ) * open * gloss;
 
     #if NUM_DIR_LIGHTS > 0
       vec3 sun = directionalLights[ 0 ].direction;
@@ -307,7 +312,7 @@ const FRAGMENT = /* glsl */ `
         float d = NH * NH * ( a2 - 1.0 ) + 1.0;
         float spec = a2 / ( PI * d * d ) * 0.25 / ( ( NV * ( 1.0 - k ) + k ) * ( NL * ( 1.0 - k ) + k ) );
         vec3 fresnel = shine + ( 1.0 - shine ) * pow( 1.0 - max( dot( V, H ), 0.0 ), 5.0 );
-        result += directionalLights[ 0 ].color * reach * ( body * RECIPROCAL_PI + fresnel * min( spec, 12.0 ) );
+        result += directionalLights[ 0 ].color * reach * ( body * RECIPROCAL_PI + fresnel * min( spec, 12.0 ) * gloss );
       }
     #endif
 

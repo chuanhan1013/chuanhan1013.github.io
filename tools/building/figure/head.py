@@ -61,9 +61,11 @@ def skin(V, F, on_face, FACE, PLAIN, tone, linear, levels=2):
     from scipy.ndimage import gaussian_filter
     g = FACE.mean(2); dark = np.clip((gaussian_filter(g, 9) - gaussian_filter(g, .8)) / .25, -1, 1); y, x = np.mgrid[:S, :S]; brow = dark * (y > 195) * (y < 240); lids = dark * (y > 240) * (y < 262); lips = dark * (y > 350) * (y < 400) * (np.abs(x - 235) < 70)
     # a fold of the lid above each eye
-    face = step(N[:, 2], .1, .45); d = face * (.0006 * np.clip(get(brow), 0, 1) - .0008 * np.clip(get(lids), 0, 1) - .0016 * np.clip(get(lips), 0, 1)); eye = np.zeros((S, S)); hy, hx = 292 - 0, 0
+    face = step(N[:, 2], .1, .45); d = face * (.0006 * np.clip(get(brow), 0, 1) - .0008 * np.clip(get(lids), 0, 1) - .0016 * np.clip(get(lips), 0, 1))
     lens = lambda cx, cy, w, up, down: np.clip(1 - np.abs(x - cx) / w, 0, 1) ** .55 * np.where(y < cy, up, down) - np.abs(y - cy)
-    eyes = sum(step(lens(235 + k * 78, 270, 39, 20, 17), -1.5, 3.5) for k in (-1, 1)); t = np.clip((.3 - N[:, 2]) / .5, 0, 1)[:, None]; col = np.stack([get(FACE[..., k]) for k in range(3)], 1); inside = (q > .01).all(1) & (q < .99).all(1); col = np.where(inside[:, None], col, PLAIN); col = tone(linear(col * (1 - t) + PLAIN * t)); rough = .52 - .24 * get(eyes) * face - .10 * np.clip(get(lips * 1.), 0, 1); 0
+    eyes = sum(step(lens(235 + k * 78, 270, 39, 20, 17), -1.5, 3.5) for k in (-1, 1)); t = np.clip((.3 - N[:, 2]) / .5, 0, 1)[:, None]; col = np.stack([get(FACE[..., k]) for k in range(3)], 1); inside = (q > .01).all(1) & (q < .99).all(1); col = np.where(inside[:, None], col, PLAIN); col = tone(linear(col * (1 - t) + PLAIN * t)); rough = .52 + .48 * get(eyes) * face - .10 * np.clip(get(lips * 1.), 0, 1)     # the light in the eyes is painted: any other makes one of them cloudy
+    # short hair fades out down the nape and behind the ears
+    fade = step(-V[:, 2], -.012, .035) * step(V[:, 1], 1.088, 1.165) * step(N[:, 1], -.75, -.2); grain = .5 + .5 * noise(V, .0035, 77); col = col * (1 - fade * (.50 + .22 * grain))[:, None] + np.array([.012, .009, .008]) * fade[:, None]
     # ears: a second, inner rim
     ear = step(np.abs(V[:, 0]), .112, .122); warm = ear * step(V[:, 2], .02, -.0); col = col * (1 - .35 * warm[:, None] * np.array([0, .45, .5])); d += .00025 * noise(V, .02, 51); return V + N * d[:, None], F, np.clip(col, 0, 1), rough
 def head(*face, which=('skin', 'hair')):

@@ -174,6 +174,32 @@ async function unpack(response: Response): Promise<Uint8Array> {
 
 const idle = () => new Promise<void>((done) => setTimeout(done));
 
+/**
+ * On a contact sheet, compression lets the colour of the next picture into the outermost pixels, which
+ * would show as a line wherever a material repeats: they keep their brightness and take their colour from
+ * further inside.
+ */
+function cleanEdges(picture: Uint8ClampedArray, size: number): void {
+  const EDGE = 8;
+  const channel = (i: number) => picture[i] ?? 0;
+  const bright = (i: number) => 0.3 * channel(i) + 0.59 * channel(i + 1) + 0.11 * channel(i + 2);
+  const recolor = (to: number, from: number) => {
+    const more = bright(to) - bright(from);
+    for (let c = 0; c < 3; c++) picture[to + c] = channel(from + c) + more;
+  };
+  const at = (x: number, y: number) => (y * size + x) * 4;
+  const last = size - 1;
+  for (let n = 0; n < size; n++)
+    for (let i = 0; i < EDGE; i++) {
+      recolor(at(n, i), at(n, EDGE));
+      recolor(at(n, last - i), at(n, last - EDGE));
+    }
+  for (let n = 0; n < size; n++)
+    for (let i = 0; i < EDGE; i++) {
+      recolor(at(i, n), at(EDGE, n));
+      recolor(at(last - i, n), at(last - EDGE, n));
+    }
+}
 /** Cuts a contact sheet of square pictures into the layers of one texture. */
 async function layers(
   file: string,
@@ -195,7 +221,9 @@ async function layers(
   if (!context) throw new Error('No 2D canvas');
   for (let i = 0; i < count; i++) {
     context.drawImage(sheet, -(i % columns) * size, -Math.floor(i / columns) * size);
-    data.set(context.getImageData(0, 0, size, size).data, i * size * size * 4);
+    const picture = context.getImageData(0, 0, size, size).data;
+    if (color) cleanEdges(picture, size);
+    data.set(picture, i * size * size * 4);
     // stay out of the way of scrolling
     if (i % 6 === 5) await idle();
   }

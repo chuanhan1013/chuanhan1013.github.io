@@ -68,12 +68,12 @@ visitor is inside (`src/building/player.ts`), so that the building never shows h
 He starts from `figure.glb` in the work folder. That file is private: it is **not** in this repository, and only somebody who has it can
 remake him. Everything that the site needs is in `public/assets/building/`.
 
-| File                                                               | What it does                                                                                                                |
-| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
-| `face.py`, `head.py`, `hand.py`, `shirt.py`, `legs.py`, `sport.py` | The fine model, millions of triangles: strands of hair, five fingers, seams, folds, laces                                   |
-| `pieces.py`                                                        | A light model of each part (75,000 triangles together, 57,000 of them in one outfit); what it lacks goes into five pictures |
-| `figure.py`                                                        | Joins the parts and gives them 35 joints. Width and height of the shoulders: `OUT` and `shoulders()`                        |
-| `sitpose.py`, `shaketable.py`, `playtable.py`                      | Solve his poses: sitting, shaking hands, dribbling and throwing (`limbs.py` knows where his hands are)                      |
+| File                                                               | What it does                                                                                                                                                       |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `face.py`, `head.py`, `hand.py`, `shirt.py`, `legs.py`, `sport.py` | The fine model, millions of triangles: strands of hair, five fingers, seams, folds, laces                                                                          |
+| `pieces.py`                                                        | A light model of each part (75,000 triangles together, 57,000 of them in one outfit); what it lacks goes into five pictures                                        |
+| `figure.py`                                                        | Joins the parts and gives them 35 joints. Width and height of the shoulders: `OUT` and `shoulders()`                                                               |
+| `sitpose.py`, `shaketable.py`, `welcometable.py`, `playtable.py`   | Solve his poses: sitting, shaking hands, showing the way in, dribbling and throwing (`limbs.py` knows where his hands are, `feet.py` keeps his soles on the floor) |
 
 ```sh
 cd tools/building
