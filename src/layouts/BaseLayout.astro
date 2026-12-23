@@ -33,13 +33,33 @@ const ogImage = new URL('/assets/og-image.jpg', Astro.site).href;
         <meta property="og:image:height" content="630" />
         <meta
           property="og:image:alt"
-          content="Chuan-Han Li, as a sign on the roof of a building; every room below shows a project with a robot arm, a humanoid or a mobile robot"
+          content="Chuan-Han Li, as a sign on the roof of a building; the three rooms below it hold a mobile robot, a robot arm and a humanoid"
         />
         <meta name="twitter:card" content="summary_large_image" />
       </>
     )}
     <title>{title}</title>
     <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
+    <script is:inline>
+      // Browsers keep a page for ten minutes (GitHub Pages sets that). A page kept from before an update
+      // asks for styles and scripts that are gone. It then loads itself again, if there is a newer one.
+      const renew = async () => {
+        if (performance.getEntriesByType('navigation')[0]?.type === 'reload') return;
+        const response = await fetch(location.pathname, { cache: 'reload' });
+        if (!response.ok) return;
+        const page = await response.text();
+        const files = [...document.querySelectorAll('link[rel="stylesheet"], script[src^="/_astro/"]')];
+        if (files.some((file) => !page.includes(file.getAttribute('href') ?? file.getAttribute('src'))))
+          location.reload();
+      };
+      const outdated = () => void renew().catch(() => {}); // offline: the page stays as it is
+      addEventListener(
+        'error',
+        ({ target }) => /\/_astro\//.test(target.href ?? target.src) && outdated(),
+        true,
+      );
+      addEventListener('vite:preloadError', outdated);
+    </script>
     <slot name="head" />
   </head>
   <body>

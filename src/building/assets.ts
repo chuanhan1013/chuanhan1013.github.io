@@ -94,6 +94,8 @@ export interface Assets {
 }
 
 const BASE = '/assets/building/';
+/** The version keeps a browser from mixing files of two releases (astro.config.mjs). */
+const address = (file: string): string => `${BASE}${file}?v=${import.meta.env.BUILDING}`;
 const STRIDES = [8, 4, 4, 4, 4, 4] as const;
 
 function decode(bin: Uint8Array, spec: MeshSpec): BufferGeometry {
@@ -207,7 +209,7 @@ async function layers(
   columns: number,
   color: boolean,
 ): Promise<DataArrayTexture> {
-  const response = await fetch(BASE + file);
+  const response = await fetch(address(file));
   if (!response.ok) throw new Error(`${file}: ${response.status}`);
   const sheet = await createImageBitmap(await response.blob(), {
     colorSpaceConversion: 'none',
@@ -243,13 +245,13 @@ async function layers(
 export async function loadAssets(small: boolean): Promise<Assets> {
   const pictures = new TextureLoader();
   const picture = async (file: string): Promise<Texture> => {
-    const texture = await pictures.loadAsync(BASE + file);
+    const texture = await pictures.loadAsync(address(file));
     texture.generateMipmaps = false;
     texture.minFilter = texture.magFilter = LinearFilter;
     return texture;
   };
   const get = async (file: string): Promise<Response> => {
-    const response = await fetch(BASE + file);
+    const response = await fetch(address(file));
     if (!response.ok) throw new Error(`${file}: ${response.status}`);
     return response;
   };

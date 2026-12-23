@@ -137,3 +137,40 @@ test('a shared link shows a preview picture', async ({ page, request }) => {
     await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute('content', 'summary_large_image');
   }
 });
+
+test('a page kept from before an update loads itself again', async ({ page }) => {
+  const [fresh, css] = await page.request.get('/').then(async (response) => {
+    const html = await response.text();
+    return [html, /\/_astro\/[\w.-]+\.css/.exec(html)?.[0] ?? ''] as const;
+  });
+  let loads = 0;
+  await page.route('/', (route) => {
+    const kept = route.request().isNavigationRequest() && !loads++;
+    return route.fulfill({
+      contentType: 'text/html',
+      body: kept ? fresh.replaceAll(css, '/_astro/gone.css') : fresh,
+    });
+  });
+  await page.goto('/');
+  await expect(page.locator(`link[href="${css}"]`)).toBeAttached();
+  await expect(page.locator('.building__facade')).toHaveCSS('display', /flex|grid|block/);
+  expect(loads).toBe(2);
+});
+
+test('a missing file alone does not make the page load again', async ({ page }) => {
+  let loads = 0;
+  page.on('request', (request) => request.isNavigationRequest() && loads++);
+  await page.route('**/_astro/*.css', (route) => route.fulfill({ status: 404 }));
+  await page.goto('/');
+  // like the links that the scripts add when they fetch a part of the page later
+  await page.evaluate(() => {
+    const link = Object.assign(document.createElement('link'), {
+      rel: 'modulepreload',
+      href: '/_astro/later.js',
+    });
+    document.head.append(link);
+    window.dispatchEvent(new Event('vite:preloadError'));
+  });
+  await page.waitForTimeout(800);
+  expect(loads).toBe(1);
+});
