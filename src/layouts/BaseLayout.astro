@@ -48,7 +48,7 @@ const ogImage = new URL('/assets/og-image.jpg', Astro.site).href;
         const response = await fetch(location.pathname, { cache: 'reload' });
         if (!response.ok) return;
         const page = await response.text();
-        const files = [...document.querySelectorAll('link[href^="/_astro/"], script[src^="/_astro/"]')];
+        const files = [...document.querySelectorAll('link[rel="stylesheet"], script[src^="/_astro/"]')];
         if (files.some((file) => !page.includes(file.getAttribute('href') ?? file.getAttribute('src'))))
           location.reload();
       };

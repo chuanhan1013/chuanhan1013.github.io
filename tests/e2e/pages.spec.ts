@@ -162,6 +162,15 @@ test('a missing file alone does not make the page load again', async ({ page }) 
   page.on('request', (request) => request.isNavigationRequest() && loads++);
   await page.route('**/_astro/*.css', (route) => route.fulfill({ status: 404 }));
   await page.goto('/');
+  // like the links that the scripts add when they fetch a part of the page later
+  await page.evaluate(() => {
+    const link = Object.assign(document.createElement('link'), {
+      rel: 'modulepreload',
+      href: '/_astro/later.js',
+    });
+    document.head.append(link);
+    window.dispatchEvent(new Event('vite:preloadError'));
+  });
   await page.waitForTimeout(800);
   expect(loads).toBe(1);
 });
