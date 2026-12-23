@@ -221,7 +221,7 @@ export const floors: Floor[] = [
         keep: [-0.5, 0.5],
         wide: [-0.66, 0.66],
         cut: 0.2,
-        phone: [12, 45],
+        phone: [12, 48],
         tablet: [7, 27],
         project: 'sata-locomotion',
         name: 'Quadruped Locomotion',
