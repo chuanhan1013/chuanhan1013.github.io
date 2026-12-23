@@ -1,6 +1,10 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const PORT = 4321;
+/** `PORT=4399 npx playwright test` when another server already uses the default port. */
+const PORT = Number(process.env['PORT'] ?? 4321);
+
+/** Without WebGL the page is much faster to test, and the still pictures must do the same job. */
+const without3d = { launchOptions: { args: ['--disable-3d-apis'] } };
 
 /**
  * End-to-end tests run against the production build (`npm run build` first).
@@ -18,8 +22,9 @@ export default defineConfig({
   },
   projects: [
     { name: 'unit', testDir: './tests/unit' },
-    { name: 'desktop', testDir: './tests/e2e', use: { ...devices['Desktop Chrome'] } },
-    { name: 'mobile', testDir: './tests/e2e', use: { ...devices['Pixel 7'] } },
+    { name: 'desktop', testDir: './tests/e2e', use: { ...devices['Desktop Chrome'], ...without3d } },
+    { name: 'mobile', testDir: './tests/e2e', use: { ...devices['Pixel 7'], ...without3d } },
+    { name: '3d', testDir: './tests/3d', use: devices['Desktop Chrome'] },
   ],
   webServer: {
     command: `npx astro preview --port ${PORT} --ignore-lock`,
