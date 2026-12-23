@@ -1,25 +1,35 @@
 /**
- * Sound, off until the visitor switches it on. The building is a marimba: every room has one note
- * of a D major pentatonic scale, low on the lowest floor and high under the roof, so whatever the
- * visitor does is in tune. This module and its files are loaded with the first click on the switch.
+ * Music and sound, off until the visitor switches it on. The music is in music.ts. Everything the
+ * visitor does adds a marimba note from the same scale, so it is always in tune: every room has one
+ * note, low on the lowest floor and high under the roof. This module and its files are loaded with
+ * the first click on the switch.
  *
- * Samples: Marimba from the Versilian Community Sample Library (CC0), four notes, 30 KB together.
- * In between, a note is played a little faster or slower.
+ * Recordings, all CC0: marimba and vibraphone from the Versilian Community Sample Library, plucked
+ * bass from VSCO 2 Community Edition. Eight notes, 100 KB; in between, a note is played a little
+ * faster or slower.
  */
 import type { ShakeEvent } from '../building/handshake';
+import { Music, type Voice } from './music';
 
-const BASE = '/assets/sound/marimba-';
-/** The recorded notes, as MIDI numbers. */
-const SAMPLES: [file: string, note: number][] = [
-  ['g3', 55],
-  ['f4', 65],
-  ['c5', 72],
-  ['g5', 79],
+const BASE = '/assets/sound/';
+/** The recorded notes, as MIDI numbers (one is a little sharp). */
+const SAMPLES: [voice: Voice, file: string, note: number][] = [
+  ['marimba', 'marimba-g3', 55],
+  ['marimba', 'marimba-f4', 65],
+  ['marimba', 'marimba-c5', 72],
+  ['marimba', 'marimba-g5', 79],
+  ['vibes', 'vibes-g4', 67],
+  ['vibes', 'vibes-d5', 74],
+  ['vibes', 'vibes-a5', 81],
+  ['bass', 'bass-d2', 38],
+  ['bass', 'bass-a2', 45.39],
 ];
 const SCALE = [0, 2, 4, 7, 9];
 const LOWEST = 50; // D3
 const note = (step: number) => LOWEST + 12 * Math.floor(step / 5) + (SCALE[step % 5] ?? 0);
 const level = (decibels: number) => 10 ** (decibels / 20);
+/** How loud the music is on the page, and beside the sounds of a room, in decibels. */
+const MUSIC = { page: 2, room: -4 };
 /** D major, for the handshake. */
 const STROKES = [69, 71, 74];
 const CHORD = [62, 69, 78, 86];
@@ -27,7 +37,10 @@ const CHORD = [62, 69, 78, 86];
 export class Sound {
   on = false;
   private readonly out: GainNode;
-  private readonly samples: { note: number; buffer: AudioBuffer }[] = [];
+  /** The music and its echo; what the visitor does goes to `out` directly. */
+  private readonly band: GainNode;
+  private readonly music: Music;
+  private readonly samples: { voice: Voice; note: number; buffer: AudioBuffer }[] = [];
   private readonly steps: Map<string, number>;
   private readonly noise: AudioBuffer;
   private motors: { gain: GainNode; pitch: AudioParam[] } | undefined;
@@ -37,7 +50,7 @@ export class Sound {
 
   /** `rooms` from the lowest floor to the top, each floor from left to right. */
   constructor(
-    private readonly context: AudioContext,
+    private readonly context: BaseAudioContext,
     rooms: string[],
   ) {
     const out = context.createGain();
@@ -45,13 +58,21 @@ export class Sound {
     this.steps = new Map(rooms.map((key, i) => [key, i]));
     // several notes at once must not clip
     const limit = context.createDynamicsCompressor();
-    limit.threshold.value = -18;
+    limit.threshold.value = -12;
     limit.ratio.value = 3;
     out.gain.value = 0;
     out.connect(limit).connect(context.destination);
     this.noise = context.createBuffer(1, context.sampleRate, context.sampleRate);
     const data = this.noise.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    this.band = context.createGain();
+    this.band.gain.value = level(MUSIC.page);
+    this.band.connect(out);
+    this.echo(this.band, out);
+    this.music = new Music(
+      () => context.currentTime,
+      (voice, midi, decibels, at, pan) => this.strike(voice, midi, decibels, at, pan, this.band),
+    );
     document.addEventListener('visibilitychange', () => this.fade());
   }
 
@@ -59,45 +80,72 @@ export class Sound {
     // loaded first: when that fails, the sound stays off and the next click tries again
     if (!this.samples.length) await this.load();
     this.on = !this.on;
+    // iPhones: the visitor asked for sound, so it plays although the ring switch is on silent
+    const { audioSession } = navigator as { audioSession?: { type: string } };
+    if (audioSession) audioSession.type = this.on ? 'playback' : 'auto';
     this.fade();
-    if (this.on) {
-      this.play(note(5), -20);
-      this.play(note(7), -20, 0.09);
-    }
     return this.on;
   }
   private fade(): void {
-    this.out.gain.setTargetAtTime(this.on && !document.hidden ? 0.8 : 0, this.context.currentTime, 0.04);
+    const heard = this.on && !document.hidden;
+    this.out.gain.setTargetAtTime(heard ? 1 : 0, this.context.currentTime, heard ? 0.04 : 0.12);
+    if (heard) this.music.start();
+    else this.music.stop();
+  }
+  /** A small wooden hall: noise that dies away within a second and a half. */
+  private echo(from: AudioNode, to: AudioNode): void {
+    const { context } = this;
+    const rate = context.sampleRate;
+    const echo = context.createBuffer(2, rate * 1.5, rate);
+    for (const side of [0, 1]) {
+      const data = echo.getChannelData(side);
+      let low = 0;
+      for (let i = 0; i < data.length; i++) {
+        low += (Math.random() * 2 - 1 - low) * 0.35;
+        data[i] = low * Math.exp((-5 * i) / data.length) * Math.min(1, i / 400);
+      }
+    }
+    const hall = context.createConvolver();
+    hall.buffer = echo;
+    const wet = context.createGain();
+    wet.gain.value = level(-9);
+    from.connect(hall).connect(wet).connect(to);
   }
   private async load(): Promise<void> {
     const buffers = await Promise.all(
-      SAMPLES.map(async ([file]) => {
+      SAMPLES.map(async ([, file]) => {
         const response = await fetch(`${BASE}${file}.mp3`);
         if (!response.ok) throw new Error(`${file}: ${response.status}`);
         return this.context.decodeAudioData(await response.arrayBuffer());
       }),
     );
-    buffers.forEach((buffer, i) => this.samples.push({ note: SAMPLES[i]?.[1] ?? 0, buffer }));
+    SAMPLES.forEach(([voice, , note], i) => {
+      const buffer = buffers[i];
+      if (buffer) this.samples.push({ voice, note, buffer });
+    });
   }
 
   // ---------------------------------------------------------------- the instrument
 
   private play(midi: number, decibels: number, delay = 0, pan = 0): void {
-    const { context, samples } = this;
-    const nearest = [...samples].sort((a, b) => Math.abs(a.note - midi) - Math.abs(b.note - midi))[0];
-    if (!this.on || !nearest) return;
-    const source = context.createBufferSource();
+    if (this.on) this.strike('marimba', midi, decibels, this.context.currentTime + delay, pan, this.out);
+  }
+  private strike(voice: Voice, midi: number, db: number, at: number, pan: number, to: AudioNode): void {
+    const own = this.samples.filter((sample) => sample.voice === voice);
+    const nearest = own.sort((a, b) => Math.abs(a.note - midi) - Math.abs(b.note - midi))[0];
+    if (!nearest) return;
+    const source = this.context.createBufferSource();
     source.buffer = nearest.buffer;
     source.playbackRate.value = 2 ** ((midi - nearest.note) / 12);
-    source.connect(this.channel(decibels, pan));
-    source.start(context.currentTime + delay);
+    source.connect(this.channel(db, pan, to));
+    source.start(at);
   }
-  private channel(decibels: number, pan: number): GainNode {
+  private channel(decibels: number, pan: number, to: AudioNode = this.out): GainNode {
     const gain = this.context.createGain();
     gain.gain.value = level(decibels);
     const side = this.context.createStereoPanner();
     side.pan.value = pan;
-    gain.connect(side).connect(this.out);
+    gain.connect(side).connect(to);
     return gain;
   }
   /** Air: the camera passes a wall. */
@@ -114,7 +162,7 @@ export class Sound {
     band.frequency.exponentialRampToValueAtTime(900, t + length);
     const gain = this.channel(-80, side * 0.4);
     gain.gain.setValueAtTime(0.0001, t);
-    gain.gain.exponentialRampToValueAtTime(level(-30), t + length * 0.5);
+    gain.gain.exponentialRampToValueAtTime(level(-22), t + length * 0.5);
     gain.gain.exponentialRampToValueAtTime(0.0001, t + length);
     source.connect(band).connect(gain);
     source.start(t, Math.random() * 0.5, length);
@@ -127,44 +175,51 @@ export class Sound {
 
   // ---------------------------------------------------------------- what happens on the page
 
+  /** Inside a room the music steps back a little, so that its own sounds are heard. */
+  private duck(inside: boolean): void {
+    const loud = level(inside ? MUSIC.room : MUSIC.page);
+    this.band.gain.setTargetAtTime(loud, this.context.currentTime, 0.5);
+  }
   hover(key: string): void {
     const now = performance.now();
     if (now - this.lastHover < 90) return;
     this.lastHover = now;
-    this.room(key, -26);
+    this.room(key, -19);
   }
   /** Lamps that go on while scrolling play the scale; many at once would be noise. */
   lamp(key: string): void {
     const now = performance.now();
     if (now - this.lastLamp < 45) return;
     this.lastLamp = now;
-    this.room(key, -28);
+    this.room(key, -22);
   }
   enter(key: string): void {
-    this.room(key, -14);
-    this.room(key, -17, { up: 2, delay: 0.08 });
+    this.duck(true);
+    this.room(key, -7);
+    this.room(key, -9, { up: 2, delay: 0.08 });
   }
   walk(key: string, side: 1 | -1): void {
     this.air(side);
-    this.room(key, -18, { delay: 0.12 });
+    this.room(key, -10, { delay: 0.12 });
   }
   leave(key: string): void {
-    this.room(key, -20, { up: 2 });
-    this.room(key, -20, { delay: 0.08 });
+    this.duck(false);
+    this.room(key, -12, { up: 2 });
+    this.room(key, -12, { delay: 0.08 });
   }
   poke(key: string): void {
-    this.room(key, -16, { up: 5 });
+    this.room(key, -9, { up: 5 });
   }
   shake(event: ShakeEvent): void {
     if (event === 'grip') {
       this.strokes = 0;
-      this.play(50, -10);
+      this.play(50, -5);
     } else if (event === 'stroke') {
-      this.play(STROKES[Math.min(this.strokes, 2)] ?? 74, -16);
+      this.play(STROKES[Math.min(this.strokes, 2)] ?? 74, -9);
       this.strokes++;
     } else {
       this.motor(0);
-      CHORD.forEach((midi, i) => this.play(midi, -15, i * 0.03));
+      CHORD.forEach((midi, i) => this.play(midi, -10, i * 0.03));
     }
   }
   /** The arm's motors, tuned to D and A; `effort` from 0 to 1. */
@@ -172,7 +227,7 @@ export class Sound {
     if (!this.on) return;
     this.motors ??= this.startMotors();
     const t = this.context.currentTime;
-    this.motors.gain.gain.setTargetAtTime(effort * level(-32), t, 0.03);
+    this.motors.gain.gain.setTargetAtTime(effort * level(-26), t, 0.03);
     for (const detune of this.motors.pitch) detune.setTargetAtTime(effort * 520, t, 0.03);
   }
   private startMotors(): { gain: GainNode; pitch: AudioParam[] } {

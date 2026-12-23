@@ -46,7 +46,9 @@ test('every room has its own key and a still picture, and every project has one 
   expect(keys.filter((key) => !inPublic(`/assets/building/still/${key}.webp`))).toEqual([]);
   const shown = rooms.flatMap((room) => room.project ?? []).sort();
   expect(shown).toEqual(projects.filter(({ data }) => !data.draft).map(({ id }) => id));
-  expect(questions.map(({ room }) => room).filter((key) => !keys.includes(key))).toEqual([]);
+  expect(
+    questions.flatMap(({ links }) => links.map(({ room }) => room)).filter((key) => !keys.includes(key)),
+  ).toEqual([]);
 });
 
 test('profile, CV, timeline, education and award files exist', () => {

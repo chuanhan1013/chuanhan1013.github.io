@@ -24,9 +24,13 @@ const hrefOf = (key: string) => {
     <details name="guide">
       <summary>{question.q}</summary>
       <p>{question.a}</p>
-      <a href={hrefOf(question.room)} data-enter={question.room}>
-        {question.link}
-      </a>
+      <div class="answers__links">
+        {question.links.map(({ room, text }) => (
+          <a href={hrefOf(room)} data-enter={room}>
+            {text}
+          </a>
+        ))}
+      </div>
     </details>
   ))}
 </section>

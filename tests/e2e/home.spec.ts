@@ -175,14 +175,17 @@ test('the Directory lists every room and opens it', async ({ page, isMobile }) =
 
 test('the guide answers its questions and shows the way', async ({ page }) => {
   await page.goto('/');
-  for (const { q, a, room, link } of questions) {
-    await page.getByRole('button', { name: 'Ask me', exact: true }).click();
-    await page.getByText(q, { exact: true }).click();
-    await expect(page.getByText(a, { exact: true })).toBeVisible();
-    await page.locator('#guide').getByRole('link', { name: link }).click();
-    await expectInside(page, room);
-    await page.goBack();
-    await expectOutside(page);
+  for (const { q, a, links } of questions) {
+    for (const [i, { room, text }] of links.entries()) {
+      await page.getByRole('button', { name: 'Ask me', exact: true }).click();
+      // an answer stays unfolded until the visitor asks something else
+      if (i === 0) await page.getByText(q, { exact: true }).click();
+      await expect(page.getByText(a, { exact: true })).toBeVisible();
+      await page.locator('#guide').getByRole('link', { name: text }).click();
+      await expectInside(page, room);
+      await page.goBack();
+      await expectOutside(page);
+    }
   }
 });
 

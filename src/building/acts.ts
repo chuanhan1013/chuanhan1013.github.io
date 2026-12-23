@@ -10,6 +10,7 @@ import { ArmController, type Ball } from '../arm/controller';
 import type { Vec3 } from '../arm/model';
 import type { Motion, RoomSpec } from './assets';
 import { Handshake } from './handshake';
+import { clean } from './acts/clean';
 import type { Robot } from './robot';
 
 const { clamp, damp, lerp, smoothstep } = MathUtils;
@@ -43,7 +44,7 @@ export interface Act {
   /** The hand that can be shaken. */
   handshake?: Handshake;
 }
-type MakeAct = (parts: RoomParts, at: (x: number, y: number, z: number) => Vector3) => Act;
+export type MakeAct = (parts: RoomParts, at: (x: number, y: number, z: number) => Vector3) => Act;
 
 /** Samples a recorded joint path at `frame` (fractional). */
 function sample(motion: Motion, frame: number, loop: boolean): number[] {
@@ -601,23 +602,7 @@ const acts: Record<string, MakeAct> = {
   },
 
   /** The cleaning robot drives a lap; crumbs disappear in front of it. */
-  clean({ nodes }, at) {
-    const robot = need(nodes.get('bot'), 'robot');
-    const crumbs = Array.from({ length: 9 }, (_, i) => nodes.get(`d${i}`));
-    let lap = 0;
-    return {
-      update({ dt, hover }) {
-        lap = (lap + dt * (hover ? 0.11 : 0.075)) % 1;
-        const a = -lap * Math.PI * 2 + Math.PI;
-        const p = at(0.12 + Math.cos(a) * 0.72, 1.3 + Math.sin(a) * 0.4, 0);
-        robot.position.copy(p);
-        robot.rotation.y = Math.atan2(-Math.cos(a) * 0.4, -Math.sin(a) * -0.72) + Math.PI;
-        crumbs.forEach((crumb, i) => {
-          if (crumb) crumb.visible = lap < 0.3 + i * 0.05 || lap > 0.97;
-        });
-      },
-    };
-  },
+  clean,
 
   /** Up the ramp, over the bridge, into the water and back. */
   tri({ nodes }, at) {
