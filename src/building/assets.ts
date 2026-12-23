@@ -7,8 +7,7 @@ import {
   LinearMipmapLinearFilter,
   RepeatWrapping,
   SRGBColorSpace,
-  TextureLoader,
-  type Texture,
+  Texture,
 } from 'three';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import type { Probe, SurfaceMaps } from './materials';
@@ -227,7 +226,7 @@ async function layers(
     if (color) cleanEdges(picture, size);
     data.set(picture, i * size * size * 4);
     // stay out of the way of scrolling
-    if (i % 6 === 5) await idle();
+    if (i % 2) await idle();
   }
   sheet.close();
   const texture = new DataArrayTexture(data, size, size, count);
@@ -243,17 +242,24 @@ async function layers(
 
 /** `small` screens get half the texture size. */
 export async function loadAssets(small: boolean): Promise<Assets> {
-  const pictures = new TextureLoader();
-  const picture = async (file: string): Promise<Texture> => {
-    const texture = await pictures.loadAsync(address(file));
-    texture.generateMipmaps = false;
-    texture.minFilter = texture.magFilter = LinearFilter;
-    return texture;
-  };
   const get = async (file: string): Promise<Response> => {
     const response = await fetch(address(file));
     if (!response.ok) throw new Error(`${file}: ${response.status}`);
     return response;
+  };
+  /** A bitmap is unpacked in the background; an image element would be in the middle of the first frame. */
+  const picture = async (file: string): Promise<Texture> => {
+    const bitmap = await createImageBitmap(await (await get(file)).blob(), {
+      imageOrientation: 'flipY',
+      colorSpaceConversion: 'none',
+      premultiplyAlpha: 'none',
+    });
+    const texture = new Texture(bitmap);
+    texture.flipY = false; // the bitmap is already upside down
+    texture.generateMipmaps = false;
+    texture.minFilter = texture.magFilter = LinearFilter;
+    texture.needsUpdate = true;
+    return texture;
   };
   const size = small ? 's' : 'l';
   /** The figure's own five pictures. */
@@ -294,6 +300,7 @@ export async function loadAssets(small: boolean): Promise<Assets> {
     const geometry = bones(mesh(index));
     const { sets } = meta.meshes[index] ?? {};
     robots.set(name, { ...model, ...(sets ? outfits(geometry, sets) : { geometry }) });
+    await idle();
   }
   return {
     meta,

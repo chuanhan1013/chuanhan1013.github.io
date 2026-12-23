@@ -30,6 +30,8 @@ import { ACROSS, Room, type Canvas, type Eye, type Frame, type Framing, type Rec
 const { abs, exp, hypot, max, min, log, PI, sin, cos } = Math;
 /** How fast lamps go on and off: most of the way in 1 / LIGHT seconds. */
 const LIGHT = 4;
+/** Lets the page do something else in between. */
+const pause = () => new Promise<void>((done) => setTimeout(done));
 const clamp = (x: number, a = 0, b = 1) => min(max(x, a), b);
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const step = (a: number, b: number, x: number) => {
@@ -262,7 +264,6 @@ export class Building {
   /** Builds the rooms one by one, so the page stays responsive meanwhile. */
   private async build(): Promise<void> {
     const { section, small } = this.options;
-    const pause = () => new Promise<void>((done) => setTimeout(done));
     for (const element of section.querySelectorAll<HTMLElement>('[data-room]')) {
       const key = element.dataset['room'] ?? '';
       const view = element.querySelector<HTMLElement>('[data-window]');
@@ -294,8 +295,53 @@ export class Building {
       this.guide = { room, slot, seat: this.body, rect: this.body };
     }
     this.layout();
-    const first = this.slots[0]?.room;
-    if (first) await this.renderer.compileAsync(first.scene, first.camera);
+    await this.prepare();
+    // the graphics card went away meanwhile: the still pictures stay
+    if (this.ended) throw new Error('The 3D view ended before it began');
+    this.prepared = true;
+  }
+  private prepared = false;
+  /**
+   * Brings everything to the graphics card in small portions, while the still pictures are shown: all at
+   * once it would hold up the page. The canvas cannot be seen yet (building.css).
+   */
+  private async prepare(): Promise<void> {
+    const { renderer, guide, sun } = this;
+    const { paint, relief, figure, day, lamp, envDay, envLamp } = this.assets.maps;
+    for (const map of [paint, relief, figure.paint, figure.relief, day, lamp, envDay, envLamp]) {
+      renderer.initTexture(map);
+      await this.finished();
+    }
+    const rooms = this.slots.map(({ room, rect }) => ({ room, rect }));
+    if (guide) rooms.push(guide);
+    const compiled = [renderer.compileAsync(this.scene, this.camera)];
+    for (const { room } of rooms) {
+      compiled.push(renderer.compileAsync(room.scene, room.camera));
+      await pause();
+    }
+    await Promise.all(compiled);
+    // a small picture of every room, also of those further down the page, brings its shapes and shadows there
+    const canvas = { w: this.size.w, h: this.size.h, ratio: renderer.getPixelRatio() };
+    this.updateLight(0);
+    renderer.setScissorTest(true);
+    for (const { room, rect } of rooms) {
+      const small = { x: 0, y: 0, w: rect.w / 4, h: rect.h / 4 };
+      const eye = { x: small.w / 2, y: small.h / 2, z: this.eye().z / 4 };
+      room.draw(renderer, canvas, { rect: small, eye, framing: ALL, at: eye.x }, sun, true);
+      await this.finished();
+    }
+    this.drawFrame(canvas, this.eye(), 1, 0, -this.top);
+    renderer.setScissorTest(false);
+    await this.finished();
+  }
+  /** Waits until the graphics card has done its work so far, and for the next frame of the page. */
+  private async finished(): Promise<void> {
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    do await new Promise((done) => requestAnimationFrame(done));
+    while (fence && !this.ended && gl.getSyncParameter(fence, gl.SYNC_STATUS) === gl.UNSIGNALED);
+    gl.deleteSync(fence);
   }
 
   // ---------------------------------------------------------------- layout
@@ -355,7 +401,7 @@ export class Building {
     this.buildFrame(sign ? read(sign) : null);
     facade.style.transform = keep;
     this.scroll();
-    if (!this.running) this.draw(0);
+    if (this.prepared && !this.running) this.draw(0);
   }
 
   private buildFrame(sign: Rect | null): void {

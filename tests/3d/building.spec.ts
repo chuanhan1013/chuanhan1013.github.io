@@ -49,6 +49,36 @@ test.describe('on a phone', () => {
     contextOptions: { reducedMotion: 'reduce' },
   });
 
+  test('nothing is left to prepare when the 3D view appears, so scrolling does not get stuck', async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    await force3d(page);
+    await page.goto('/');
+    await expect(page.locator('html')).toHaveClass(/is-live/, { timeout: 30_000 });
+    const [before, after] = await page.evaluate(() => {
+      interface View {
+        stop: () => void;
+        draw: (dt: number) => void;
+        renderer: { info: { programs: unknown[]; memory: { geometries: number; textures: number } } };
+      }
+      const { building } = window as unknown as { building: View };
+      building.stop();
+      const count = () => {
+        const { programs, memory } = building.renderer.info;
+        return { programs: programs.length, geometries: memory.geometries, textures: memory.textures };
+      };
+      const start = count();
+      for (let y = 0; y < document.documentElement.scrollHeight; y += window.innerHeight) {
+        window.scrollTo({ top: y, behavior: 'instant' });
+        building.draw(0);
+      }
+      return [start, count()];
+    });
+    expect(before.programs).toBeGreaterThan(0);
+    expect(after).toEqual(before);
+  });
+
   test('whoever walks on inside comes out where he is, in a room or in a hall', async ({
     page,
     pageErrors,
