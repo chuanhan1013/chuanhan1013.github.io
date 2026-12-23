@@ -31,7 +31,7 @@ export const awards: Award[] = [
   {
     id: 'varsity',
     title: 'NTU Varsity Basketball',
-    text: 'Representative player; led department-team training towards Division 1 promotion · 2024–2025',
+    text: 'Varsity player, 2024–2025 · Department team for all four years, captain from 2023; led training towards Division 1 promotion',
     logo: { src: logoFiles.ntuOwls, alt: 'National Taiwan University Owls basketball emblem' },
   },
 ];
