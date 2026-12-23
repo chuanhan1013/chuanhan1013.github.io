@@ -1,10 +1,21 @@
 /** The same building with WebGL (drawn in software here, so slowly): the 3D view must not break the page. */
 import { readFileSync } from 'node:fs';
+import type { Page } from '@playwright/test';
 import { expect, roomKeys, test } from '../e2e/fixtures';
 
 /** Rooms with a 3D set; the others keep their picture. */
 const sets = (JSON.parse(readFileSync('public/assets/building/building.json', 'utf8')) as { rooms: object })
   .rooms;
+
+/** Keeps the 3D view on, although this renderer is as slow as the machines that get the pictures. */
+const force3d = (page: Page) =>
+  page.addInitScript(() => {
+    new MutationObserver((_, observer) => {
+      if (!document.documentElement) return;
+      document.documentElement.dataset['force3d'] = '1';
+      observer.disconnect();
+    }).observe(document, { childList: true });
+  });
 
 for (const [name, width, height] of [
   ['phone', 390, 664],
@@ -13,6 +24,7 @@ for (const [name, width, height] of [
   test(`the rooms come alive on a ${name} and still open`, async ({ page, pageErrors }) => {
     test.setTimeout(60_000);
     await page.setViewportSize({ width, height });
+    await force3d(page);
     await page.goto('/');
     await expect(page.locator('html')).toHaveClass(/is-live/, { timeout: 30_000 });
     for (const key of roomKeys.filter((name) => name in sets))
@@ -26,3 +38,28 @@ for (const [name, width, height] of [
     expect(pageErrors).toEqual([]);
   });
 }
+
+test('a machine that is too slow gets the pictures back, also in an open room', async ({
+  page,
+  pageErrors,
+}) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 390, height: 664 });
+  await page.addInitScript(() => {
+    window.requestAnimationFrame = (draw) => window.setTimeout(() => draw(performance.now()), 200);
+    window.cancelAnimationFrame = (id) => window.clearTimeout(id);
+  });
+  await page.goto('/#drl');
+  await expect(page.locator('html')).toHaveClass(/is-live/, { timeout: 30_000 });
+  await expect(page.locator('html')).not.toHaveClass(/is-live/, { timeout: 30_000 });
+  await expect(page.locator('canvas')).toHaveCount(0);
+  await expect(page.locator('.sheet.is-live, .bay.is-live')).toHaveCount(0);
+  await expect(page.locator('[data-sheet="drl"]').getByRole('heading', { level: 2 })).toBeInViewport();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Rooms' })).toBeHidden();
+  await expect(page.locator('html')).not.toHaveClass(/is-inside/);
+  // and the next page does not try again
+  await page.reload();
+  await expect(page.locator('canvas')).toHaveCount(0);
+  expect(pageErrors).toEqual([]);
+});
