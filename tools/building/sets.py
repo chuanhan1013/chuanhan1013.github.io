@@ -172,7 +172,7 @@ def astar(S, M):
     S.box((.97, 1.55, .6), (.2, .32, .2), W1()); S.cyl((.97, 1.55, .745), .06, .09, K1()); S.cyl((.97, 1.55, .75), .0615, .02, mat('#7dffb0', emit=1.5))
     cove(S, .2, 2.7, 16)
     robot(M, 'ur5e', MOT['astar'][0], (.5, 1.6, .51), 2.2, 1.2)
-    M.at('panel', (.26, 2.44, 1.12)); M.box((.26, 2.44, 1.12), (.515, .05, .595), panel)
+    M.at('panel', (.26, 2.44, 1.12), bake=False); M.box((.26, 2.44, 1.12), (.515, .05, .595), panel)
     prop(S, 'ladder_sectioned_01', (-1.72, 2.2, 0), yaw=.25, scale=.92, faces=3000, tilt=(-.13, 0)); prop(S, 'hand_truck', (-1.3, 1.62, 0), yaw=.35, scale=.95, faces=2500)
     for k in range(2): S.box((-1.27 + k * .02, 1.36 - k * .055, .36), (.5, .045, .58), panel, rot=(-.06, 0, .35))
     prop(S, 'hanging_industrial_lamp', (1.32, 1.35, 2.2), scale=.72, faces=2200); S.cyl((1.32, 1.35, 1.56), .1, .012, glow(110), seg=28); S.ball((1.32, 1.35, 1.565), .055, glow(110), seg=16)

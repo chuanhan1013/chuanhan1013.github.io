@@ -202,7 +202,7 @@ const acts: Record<string, MakeAct> = {
         const s = t * 0.75;
         const goal =
           hand ??
-          at(-0.2 + Math.sin(s) * 0.95, 1.1 + Math.sin(s * 0.7) * 0.25, 1.35 + Math.sin(s * 1.6) * 0.42);
+          at(-0.6 + Math.sin(s) * 0.62, 1.2 + Math.sin(s * 0.7) * 0.12, 1.35 + Math.sin(s * 1.6) * 0.42);
         const before = ball.p.clone();
         ball.p.lerp(goal, 1 - Math.exp(-7 * dt));
         // the arm is solid: keep the ball from being pushed through it
@@ -222,7 +222,7 @@ const acts: Record<string, MakeAct> = {
     const start = panel.position.clone();
     const turn = panel.quaternion.clone();
     const size = panel.scale.x;
-    let clock = 0;
+    let clock = 1; // the panel is on the wall, the arm on its way to it
     const restart = () => {
       grip.update(false);
       panel.position.copy(start);
@@ -368,7 +368,7 @@ const acts: Record<string, MakeAct> = {
     const start = cube.position.clone();
     const turn = cube.quaternion.clone();
     const size = cube.scale.x;
-    let clock = 0;
+    let clock = 1; // the cube is on the table
     const restart = () => {
       grip.update(false);
       cube.position.copy(start);
@@ -458,7 +458,7 @@ const acts: Record<string, MakeAct> = {
       ['left_hip_pitch', 0.5, 3.3],
       ['waist_roll', 0.35, 4.1],
     ] as const;
-    let shown = 0;
+    let shown = 1;
     let until = 2.2;
     let next = 5.5;
     const ask = (t: number) => {

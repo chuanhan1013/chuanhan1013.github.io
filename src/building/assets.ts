@@ -139,6 +139,14 @@ function bones(geometry: BufferGeometry): BufferGeometry {
   return geometry;
 }
 
+/** Unpacks a gzip file; one that the server has already unpacked stays as it is. */
+async function unpack(response: Response): Promise<Uint8Array> {
+  const data = new Uint8Array(await response.arrayBuffer());
+  if (data[0] !== 0x1f || data[1] !== 0x8b) return data;
+  const plain = new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return new Uint8Array(await new Response(plain).arrayBuffer());
+}
+
 const idle = () => new Promise<void>((done) => setTimeout(done));
 
 /** Cuts a contact sheet of square pictures into the layers of one texture. */
@@ -202,7 +210,7 @@ export async function loadAssets(small: boolean): Promise<Assets> {
     }));
   const [{ meta, paint, relief }, bin, day, lamp, envDay, envLamp] = await Promise.all([
     sheets,
-    get('building.bin').then(async (r) => new Uint8Array(await r.arrayBuffer())),
+    get('building.bin').then(unpack),
     picture('light-day.webp'),
     picture('light-lamp.webp'),
     picture('env-day.webp'),

@@ -25,12 +25,21 @@ await page.addInitScript(() => {
     observer.disconnect();
   }).observe(document, { childList: true });
 });
+// stop the scene the moment it exists: the pictures show how every room begins
+await page.addInitScript(() => {
+  let scene;
+  Object.defineProperty(window, 'building', {
+    get: () => scene,
+    set: (value) => {
+      scene = value;
+      scene.stop();
+      scene.start = () => {};
+    },
+  });
+});
 await page.goto(base);
 await page.waitForFunction(() => window.building, null, { timeout: 60_000 });
-const rooms = await page.evaluate(() => {
-  window.building.stop();
-  return window.building.slots.map(({ room }) => room.key);
-});
+const rooms = await page.evaluate(() => window.building.slots.map(({ room }) => room.key));
 for (const key of rooms) {
   if (only.length > 0 && !only.includes(key)) continue;
   // twice as large as needed, then scaled down: smoother edges
@@ -48,7 +57,7 @@ for (const key of rooms) {
       // the front opening from wall to wall, seen from as far away as on the page
       const eye = { x: w / 2, y: h / 2, z: (w / spec.w) * 18 * 2.3 };
       const frame = { rect: { x: 0, y: 0, w, h }, eye, framing: { keep: [-1, 1], cut: 0 }, at: w / 2 };
-      slot.room.act.update({ t: 1, dt: 0, hover: false, inside: false, pointer: () => null });
+      slot.room.act.update({ t: 0, dt: 0, hover: false, inside: false, pointer: () => null });
       slot.room.draw(renderer, { w, h, ratio: 1 }, frame, scene.sunFor(slot), true);
       return canvas.toDataURL('image/png');
     },

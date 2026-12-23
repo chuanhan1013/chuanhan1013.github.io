@@ -1,5 +1,6 @@
-// raw.bin + raw.json -> building.bin (meshopt streams) + building.json
+// raw.bin + raw.json -> building.bin (meshopt streams, then gzip) + building.json
 import { readFileSync, writeFileSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
 import { MeshoptEncoder as E } from 'meshoptimizer';
 await E.ready;
 const out = process.argv[2],
@@ -41,6 +42,6 @@ for (const m of meta.meshes) {
   m.s = s;
   delete m.raw;
 }
-writeFileSync(out + 'building.bin', Buffer.concat(chunks));
+writeFileSync(out + 'building.bin', gzipSync(Buffer.concat(chunks), { level: 9 }));
 writeFileSync(out + 'building.json', JSON.stringify(meta));
 console.log('bin', at, 'meshes', meta.meshes.length);
