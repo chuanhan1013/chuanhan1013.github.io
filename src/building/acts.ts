@@ -5,10 +5,11 @@
  *
  * Coordinates: `at(x, y, z)` takes the set's own metres (x right, y into the room, z up).
  */
-import { MathUtils, Matrix4, Quaternion, Vector3, type Object3D } from 'three';
+import { MathUtils, Matrix4, Quaternion, ShaderMaterial, Vector3, type Object3D } from 'three';
 import { ArmController, type Ball } from '../arm/controller';
 import type { Vec3 } from '../arm/model';
 import type { Motion, RoomSpec } from './assets';
+import { Handshake } from './handshake';
 import type { Robot } from './robot';
 
 const { clamp, damp, lerp, smoothstep } = MathUtils;
@@ -20,6 +21,8 @@ export interface RoomState {
   dt: number;
   /** The visitor is pointing at this room, or stands in it. */
   hover: boolean;
+  /** The visitor stands in this room. */
+  inside?: boolean;
   /** The pointer in the room, on a plane `depth` metres in; null when it is elsewhere. */
   pointer: (depth: number) => Vector3 | null;
 }
@@ -33,6 +36,10 @@ export interface Act {
   update: (state: RoomState) => void;
   /** The visitor clicked inside the room. */
   poke?: () => void;
+  /** The visitor comes in: start something worth seeing about a second later. */
+  enter?: () => void;
+  /** The hand that can be shaken. */
+  handshake?: Handshake;
 }
 type MakeAct = (parts: RoomParts, at: (x: number, y: number, z: number) => Vector3) => Act;
 
@@ -149,8 +156,10 @@ const acts: Record<string, MakeAct> = {
     const spots = [at(-0.62, 1.05, 1.18), at(0.62, 1.0, 1.42), at(0.12, 0.92, 1.72), at(0.66, 1.15, 0.98)];
     let spot = 0;
     let next = 0;
+    let now = 0;
     return {
       update({ t, dt, pointer }) {
+        now = t;
         const hand = pointer(1.15);
         balls.forEach((ball, i) => {
           const before = ball.p.clone();
@@ -162,11 +171,7 @@ const acts: Record<string, MakeAct> = {
           );
           if (i === 0 && hand) goalPoint.copy(hand);
           ball.p.lerp(goalPoint, 1 - Math.exp(-6 * dt));
-          if (dt > 0)
-            ball.v
-              .subVectors(ball.p, before)
-              .divideScalar(dt)
-              .clampLength(0, 1.6);
+          if (dt > 0) ball.v.subVectors(ball.p, before).divideScalar(dt).clampLength(0, 1.6);
           ball.node.position.copy(ball.p);
         });
         if (t > next) {
@@ -176,6 +181,9 @@ const acts: Record<string, MakeAct> = {
         const target = need(spots[spot], 'goal');
         goal.position.lerp(target, 1 - Math.exp(-7 * dt));
         arm.step(dt, goal.position, balls);
+      },
+      enter() {
+        next = Math.min(next, now + 0.8);
       },
     };
   },
@@ -193,7 +201,8 @@ const acts: Record<string, MakeAct> = {
         const hand = pointer(1.2);
         const s = t * 0.75;
         const goal =
-          hand ?? at(-0.2 + Math.sin(s) * 0.95, 1.1 + Math.sin(s * 0.7) * 0.25, 1.35 + Math.sin(s * 1.6) * 0.42);
+          hand ??
+          at(-0.2 + Math.sin(s) * 0.95, 1.1 + Math.sin(s * 0.7) * 0.25, 1.35 + Math.sin(s * 1.6) * 0.42);
         const before = ball.p.clone();
         ball.p.lerp(goal, 1 - Math.exp(-7 * dt));
         // the arm is solid: keep the ball from being pushed through it
@@ -214,20 +223,27 @@ const acts: Record<string, MakeAct> = {
     const turn = panel.quaternion.clone();
     const size = panel.scale.x;
     let clock = 0;
+    const restart = () => {
+      grip.update(false);
+      panel.position.copy(start);
+      panel.quaternion.copy(turn);
+    };
     return {
       update({ dt, hover }) {
         const last = clock;
         clock = (clock + dt * (hover ? 1.2 : 0.8)) % 11.5;
-        if (clock < last) {
-          grip.update(false);
-          panel.position.copy(start);
-          panel.quaternion.copy(turn);
-        }
+        if (clock < last) restart();
         robot.pose(sample(motion, clock * 20, false));
         grip.update(clock > 1.9 && clock < 6.9);
         // a new panel grows on the wall while the arm comes back
         const grow = clock < 1 ? smoothstep(clock, 0, 0.6) : 1 - smoothstep(clock, 10.6, 11.4);
         panel.scale.setScalar(size * Math.max(0.001, grow));
+      },
+      enter() {
+        // arrive while the arm still reaches for the panel
+        if (clock < 1.6) return;
+        clock = 0.2;
+        restart();
       },
     };
   },
@@ -252,18 +268,29 @@ const acts: Record<string, MakeAct> = {
       poke() {
         spin += 9;
       },
+      enter() {
+        spin += 4;
+      },
     };
   },
 
-  /** The door opens for whoever comes near. */
-  open({ nodes }) {
-    const door = need(nodes.get('door'), 'door');
-    let angle = 1.1;
+  /** The door opens when it comes into view; the robot beside it offers its hand. */
+  open({ nodes, robots, spec }) {
+    const door = nodes.get('door');
+    const handshake = robots[0] && new Handshake(robots[0], spec.h);
+    let angle = 0.12;
+    let seen = 0;
+    let last = 0;
     return {
-      update({ t, dt, hover }) {
-        angle = damp(angle, hover ? 1.95 : 1.05 + Math.sin(t * 0.6) * 0.06, 4, dt);
-        door.rotation.y = angle;
+      update({ t, dt, hover, pointer }) {
+        // out of sight for a moment: closed again for the next time
+        seen = t - last > 0.6 ? 0 : seen + dt;
+        last = t;
+        angle = damp(angle, hover || seen > 0.7 ? 1.7 + Math.sin(t * 0.6) * 0.04 : 0.12, 2.6, dt);
+        if (door) door.rotation.y = angle;
+        handshake?.update(t, dt, pointer(-handshake.palm.z));
       },
+      ...(handshake && { handshake }),
     };
   },
 
@@ -277,20 +304,27 @@ const acts: Record<string, MakeAct> = {
     const turn = cube.quaternion.clone();
     const size = cube.scale.x;
     let clock = 0;
+    const restart = () => {
+      grip.update(false);
+      cube.position.copy(start);
+      cube.quaternion.copy(turn);
+    };
     return {
       update({ dt, hover }) {
         const last = clock;
         clock = (clock + dt * (hover ? 1.15 : 0.85)) % 11.6;
-        if (clock < last) {
-          cube.position.copy(start);
-          cube.quaternion.copy(turn);
-        }
+        if (clock < last) restart();
         robot.pose(sample(motion, clock * 20, false));
         const held = clock > 2.5 && clock < 6.5;
         grip.update(held);
         if (!held && clock >= 6.5) cube.position.y = damp(cube.position.y, start.y, 16, dt);
         const grow = clock < 1 ? smoothstep(clock, 0, 0.5) : 1 - smoothstep(clock, 10.9, 11.5);
         cube.scale.setScalar(size * Math.max(0.001, grow));
+      },
+      enter() {
+        if (clock < 2.2) return;
+        clock = 0.2;
+        restart();
       },
     };
   },
@@ -300,7 +334,7 @@ const acts: Record<string, MakeAct> = {
     const robot = need(robots[0], 'G1');
     const sling = need(nodes.get('sling'), 'sling');
     const arrow = need(nodes.get('arrow'), 'arrow');
-    const rest = need(spec.robots[0], 'G1').q;
+    const rest = need(spec.robots[0], 'G1').pose;
     const waist = robot.adr('waist_roll');
     const hips = [robot.adr('left_hip_roll'), robot.adr('right_hip_roll')];
     const arms = [robot.adr('left_shoulder_roll'), robot.adr('right_shoulder_roll')];
@@ -309,11 +343,13 @@ const acts: Record<string, MakeAct> = {
     let speed = 0;
     let push = 0;
     let next = 1.5;
+    let now = 0;
     const shove = () => {
       push = 1;
     };
     return {
       update({ t, dt }) {
+        now = t;
         if (t > next) {
           shove();
           next = t + 5;
@@ -332,20 +368,23 @@ const acts: Record<string, MakeAct> = {
         robot.pose(q);
         robot.rotation.z = 0;
         robot.rotateOnWorldAxis(new Vector3(0, 0, 1), 0);
-        robot.quaternion.copy(baseTurn(need(spec.robots[0], 'G1').r)).premultiply(tilt(-lean * 0.8 - sway));
+        robot.quaternion.copy(baseTurn(need(spec.robots[0], 'G1').q)).premultiply(tilt(-lean * 0.8 - sway));
         sling.rotation.z = lean * 0.75 + sway;
         arrow.position.x = arrowX + push * 0.35;
         arrow.scale.setScalar(spec.scale * (0.75 + push * 0.45));
       },
       poke: shove,
+      enter() {
+        next = now + 1.2;
+      },
     };
   },
 
   /** The robot greets; an unsafe command only ever exists as a red preview. */
   safe({ robots, spec }) {
     const [robot, ghost] = [need(robots[0], 'G1'), need(robots[1], 'preview')];
-    const rest = need(spec.robots[0], 'G1').q;
-    const wild = need(spec.robots[1], 'preview').q;
+    const rest = need(spec.robots[0], 'G1').pose;
+    const wild = need(spec.robots[1], 'preview').pose;
     const wave = [robot.adr('left_shoulder_roll'), robot.adr('left_elbow')] as const;
     const joints = [
       ['left_shoulder_pitch', 1.1, 3.1],
@@ -380,9 +419,15 @@ const acts: Record<string, MakeAct> = {
         }
         ghost.pose(g);
         const material = ghost.skin.material;
-        if (!Array.isArray(material)) material.opacity = 0.55 * shown;
+        if (material instanceof ShaderMaterial) {
+          material.uniforms['uOpacity'] = { value: 0.95 * shown };
+          material.uniforms['uTime'] = { value: t };
+        }
       },
       poke: () => ask(now),
+      enter() {
+        next = now + 1.2;
+      },
     };
   },
 
@@ -436,24 +481,34 @@ const acts: Record<string, MakeAct> = {
     const trail = nodes.get('trail');
     if (trail) trail.visible = false;
     let clock = 1.1;
+    const fall = 0.47;
     return {
       update({ dt, hover }) {
         clock = (clock + dt * (hover ? 1.15 : 0.85)) % 3.6;
         if (clock < 1.15) {
           const s = clock / 1.15;
-          ball.position.copy(at(lerp(-1.2, 1.05, s), lerp(1.3, 2.12, s), lerp(1.2, 1.38, s) + 2.3 * s * (1 - s)));
+          ball.position.copy(
+            at(lerp(-0.72, 0.8, s), lerp(1.4, 2.17, s), lerp(1.72, 1.42, s) + 2.1 * s * (1 - s)),
+          );
         } else {
-          // through the net, then two bounces
+          // down through the net, then bounces towards the visitor
           const s = clock - 1.15;
-          const drop = 1.38 - 1.6 * s - 2.4 * s * s;
-          const bounce = s < 0.42 ? drop : 0.13 + Math.abs(Math.sin((s - 0.42) * 5.2)) * 0.42 * Math.exp(-1.7 * (s - 0.42));
-          ball.position.copy(at(1.05 - Math.max(0, s - 0.42) * 0.42, 2.12 - Math.max(0, s - 0.42) * 0.5, Math.max(0.13, bounce)));
+          const after = Math.max(0, s - fall);
+          const height =
+            s < fall
+              ? 1.42 - 1.6 * s - 2.4 * s * s
+              : 0.13 + Math.abs(Math.sin(after * 5.2)) * 0.42 * Math.exp(-1.7 * after);
+          ball.position.copy(at(0.8 - after * 0.42, 2.17 - after * 0.5, height));
         }
         ball.rotation.x -= dt * 5;
         ball.scale.setScalar(ball.userData['size'] * (1 - smoothstep(clock, 3.3, 3.58)));
       },
       poke() {
         clock = 0;
+      },
+      enter() {
+        // the last bounce, then the next shot
+        clock = 2.9;
       },
     };
   },
@@ -471,6 +526,9 @@ const acts: Record<string, MakeAct> = {
       },
       poke() {
         height = 1.7;
+      },
+      enter() {
+        height = 1.4;
       },
     };
   },
@@ -519,7 +577,9 @@ const acts: Record<string, MakeAct> = {
         const [a, b] = [path[i], path[i + 1]] as [[number, number, number], [number, number, number]];
         const f = s - i;
         const wet = smoothstep(lerp(a[0], b[0], f), 0.4, 0.7);
-        robot.position.copy(at(lerp(a[0], b[0], f), 1.3, lerp(a[1], b[1], f) + Math.sin(t * 2.4) * 0.012 * wet));
+        robot.position.copy(
+          at(lerp(a[0], b[0], f), 1.3, lerp(a[1], b[1], f) + Math.sin(t * 2.4) * 0.012 * wet),
+        );
         robot.quaternion.copy(tilted.setFromAxisAngle(axis, -lerp(a[2], b[2], f)));
         if (fan) fan.rotateZ(dt * 9);
       },
@@ -530,8 +590,38 @@ const acts: Record<string, MakeAct> = {
 const baseTurn = (r: [number, number, number, number]) => new Quaternion(...r);
 const tilt = (angle: number) => new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), angle);
 
+/** Calls `enter` once when the visitor comes in, and hides the jump by blending the robots' poses. */
+function withEntrance(act: Act, robots: Robot[]): Act {
+  const { enter } = act;
+  if (!enter) return act;
+  let was = false;
+  let blend = 1;
+  let from: number[][] = [];
+  return {
+    ...act,
+    update(state) {
+      const inside = !!state.inside;
+      if (inside && !was) {
+        from = robots.map((robot) => robot.q);
+        blend = 0;
+        enter();
+      }
+      was = inside;
+      act.update(state);
+      if (blend >= 1) return;
+      blend = Math.min(1, blend + state.dt / 0.3);
+      const f = smoothstep(blend, 0, 1);
+      robots.forEach((robot, i) => {
+        const old = from[i];
+        if (old) robot.pose(robot.q.map((angle, j) => lerp(old[j] ?? angle, angle, f)));
+      });
+    },
+  };
+}
+
 export function makeAct(key: string, parts: RoomParts): Act {
   const k = parts.spec.scale;
   const at = (x: number, y: number, z: number) => new Vector3(x * k, z * k, -(y * k + DEPTH * (1 - k)));
-  return acts[key]?.(parts, at) ?? { update: () => undefined };
+  const act = acts[key]?.(parts, at) ?? { update: () => undefined };
+  return withEntrance(act, parts.robots);
 }

@@ -1,21 +1,20 @@
 ---
+/** The CV as a page. `npm run cv:pdf` prints it to public/assets/chuan-han-li-cv.pdf. */
 import CvEntry from '@/components/CvEntry.astro';
 import { cv } from '@/data/cv';
-import { person } from '@/data/site';
+import { availability, cvLinks, person } from '@/data/site';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import '@/styles/cv.css';
 
-const websiteLabel = person.website.replace(/^https?:\/\//, '');
-const linkedinLabel = person.linkedin.replace(/^https?:\/\//, '');
-const githubLabel = person.github.replace(/^https?:\/\//, '');
+const short = (url: string) => url.replace(/^https?:\/\//, '');
 ---
 
-<BaseLayout title={cv.title}>
+<BaseLayout title={cv.title} description={`${cv.summary} ${availability.short}`}>
   <div class="actions">
     <a href="/">← Portfolio</a>
-    <button type="button" data-print>
-      Print / Save PDF
-    </button>
+    <a class="actions__pdf" href={cvLinks.pdf} download>
+      Download PDF
+    </a>
   </div>
   <main class="page">
     <header>
@@ -23,11 +22,16 @@ const githubLabel = person.github.replace(/^https?:\/\//, '');
       <p>
         {person.location} | <a href={`mailto:${person.email}`}>{person.email}</a>
         <br />
-        <a href={person.website}>{websiteLabel}</a> | <a href={person.github}>{githubLabel}</a> |{' '}
-        <a href={person.linkedin}>{linkedinLabel}</a>
+        <a href={person.website}>{short(person.website)}</a> |{' '}
+        <a href={person.github}>{short(person.github)}</a> |{' '}
+        <a href={person.linkedin}>{short(person.linkedin)}</a>
       </p>
     </header>
-    <p class="summary">{cv.summary}</p>
+    <p class="summary">
+      {cv.summary}
+      <br />
+      <strong>{availability.open}</strong>
+    </p>
 
     {cv.sections.map((section) => (
       <>
@@ -47,8 +51,4 @@ const githubLabel = person.github.replace(/^https?:\/\//, '');
       ))}
     </div>
   </main>
-
-  <script>
-    document.querySelector('[data-print]')?.addEventListener('click', () => window.print());
-  </script>
 </BaseLayout>

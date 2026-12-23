@@ -1,0 +1,31 @@
+---
+/** Results as large figures, then short facts with a label. Used in the rooms and on project pages. */
+interface Props {
+  results?: { value: string; label: string }[] | undefined;
+  /** Label and text; entries without a text are left out. */
+  details?: [label: string, text: string | undefined][];
+}
+
+const { results = [], details = [] } = Astro.props;
+/** Keep fractions such as "4 / 4" on one line. */
+const unbroken = (text: string) => text.replace(/(\d) \/ (\d)/g, '$1\u00a0/\u00a0$2');
+---
+
+<dl class="facts">
+  {results.map((result) => (
+    <div>
+      <dt>{unbroken(result.value)}</dt>
+      <dd>{unbroken(result.label)}</dd>
+    </div>
+  ))}
+  {details.map(
+    ([label, text]) =>
+      text && (
+        <div class="facts__plain">
+          <dt>{label}</dt>
+          <dd>{text}</dd>
+        </div>
+      ),
+  )}
+  <slot />
+</dl>

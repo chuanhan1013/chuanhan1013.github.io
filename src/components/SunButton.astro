@@ -1,0 +1,14 @@
+---
+/** The sun is the light switch: pressed, it is night and the lamps are on (scripts/building.ts). */
+interface Props {
+  class?: string;
+}
+---
+
+<button
+  type="button"
+  class:list={['sun', Astro.props.class]}
+  data-lights
+  aria-pressed="false"
+  aria-label="Night"
+></button>

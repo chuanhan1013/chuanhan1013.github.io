@@ -1,47 +1,17 @@
 ---
-import AwardStrip from '@/components/AwardStrip.astro';
 import Building from '@/components/Building.astro';
-import Contact from '@/components/Contact.astro';
-import EducationCard from '@/components/EducationCard.astro';
-import RoomSheet from '@/components/RoomSheet.astro';
-import SkillTable from '@/components/SkillTable.astro';
-import Timeline from '@/components/Timeline.astro';
-import { floors } from '@/data/building';
-import { awards, education, skills } from '@/data/education';
-import { experience } from '@/data/experience';
+import Directory from '@/components/Directory.astro';
+import GuidePanel from '@/components/GuidePanel.astro';
+import Rooms from '@/components/Rooms.astro';
 import SiteLayout from '@/layouts/SiteLayout.astro';
-import { getAllProjects } from '@/lib/projects';
+import { getRooms } from '@/lib/rooms';
 
-const entries = new Map((await getAllProjects()).map((entry) => [entry.id, entry]));
+const rooms = await getRooms();
 ---
 
-<SiteLayout home>
-  <Building />
-
-  <div class="container background">
-    <section id="experience" aria-labelledby="experience-title">
-      <h2 id="experience-title">Experience</h2>
-      <Timeline entries={experience} />
-    </section>
-    <section id="education" aria-labelledby="education-title">
-      <h2 id="education-title">Education</h2>
-      {education.map((entry) => (
-        <EducationCard entry={entry} />
-      ))}
-      <h3 class="awards-title">Awards</h3>
-      <AwardStrip awards={awards} />
-    </section>
-    <section id="skills" class="background__wide" aria-labelledby="skills-title">
-      <h2 id="skills-title">Skills</h2>
-      <SkillTable groups={skills} />
-    </section>
-  </div>
-
-  <Contact />
-
-  {floors.flatMap((floor) =>
-    floor.rooms.map((room) => (
-      <RoomSheet room={room} floor={floor} entry={room.project ? entries.get(room.project) : undefined} />
-    )),
-  )}
+<SiteLayout>
+  <Building rooms={rooms} />
+  <GuidePanel rooms={rooms} slot="dialogs" />
+  <Directory rooms={rooms} slot="dialogs" />
+  <Rooms rooms={rooms} slot="dialogs" />
 </SiteLayout>

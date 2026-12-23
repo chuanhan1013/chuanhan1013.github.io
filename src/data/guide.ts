@@ -1,0 +1,50 @@
+/**
+ * DRAFT, for the owner to check: the greeting on the roof, and the questions a visitor can ask.
+ * The answers repeat facts from the CV, the project pages and `availability` in site.ts; nothing here
+ * may say more than those do.
+ */
+import { person } from './site';
+
+export interface Question {
+  q: string;
+  /** One or two sentences, in the first person. */
+  a: string;
+  /** Room to look at next (a key from building.ts), and the words of that link. */
+  room: string;
+  link: string;
+}
+
+export const greeting = 'Hi, I’m Chuan-Han. Pick a room to look inside, or ask me something.';
+
+export const questions: Question[] = [
+  {
+    q: 'When can you start?',
+    a: 'With a full-time internship from May to December 2027, or a full-time role from mid-2028. I am based in Singapore.',
+    room: 'open',
+    link: 'Get in touch',
+  },
+  {
+    q: 'What do you do at A*STAR?',
+    a: 'I integrate and test a robot that removes panels, from mapping and driving to manipulation with force feedback. I also improve how its cameras locate the targets.',
+    room: 'astar',
+    link: 'Look into the A*STAR room',
+  },
+  {
+    q: 'What is your research about?',
+    a: 'At the Advanced Robotics Centre of NUS I work on a robot arm that reaches its goal while it keeps clear of moving obstacles. It is ongoing work, in simulation.',
+    room: 'drl',
+    link: 'Look into the research room',
+  },
+  {
+    q: 'Which project should I see first?',
+    a: 'The humanoid that follows English or Chinese instructions to find, pick up and place objects, in simulation. I owned its execution and led integration and evaluation.',
+    room: 'vla',
+    link: 'Look into the humanoid room',
+  },
+  {
+    q: 'How do I reach you?',
+    a: `By email: ${person.email}. The street door has my CV, GitHub and LinkedIn as well.`,
+    room: 'open',
+    link: 'Go to the street door',
+  },
+];

@@ -1,5 +1,5 @@
 /**
- * Printable CV (`/cv.html`).
+ * The CV (`/cv.html`, and the PDF made from it by `npm run cv:pdf`: run that after a change here).
  *
  * This mirrors the owner's private CV source, `chuanhan1013/cv-private` (`src/general.tex`):
  * same core entries and wording, with additional online projects. When that file changes, update this

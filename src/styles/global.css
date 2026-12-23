@@ -1,16 +1,16 @@
-/* Portfolio stylesheet entry point. Order: tokens → base → layout → components → touch → motion. */
+/* Portfolio stylesheet entry point. Phones first; every file adds its own wider layouts at its end. */
+@import '@fontsource-variable/archivo/wdth.css';
 @import './tokens.css';
 @import './base.css';
-@import './layout.css';
+@import './still.css';
+@import './dock.css';
 @import './building.css';
-@import './sheet.css';
-@import './background.css';
-@import './cards.css';
-@import './gallery.css';
+@import './guide.css';
+@import './ground.css';
+@import './directory.css';
+@import './rooms.css';
 @import './project-page.css';
-@import './logo-mark.css';
-@import './timeline.css';
-@import './education.css';
+@import './gallery.css';
 @import './lightbox.css';
-@import './touch.css';
+@import './logo-mark.css';
 @import './motion.css';

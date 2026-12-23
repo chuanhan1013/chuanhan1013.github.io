@@ -1,0 +1,14 @@
+---
+/** A ground-floor room with text on its back wall. The empty room is one stretched picture (styles/ground.css). */
+interface Props {
+  id: string;
+  title: string;
+}
+
+const { id, title } = Astro.props;
+---
+
+<section class={`hall hall--${id}`} id={id} aria-labelledby={`${id}-title`} data-place={title}>
+  <h2 id={`${id}-title`}>{title}</h2>
+  <slot />
+</section>

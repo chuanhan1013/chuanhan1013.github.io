@@ -1,100 +1,60 @@
 /*
  * Design tokens.
  *
- * Concrete greys with one signal colour (vermilion); the other colours belong to the rooms. Two palettes share one set of names: the page
- * is the light palette; any element with `.theme-dark` (header, hero, footer) switches its
- * subtree to the dark one, so components only ever use the tokens. Text colours meet WCAG AA
- * on their own palette's --paper and --surface.
- *
- * The signal colour is reserved for three things: section numbers, "live" status dots and the
- * obstacle in the hero film. Links and buttons stay black or white.
+ * Neutral concrete and one signal colour; all other colour belongs to the rooms. Night (`.is-night` on
+ * <html>, switched by the sun) uses the same names with a warm black palette, so components only ever
+ * use the tokens. Every text colour meets WCAG AA on --sky, --concrete, --slab and --dock.
  */
 :root {
-  /* Colour — light */
-  --ink: #050506;
-  --text: #26272b;
-  --muted: #5f6167;
-  --line: #e2e2e5;
-  --line-strong: #c3c4c9;
-  --paper: #eef0f0;
-  --surface: #ffffff;
-  --surface-soft: #fafafa;
-  --primary: #050506; /* solid buttons, pressed chips */
-  --on-primary: #ffffff;
-  --accent: #b3260f; /* signal as text (AA on --paper) */
-  --signal: #e2341d; /* signal as a fill: dots, rules, focus ring */
-  --accent-soft: #ebebed;
-  --veil: rgba(238, 240, 240, 0.86); /* translucent chrome over content */
-  --ok: #1f6f47;
-  --warn: #8a5207;
+  color-scheme: light;
+  --sky-top: #c6c8c3;
+  --sky: #dcddd8;
+  --concrete: #efeeea;
+  --slab: #e3e2dc;
+  --pave: #b6b7b2; /* not for --muted text */
 
-  /* The building: sky, ground and concrete */
-  --sky-top: #c9d2d6;
-  --sky: #d9e0e2;
-  --ground: #e6e9e9;
-  --concrete: #e2e2de;
+  --ink: #141412;
+  --text: #2f302d;
+  --muted: #4f504b;
+  --line: #c9c8c1;
+  --signal: #d9361d; /* marks and focus, not text */
+  --on-signal: #fff;
+  --dock: rgb(250 250 247 / 0.86);
+  --edge: rgb(20 20 18 / 0.14); /* outline of floating plates */
+  --sign: var(--ink);
+  --sign-glow: none;
+  --paper: #fff; /* behind logos and diagrams, day and night */
 
-  /* Type */
-  --font: 'Inter Variable', Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-mono: 'Geist Mono Variable', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-  --fs-xs: 0.75rem; /* 12px — smallest size used anywhere */
-  --fs-sm: 0.8125rem; /* 13px */
-  --fs-md: 0.9375rem; /* 15px */
-  --fs-base: 1rem; /* 16px */
-  --fs-lg: 1.125rem; /* 18px */
-  --fs-xl: 1.375rem; /* 22px */
-  --fs-2xl: 1.75rem; /* 28px */
-  --fs-3xl: clamp(2.125rem, 5vw, 3.5rem);
-  --fs-hero: clamp(3.25rem, 9.4vw, 8.25rem); /* the name */
+  /* Archivo has a width axis: wide on the roof, normal in text, narrow in small bays. */
+  --font: 'Archivo Variable', 'Helvetica Neue', Arial, ui-sans-serif, system-ui, sans-serif;
 
   /*
-   * Space & shape. Spacing sits on a 4px grid (2, 6 and 10px allowed for optical alignment inside
-   * small controls). Layout changes at 600px and 840px; the project
-   * grid alone uses 720px and 1200px, where its tiles fit.
-   * Touch targets are at least 44px on coarse pointers. tests/unit checks the first two.
+   * Spacing sits on a 4px grid (1, 2, 6 and 10px allowed inside small controls), and the layout changes
+   * at 600px and 840px. tests/unit/layout.spec.ts checks both. Controls are at least 44px on touch.
    */
-  --page: 1240px;
-  --gutter: clamp(20px, 4vw, 40px);
-  --measure: 41em; /* reading width: about 80 characters of Inter */
-  --radius-sm: 4px;
-  --radius: 8px;
-  --radius-lg: 16px;
-  --shadow-sm: 0 1px 2px rgba(5, 5, 6, 0.05);
-  --shadow: 0 2px 6px rgba(12, 12, 13, 0.05), 0 14px 32px rgba(12, 12, 13, 0.07);
-  --shadow-lg: 0 6px 14px rgba(12, 12, 13, 0.07), 0 30px 60px rgba(12, 12, 13, 0.14);
+  --wall: 8px; /* outer walls, and partitions between rooms */
+  --dock-height: 56px;
+  --measure: 40em;
 
-  /* Motion */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
-  --dur-fast: 0.18s;
-  --dur: 0.35s;
-  --dur-slow: 0.7s;
-
-  /* Header height, used for scroll offsets. */
-  --header-h: 60px;
+  --ease-camera: cubic-bezier(0.32, 0.72, 0, 1); /* as the flight into a room */
 }
 
-.theme-dark {
-  --ink: #f5f5f6;
-  --text: #c8c9cd;
-  --muted: #8f9197;
-  --line: #222327;
-  --line-strong: #3b3c41;
-  --paper: #0a0a0b; /* matches the hero film's backdrop */
-  --surface: #141416;
-  --surface-soft: #0f0f11;
-  --primary: #f5f5f6;
-  --on-primary: #0a0a0b;
-  --accent: #ff8a75;
-  --signal: #ff5a40;
-  --accent-soft: #1b1c1f;
-  --veil: rgba(10, 10, 11, 0.9);
-  --ok: #4cc38a;
-  --warn: #e7a23c;
-  --shadow-sm: none;
-  --shadow: none;
-  --shadow-lg: 0 30px 60px rgba(0, 0, 0, 0.5);
-
-  color: var(--text);
-  background: var(--paper);
+.is-night {
+  color-scheme: dark;
+  --sky-top: #0b0a09;
+  --sky: #1b1916;
+  --concrete: #2a2825;
+  --slab: #36332f;
+  --pave: #1f1d1a;
+  --ink: #f4f1ea;
+  --text: #d3cfc6;
+  --muted: #aca79d;
+  --line: #4c4841;
+  --signal: #ff6a4d;
+  --on-signal: #141412;
+  --dock: rgb(34 32 29 / 0.88);
+  --edge: rgb(244 241 234 / 0.16);
+  --sign: #fff1dc;
+  --sign-glow: 0 0 24px rgb(255 190 110 / 0.45);
 }

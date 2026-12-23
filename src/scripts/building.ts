@@ -1,146 +1,237 @@
 /**
- * The home page's building: starts the 3D scene when it helps, and lets visitors enter rooms.
- * Rooms are links to ordinary pages; without JavaScript or WebGL they simply work as links.
+ * The home page's building: the light that follows the scroll position, the sun buttons, and the
+ * start of the 3D scene. Rooms open in rooms.ts, sound is in sound.ts.
+ *
+ * Everything here is an extra. Without JavaScript the bays are links to ordinary pages; without
+ * WebGL, or with "save data" on, the still pictures stay and the rooms open just the same.
  */
 import type { Building } from '../building/building';
-import { hydrate } from './lazy-media';
+import { initGuide } from './guide';
+import { reducedMotion, Rooms } from './rooms';
+import { DOOR, ShakeButton } from './shake-button';
+import type { Sound } from './sound';
 
-const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const root = document.documentElement;
+type Connection = { saveData?: boolean; effectiveType?: string };
 
 function canRender(): boolean {
-  if ((navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return false;
-  const gl = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: !root.dataset['force3d'] });
+  const { connection } = navigator as { connection?: Connection };
+  if (connection?.saveData || /2g|3g/.test(connection?.effectiveType ?? '')) return false;
+  const gl = document
+    .createElement('canvas')
+    .getContext('webgl2', { failIfMajorPerformanceCaveat: !root.dataset['force3d'] });
   gl?.getExtension('WEBGL_lose_context')?.loseContext();
   return !!gl;
 }
 
+/** Sun buttons, on every page. The page's head sets the class before the first paint. */
+function initLights(changed: (night: boolean) => void): void {
+  const buttons = [...document.querySelectorAll<HTMLElement>('[data-lights]')];
+  const show = () => {
+    const night = root.classList.contains('is-night');
+    for (const button of buttons) button.setAttribute('aria-pressed', String(night));
+    // the browser's own bar takes the colour of the sky
+    const sky = getComputedStyle(root).getPropertyValue('--sky-top').trim();
+    if (sky) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', sky);
+  };
+  show();
+  for (const button of buttons)
+    button.addEventListener('click', () => {
+      const night = root.classList.toggle('is-night');
+      try {
+        localStorage.setItem('night', night ? '1' : '0');
+      } catch {
+        // private mode: the choice lasts for this page
+      }
+      show();
+      changed(night);
+    });
+}
+
+const clamp = (x: number) => Math.min(Math.max(x, 0), 1);
+const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+
+/**
+ * Time of day for a scroll position. The shadow of the evening crosses the screen from below while
+ * the last project floor is in view, so the visitor sees the lamps go on; on a laptop, where the
+ * whole building fits the first screen, that is right at the start of scrolling.
+ */
+export function daylight(
+  scroll: number,
+  { top, floors, end, screen }: { top: number; floors: number; end: number; screen: number },
+): { day: number; line: number } {
+  const from = Math.max(0.06 * screen, floors - 1.35 * screen);
+  const to = from + (floors > 1.2 * screen ? 0.6 : 0.32) * screen;
+  const t = (scroll - from) / (to - from);
+  return {
+    day: 0.8 * clamp(scroll / to) + 0.2 * clamp((scroll - to) / Math.max(1, end - to)),
+    // before `from` the line waits below the screen; after `to` it goes on up to the roof
+    line: t <= 0 ? Infinity : Math.max(mix(from + screen, to, t), top - 200),
+  };
+}
+
 export function initBuilding(): void {
+  let building: Building | null = null;
+  let sound: Sound | null = null;
   const section = document.querySelector<HTMLElement>('[data-building]');
   const facade = section?.querySelector<HTMLElement>('[data-facade]');
-  const sign = section?.querySelector<HTMLElement>('[data-sign]');
-  if (!section || !facade || !sign) return;
+  initLights((night) => {
+    building?.setNight(night);
+  });
+  if (!section || !facade) return;
 
-  const sheets = new Map(
-    [...document.querySelectorAll<HTMLDialogElement>('dialog[data-sheet]')].map((d) => [d.dataset['sheet'] ?? '', d]),
-  );
-  const order = [...section.querySelectorAll<HTMLElement>('[data-enter]')].map((a) => a.dataset['enter'] ?? '');
-  let building: Building | null = null;
-  let open: string | null = null;
+  const dialog = document.querySelector<HTMLDialogElement>('dialog[data-rooms]');
+  const track = dialog?.querySelector<HTMLElement>('[data-track]');
+  let shake: ShakeButton | null = null;
+  const rooms =
+    dialog && track
+      ? new Rooms(dialog, track, {
+          enter: (key) => (placeHand(), sound?.enter(key)),
+          walk: (key, side) => (placeHand(), sound?.walk(key, side)),
+          leave: (key) => (placeHand(), sound?.leave(key)),
+          poke: (key) => sound?.poke(key),
+        })
+      : null;
 
-  /** The part of the viewport the sheet leaves free. */
-  const stage = () => {
-    const w = root.clientWidth;
-    const h = window.innerHeight;
-    return w >= 840 ? { x: 0, y: 0, w: w - Math.min(440, w * 0.42), h } : { x: 0, y: 0, w, h: h * 0.44 };
-  };
-
-  const show = (key: string, push: boolean) => {
-    const sheet = sheets.get(key);
-    if (!sheet || open === key) return;
-    const before = open ? sheets.get(open) : undefined;
-    before?.close();
-    sheet.classList.toggle('is-swapped', !!before);
-    root.classList.add('is-inside');
-    sheet.showModal();
-    sheet.querySelector('.sheet__body')?.scrollTo(0, 0);
-    open = key;
-    building?.enter(key, stage());
-    building?.point(null);
-    const clip = sheet.querySelector<HTMLVideoElement>('video');
-    if (clip) {
-      hydrate(clip);
-      if (reduced()) clip.controls = true;
-      else void clip.play().catch(() => undefined);
+  /** The hand to shake: in the open room, or in the door's own window on the ground floor. */
+  const placeHand = () => {
+    const inside = rooms?.current;
+    if (!inside) {
+      const bay = section.querySelector<HTMLElement>(`[data-room="${DOOR}"]`);
+      const pane = bay?.querySelector<HTMLElement>('[data-window]');
+      if (bay && pane) shake?.mount(bay, pane, true);
+      return;
     }
-    if (push) history[before ? 'replaceState' : 'pushState']({ room: key }, '', `#${key}`);
-  };
-  const hide = (back: boolean) => {
-    if (!open) return;
-    const key = open;
-    const sheet = sheets.get(key);
-    open = null;
-    sheet?.querySelector('video')?.pause();
-    sheet?.close();
-    const done = () => root.classList.remove('is-inside');
-    if (building) building.leave(done);
-    else done();
-    section.querySelector<HTMLElement>(`[data-enter='${key}']`)?.focus({ preventScroll: true });
-    if (back && (history.state as { room?: string } | null)?.room) history.back();
-  };
-  const step = (by: number) => {
-    if (open) show(order[(order.indexOf(open) + by + order.length) % order.length] ?? open, true);
+    const wide = dialog?.querySelector<HTMLElement>('[data-stage-wide]');
+    const own = dialog?.querySelector<HTMLElement>(`[data-sheet="${DOOR}"] [data-stage]`);
+    const stage = wide?.offsetWidth ? wide : own;
+    if (inside === DOOR && stage) shake?.mount(stage, stage, false);
+    else shake?.unmount();
   };
 
-  section.addEventListener('click', (event) => {
-    const link = (event.target as Element).closest<HTMLAnchorElement>('[data-enter]');
-    if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    // without the scene, the page itself says more than a card would
-    if (!building) return;
+  document.addEventListener('click', (event) => {
+    const link = (event.target as Element).closest<HTMLElement>('[data-enter]');
+    if (!link || !rooms || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const key = link.dataset['enter'] ?? '';
+    if (!rooms.has(key)) return;
     event.preventDefault();
-    show(link.dataset['enter'] ?? '', true);
+    rooms.open(key);
   });
+  const wanted = location.hash.slice(1);
+  if (rooms?.has(wanted)) rooms.open(wanted, { push: false, jump: true });
 
-  for (const [key, sheet] of sheets) {
-    sheet.addEventListener('cancel', (event) => {
-      event.preventDefault();
-      hide(true);
+  initGuide(() => !!rooms?.current);
+
+  /** The page lists the floors from the top; the scale starts at the bottom, and ends at the door. */
+  const scale = () => {
+    const floors = [...section.querySelectorAll('[data-level]')].reverse();
+    const bays = floors.flatMap((floor) => [...floor.querySelectorAll<HTMLElement>('[data-room]')]);
+    return [...bays.map((bay) => bay.dataset['room'] ?? ''), DOOR];
+  };
+  let context: AudioContext | undefined;
+  const switchSound = async () => {
+    // before anything is awaited: later the browser would not count this as the visitor's click
+    context ??= new AudioContext({ latencyHint: 'interactive' });
+    void context.resume();
+    const { Sound: Synth } = await import('./sound');
+    sound ??= new Synth(context, scale());
+    const on = await sound.toggle();
+    for (const button of document.querySelectorAll('[data-sound]'))
+      button.setAttribute('aria-pressed', String(on));
+  };
+  for (const button of document.querySelectorAll('[data-sound]'))
+    button.addEventListener('click', () => {
+      switchSound().catch((error: unknown) => console.warn('No sound', error));
     });
-    sheet.addEventListener('click', (event) => {
-      const target = event.target as Element;
-      if (target.closest('[data-leave]')) hide(true);
-      const button = target.closest<HTMLElement>('[data-step]');
-      if (button) step(Number(button.dataset['step']));
-      if (target !== sheet || !building) return;
-      // the scene around the card: play inside the room, leave outside it
-      if (building.point({ x: event.clientX, y: event.clientY }) === key) building.poke(key);
-      else hide(true);
-    });
-    sheet.addEventListener('keydown', (event) => {
-      if (event.key === 'ArrowRight') step(1);
-      else if (event.key === 'ArrowLeft') step(-1);
-    });
-  }
-  window.addEventListener('popstate', (event) => {
-    const room = (event.state as { room?: string } | null)?.room;
-    if (room) show(room, false);
-    else hide(false);
-  });
 
   if (!canRender()) return;
   const start = async () => {
     const { Building: Scene } = await import('../building/building');
-    building = await Scene.create({ section, facade, sign, reducedMotion: reduced() });
-    const scene = building;
-    root.classList.add('is-live');
-    const point = (event: PointerEvent) => {
-      const over = event.target instanceof Element && event.target.closest('.sheet__card, .site-header');
-      const key = scene.point(over ? null : { x: event.clientX, y: event.clientY });
-      if (open) sheets.get(open)?.style.setProperty('cursor', key ? 'pointer' : 'default');
+    const scene = await Scene.create({
+      section,
+      facade,
+      sign: section.querySelector<HTMLElement>('[data-sign]'),
+      reducedMotion: reducedMotion(),
+      small: root.clientWidth < 840,
+      onLamp: (key) => sound?.lamp(key),
+    });
+    building = scene;
+    scene.setNight(root.classList.contains('is-night'), true);
+
+    // ---- light from the scroll position
+    let place = { top: 0, floors: 0, end: 1, screen: 1 };
+    const light = () => {
+      if (rooms?.current) return; // the light stays as it was when the visitor went in
+      const { day, line } = daylight(reducedMotion() ? 0 : window.scrollY, place);
+      scene.setDay(day, line);
     };
-    window.addEventListener('pointermove', point, { passive: true });
-    window.addEventListener('pointerdown', point, { passive: true });
-    document.documentElement.addEventListener('pointerleave', () => scene.point(null));
-    window.addEventListener('scroll', () => scene.scroll(), { passive: true });
-    new ResizeObserver(() => scene.layout()).observe(section);
-    window.addEventListener('resize', () => scene.layout());
-    void document.fonts.ready.then(() => scene.layout());
-    // draw only while the building is on screen
+    const measure = () => {
+      scene.layout();
+      const wall = section.querySelector('[data-wall]')?.getBoundingClientRect();
+      const bays = [...section.querySelectorAll(`[data-room]:not([data-room="${DOOR}"])`)];
+      const origin = section.getBoundingClientRect().top;
+      place = {
+        top: (wall?.top ?? origin) - origin,
+        floors: Math.max(...bays.map((bay) => bay.getBoundingClientRect().bottom)) - origin,
+        end: root.scrollHeight - window.innerHeight,
+        screen: window.innerHeight,
+      };
+      light();
+    };
+    measure();
+    window.addEventListener(
+      'scroll',
+      () => {
+        scene.scroll();
+        light();
+      },
+      { passive: true },
+    );
+    new ResizeObserver(measure).observe(section);
+    window.addEventListener('resize', measure);
+    void document.fonts.ready.then(measure);
+
+    // ---- the pointer looks into the rooms; fingers do that inside a room only
+    let over: string | undefined;
+    window.addEventListener(
+      'pointermove',
+      (event) => {
+        if (rooms?.current || event.pointerType !== 'mouse') return;
+        const key = scene.point({ x: event.clientX, y: event.clientY });
+        if (key && key !== over) sound?.hover(key);
+        over = key;
+      },
+      { passive: true },
+    );
+    root.addEventListener('pointerleave', () => scene.point(null));
+
+    // ---- draw only while the building can be seen
     let visible = true;
     const sync = () => (visible && !document.hidden ? scene.start() : scene.stop());
     new IntersectionObserver(([entry]) => {
-      visible = !!entry?.isIntersecting || open !== null;
+      visible = !!entry?.isIntersecting;
       sync();
     }).observe(section);
     document.addEventListener('visibilitychange', sync);
     sync();
-    const wanted = location.hash.slice(1);
-    if (sheets.has(wanted)) show(wanted, false);
+
+    root.classList.add('is-live');
+    if (rooms) rooms.building = scene;
+    shake = new ShakeButton(
+      scene,
+      (event) => sound?.shake(event),
+      (effort) => sound?.motor(effort),
+    );
+    placeHand();
     (window as { building?: Building }).building = scene;
   };
-  start().catch((error: unknown) => {
-    // the still pictures stay
-    root.classList.remove('is-live');
-    console.warn('The 3D view could not start', error);
-  });
+  const begin = () =>
+    void start().catch((error: unknown) => {
+      // the still pictures stay
+      root.classList.remove('is-live');
+      console.warn('The 3D view could not start', error);
+    });
+  // first the page itself, then the scene
+  if (document.readyState === 'complete') begin();
+  else window.addEventListener('load', begin, { once: true });
 }

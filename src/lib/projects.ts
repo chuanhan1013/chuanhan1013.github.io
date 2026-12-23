@@ -17,9 +17,6 @@ export async function getAllProjects(): Promise<ProjectEntry[]> {
 
 export const projectUrl = (entry: ProjectEntry) => `/projects/${entry.id}.html`;
 
-/** The image used on cards: the first gallery item. */
+/** The footage shown in the project's room. */
 export const coverOf = (entry: ProjectEntry): MediaItem =>
   entry.data.media.card ?? (entry.data.media.items[0] as MediaItem);
-
-/** Unique, CSS-safe view-transition names linking a card to its detail page. */
-export const transitionName = (entry: ProjectEntry, part: 'cover' | 'title') => `${part}-${entry.id}`;

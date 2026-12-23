@@ -1,0 +1,117 @@
+---
+/** Experience, education, skills and the street door: the rest of the résumé, as rooms of the same house. */
+import { awards, education, skills } from '@/data/education';
+import { experience } from '@/data/experience';
+import { availability, contactTitle, cvLinks, profile } from '@/data/site';
+import type { Room } from '@/lib/rooms';
+import Hall from './Hall.astro';
+import Still from './Still.astro';
+
+interface Props {
+  door: Room;
+}
+
+const { door } = Astro.props;
+const bells = [
+  ...profile.links.slice(0, 1),
+  { label: 'CV', href: cvLinks.page, text: 'Web page, with a PDF to download' },
+  ...profile.links.slice(1),
+];
+---
+
+<div class="ground">
+  <Hall id="experience" title="Experience">
+    <ol class="rows rows--dated">
+      {experience.map((job) => (
+        <li>
+          <p class="rows__when">
+            {job.when.split(' · ').map((period) => (
+              <span>{period}</span>
+            ))}
+          </p>
+          <h3>
+            <a href={job.url} target="_blank" rel="noreferrer">
+              {job.title}
+            </a>
+          </h3>
+          <p class="rows__role">{job.role}</p>
+          <span class="plate">
+            <img src={job.logo.src} alt="" loading="lazy" decoding="async" />
+          </span>
+          <p class="rows__text">{job.text}</p>
+        </li>
+      ))}
+    </ol>
+  </Hall>
+
+  <Hall id="education" title="Education & awards">
+    <ul class="rows">
+      {education.map((degree) => (
+        <li>
+          <p class="rows__when">{degree.period}</p>
+          <h3>{degree.school}</h3>
+          <p class="rows__role">{degree.degree}</p>
+          <span class="plate">
+            <img src={degree.logo.src} alt="" loading="lazy" decoding="async" />
+          </span>
+          {degree.details.map((detail) => (
+            <p class="rows__text">{detail}</p>
+          ))}
+        </li>
+      ))}
+      {awards.map((award) => (
+        <li>
+          <h3>{award.title}</h3>
+          <span class="plate plate--small">
+            <img src={award.logo.src} alt="" loading="lazy" decoding="async" />
+          </span>
+          <p class="rows__beside">{award.text}</p>
+        </li>
+      ))}
+    </ul>
+  </Hall>
+
+  <Hall id="skills" title="Skills">
+    <dl class="rows rows--terms">
+      {skills.map((group) => (
+        <div>
+          <dt>{group.title}</dt>
+          <dd>{group.items.join(', ')}</dd>
+        </div>
+      ))}
+    </dl>
+  </Hall>
+
+  <div
+    class="bay bay--door"
+    id={door.key}
+    style={`--height:${door.phone[1]};--height-tablet:${door.tablet[1]}`}
+    data-room={door.key}
+    data-keep={door.keep.join(',')}
+    data-wide={door.wide?.join(',')}
+    data-cut={door.cut}
+  >
+    <a href={door.href} data-enter={door.key} aria-label="Street door: get in touch">
+      <span class="window" data-window>
+        <Still room={door} inWindow />
+      </span>
+    </a>
+  </div>
+
+  <Hall id="contact" title={contactTitle}>
+    <p>{availability.full}</p>
+    <ul class="bells">
+      {bells.map((bell) => (
+        <li>
+          <a
+            href={bell.href}
+            {...('external' in bell && bell.external && { target: '_blank', rel: 'noreferrer' })}
+          >
+            <b>{bell.label}</b>
+            <span>{bell.text}</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </Hall>
+</div>

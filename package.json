@@ -15,12 +15,12 @@
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "validate:html": "html-validate \"dist/**/*.html\"",
+    "cv:pdf": "node tools/cv-pdf.mjs",
     "test": "playwright test",
     "verify": "npm run check && npm run lint && npm run build && npm run validate:html && npm run test"
   },
   "dependencies": {
-    "@fontsource-variable/geist-mono": "^5.3.0",
-    "@fontsource-variable/inter": "5.3.0",
+    "@fontsource-variable/archivo": "^5.3.1",
     "astro": "7.4.7",
     "devicon": "2.18.0",
     "three": "^0.188.0"

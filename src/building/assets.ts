@@ -1,34 +1,65 @@
-/** Loads the building's files and the robots. */
+/** Loads the building: compressed meshes, stored light, scanned materials and robots. */
 import {
+  BufferAttribute,
+  BufferGeometry,
+  DataArrayTexture,
   LinearFilter,
   LinearMipmapLinearFilter,
-  Mesh,
-  Object3D,
+  RepeatWrapping,
+  SRGBColorSpace,
   TextureLoader,
-  type BufferGeometry,
-  type Matrix4,
   type Texture,
 } from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import type { LightMaps, Probe } from './materials';
-import { makeTemplate, type RobotTemplate } from './robot';
+import type { Probe, SurfaceMaps } from './materials';
 
-export interface RobotSpec {
-  model: string;
-  q: number[];
+/** Offset and length in building.bin; 0 when all values are zero. */
+type Stream = [number, number] | 0;
+interface MeshSpec {
+  n: number;
+  i: number;
+  lo: [number, number, number];
+  size: number;
+  uv: number;
+  s: Stream[];
+}
+interface Place {
   t: [number, number, number];
-  r: [number, number, number, number];
+  q: [number, number, number, number];
   s: number;
+}
+export interface NodeSpec extends Place {
+  mesh: number;
+  r?: number;
+  glass?: boolean;
+}
+export interface RobotSpec extends Place {
+  model: string;
+  pose: number[];
   ghost: boolean;
 }
 export interface RoomSpec {
   w: number;
   h: number;
   scale: number;
-  nodes: Record<string, { r?: number; glass?: boolean }>;
+  cell: number;
+  parts: number[];
+  nodes: Record<string, NodeSpec>;
   robots: RobotSpec[];
   probe: { day: Probe; lamp: Probe };
+  lampTint: [number, number, number];
+}
+export interface BodySpec {
+  /** Parent body, or −1. */
+  p: number;
+  t: [number, number, number];
+  q: [number, number, number, number];
+  /** Joint: name, axis, address in the joint vector. */
+  j?: [string, [number, number, number], number];
+}
+export interface RobotModel {
+  geometry: BufferGeometry;
+  bodies: BodySpec[];
 }
 export interface Motion {
   rest: number[];
@@ -37,68 +68,164 @@ export interface Motion {
 }
 interface Meta {
   rooms: Record<string, RoomSpec>;
+  robots: Record<string, { mesh: number; bodies: BodySpec[] }>;
   motions: Record<string, Motion>;
-  sign: { cap: number; low: number };
-  range: { day: number; lamp: number };
+  sign: { mesh: number; cap: number; low: number };
+  range: { day: number; lamp: number; env: number };
+  layers: number[];
+  names: Record<string, number>;
+  columns: number;
+  meshes: MeshSpec[];
 }
 export interface Assets {
   meta: Meta;
-  rooms: Map<string, Object3D>;
-  sign: Mesh;
-  robots: Map<string, RobotTemplate>;
-  maps: LightMaps;
+  mesh: (index: number) => BufferGeometry;
+  robots: Map<string, RobotModel>;
+  maps: SurfaceMaps;
 }
 
 const BASE = '/assets/building/';
+const STRIDES = [8, 4, 4, 4, 4, 4] as const;
 
-/** All geometry under a node, in the node's own frame. */
-export function meshOf(node: Object3D): { geometry: BufferGeometry; matrix: Matrix4 } | null {
-  let found: { geometry: BufferGeometry; matrix: Matrix4 } | null = null;
-  const walk = (o: Object3D, matrix: Matrix4) => {
-    if (o instanceof Mesh && !found) found = { geometry: o.geometry as BufferGeometry, matrix };
-    for (const child of o.children) {
-      child.updateMatrix();
-      walk(child, matrix.clone().multiply(child.matrix));
-    }
+function decode(bin: Uint8Array, spec: MeshSpec): BufferGeometry {
+  const { n, s } = spec;
+  const stream = (k: number): Uint8Array => {
+    const stride = STRIDES[k] ?? 4;
+    const out = new Uint8Array(n * stride);
+    const at = s[k];
+    if (at) MeshoptDecoder.decodeVertexBuffer(out, n, stride, bin.subarray(at[0], at[0] + at[1]));
+    return out;
   };
-  walk(node, node.matrix.clone().identity());
-  return found;
+  const geometry = new BufferGeometry();
+  const place = new Uint16Array(stream(0).buffer);
+  const position = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++)
+    for (let k = 0; k < 3; k++)
+      position[i * 3 + k] = (spec.lo[k] ?? 0) + ((place[i * 4 + k] ?? 0) / 65535) * spec.size;
+  const texture = new Float32Array(n * 2);
+  const uv = new Int16Array(stream(2).buffer);
+  for (let i = 0; i < n * 2; i++) texture[i] = ((uv[i] ?? 0) / 32767) * spec.uv;
+  geometry.setAttribute('position', new BufferAttribute(position, 3));
+  geometry.setAttribute('normal', new BufferAttribute(new Int8Array(stream(1).buffer), 4, true));
+  geometry.setAttribute('uv', new BufferAttribute(texture, 2));
+  geometry.setAttribute('light', new BufferAttribute(new Uint16Array(stream(3).buffer), 2, true));
+  geometry.setAttribute('paint', new BufferAttribute(stream(4), 4, true));
+  geometry.setAttribute('surface', new BufferAttribute(stream(5), 4));
+  const at = s[6];
+  const index = new Uint32Array(spec.i);
+  if (at)
+    MeshoptDecoder.decodeIndexBuffer(
+      new Uint8Array(index.buffer),
+      spec.i,
+      4,
+      bin.subarray(at[0], at[0] + at[1]),
+    );
+  geometry.setIndex(new BufferAttribute(n < 65536 ? new Uint16Array(index) : index, 1));
+  return geometry;
 }
 
-export async function loadAssets(): Promise<Assets> {
-  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const textures = new TextureLoader();
-  const image = async (file: string): Promise<Texture> => {
-    const texture = await textures.loadAsync(BASE + file);
-    texture.minFilter = LinearMipmapLinearFilter;
-    texture.magFilter = LinearFilter;
+/** Robots keep the number of the moving body in the last surface value. */
+function bones(geometry: BufferGeometry): BufferGeometry {
+  const surface = geometry.getAttribute('surface').array as Uint8Array;
+  const index = new Uint8Array(surface.length);
+  const weight = new Uint8Array(surface.length);
+  for (let i = 0; i < surface.length; i += 4) {
+    index[i] = surface[i + 3] ?? 0;
+    weight[i] = 255;
+    surface[i + 3] = 0;
+  }
+  geometry.setAttribute('skinIndex', new BufferAttribute(index, 4));
+  geometry.setAttribute('skinWeight', new BufferAttribute(weight, 4, true));
+  return geometry;
+}
+
+const idle = () => new Promise<void>((done) => setTimeout(done));
+
+/** Cuts a contact sheet of square pictures into the layers of one texture. */
+async function layers(
+  file: string,
+  count: number,
+  columns: number,
+  color: boolean,
+): Promise<DataArrayTexture> {
+  const response = await fetch(BASE + file);
+  if (!response.ok) throw new Error(`${file}: ${response.status}`);
+  const sheet = await createImageBitmap(await response.blob(), {
+    colorSpaceConversion: 'none',
+    premultiplyAlpha: 'none',
+  });
+  const size = sheet.width / columns;
+  const data = new Uint8Array(size * size * 4 * count);
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  if (!context) throw new Error('No 2D canvas');
+  for (let i = 0; i < count; i++) {
+    context.drawImage(sheet, -(i % columns) * size, -Math.floor(i / columns) * size);
+    data.set(context.getImageData(0, 0, size, size).data, i * size * size * 4);
+    // stay out of the way of scrolling
+    if (i % 6 === 5) await idle();
+  }
+  sheet.close();
+  const texture = new DataArrayTexture(data, size, size, count);
+  if (color) texture.colorSpace = SRGBColorSpace;
+  texture.wrapS = texture.wrapT = RepeatWrapping;
+  texture.magFilter = LinearFilter;
+  texture.minFilter = LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  texture.anisotropy = 4;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+/** `small` screens get half the texture size. */
+export async function loadAssets(small: boolean): Promise<Assets> {
+  const pictures = new TextureLoader();
+  const picture = async (file: string): Promise<Texture> => {
+    const texture = await pictures.loadAsync(BASE + file);
+    texture.generateMipmaps = false;
+    texture.minFilter = texture.magFilter = LinearFilter;
     return texture;
   };
-  const [meta, building, robots, day, lamp] = await Promise.all([
-    fetch(`${BASE}building.json`).then((r) => {
-      if (!r.ok) throw new Error(`building.json: ${r.status}`);
-      return r.json() as Promise<Meta>;
-    }),
-    loader.loadAsync(`${BASE}building.glb`),
-    loader.loadAsync(`${BASE}robots.glb`),
-    image('light-day.webp'),
-    image('light-lamp.webp'),
+  const get = async (file: string): Promise<Response> => {
+    const response = await fetch(BASE + file);
+    if (!response.ok) throw new Error(`${file}: ${response.status}`);
+    return response;
+  };
+  const size = small ? 's' : 'l';
+  const sheets = get('building.json')
+    .then((r) => r.json() as Promise<Meta>)
+    .then(async (meta) => ({
+      meta,
+      paint: await layers(`paint-${size}.webp`, meta.layers.length, meta.columns, true),
+      relief: await layers(`relief-${size}.webp`, meta.layers.length, meta.columns, false),
+    }));
+  const [{ meta, paint, relief }, bin, day, lamp, envDay, envLamp] = await Promise.all([
+    sheets,
+    get('building.bin').then(async (r) => new Uint8Array(await r.arrayBuffer())),
+    picture('light-day.webp'),
+    picture('light-lamp.webp'),
+    picture('env-day.webp'),
+    picture('env-lamp.webp'),
+    MeshoptDecoder.ready,
   ]);
-  const rooms = new Map<string, Object3D>();
-  for (const key of Object.keys(meta.rooms)) {
-    // GLTFLoader drops ":" from node names
-    const node = building.scene.getObjectByName(`room${key}`);
-    if (node) rooms.set(key, node);
-  }
-  const signNode = building.scene.getObjectByName('sign');
-  const signMesh = signNode && meshOf(signNode);
-  if (!signMesh) throw new Error('No sign in building.glb');
-  const sign = new Mesh(signMesh.geometry);
-  sign.applyMatrix4(signMesh.matrix);
-  const templates = new Map<string, RobotTemplate>();
-  for (const name of ['g1', 'fr3', 'ur5e', 'go2']) {
-    const node = robots.scene.getObjectByName(name);
-    if (node) templates.set(name, makeTemplate(node));
-  }
-  return { meta, rooms, sign, robots: templates, maps: { day, lamp, range: meta.range } };
+  const cache = new Map<number, BufferGeometry>();
+  const mesh = (index: number): BufferGeometry => {
+    const known = cache.get(index);
+    if (known) return known;
+    const spec = meta.meshes[index];
+    if (!spec) throw new Error(`No mesh ${index}`);
+    const geometry = decode(bin, spec);
+    cache.set(index, geometry);
+    return geometry;
+  };
+  const robots = new Map<string, RobotModel>();
+  for (const [name, { mesh: index, bodies }] of Object.entries(meta.robots))
+    robots.set(name, { geometry: bones(mesh(index)), bodies });
+  return {
+    meta,
+    mesh,
+    robots,
+    maps: { paint, relief, scales: meta.layers, day, lamp, envDay, envLamp, range: meta.range },
+  };
 }

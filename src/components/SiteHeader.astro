@@ -1,44 +1,53 @@
 ---
-import { nav, person, profile } from '@/data/site';
+/**
+ * The only navigation: a dock under the thumb on phones and tablets, a header line on laptops.
+ * On the home page its first item opens the Directory; on a project page it leads back to the room.
+ */
+import { cvLinks, nav, person, profile } from '@/data/site';
+import House from './House.astro';
+import IconLink from './IconLink.astro';
+import SunButton from './SunButton.astro';
 
 interface Props {
-  /** On sub-pages, section links point back to the home page. */
-  home?: boolean;
+  /** Set on sub-pages: key of the room in the building that the page belongs to, or "" for none. */
+  room?: string | undefined;
 }
 
-const { home = true } = Astro.props;
-const href = (anchor: string) => (home ? anchor : `/${anchor}`);
+const { room } = Astro.props;
+const home = room === undefined;
 ---
 
-<header class:list={['site-header', { 'site-header--home': home }]}>
-  <div class="container site-header__inner">
-    <a class="wordmark" href={home ? '#top' : '/'}>
-      <img src={profile.avatar.src} alt="" width="32" height="32" />
-      {person.name}
+<header class:list={['dock', 'site-dock', { 'site-dock--page': !home }]} data-dock>
+  <nav aria-label="Main">
+    <a class="site-dock__me" href={home ? '#top' : '/'}>
+      <img src={profile.avatar.src} alt="" width="36" height="36" />
+      <span>{person.name}</span>
     </a>
-    <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav">
-      <span></span>
-      <span></span>
-      <span class="sr-only">Toggle navigation</span>
-    </button>
-    <nav id="site-nav" class="site-nav" aria-label="Primary navigation">
-      {nav.map((item) => (
-        <a href={href(item.href)}>{item.label}</a>
-      ))}
-      <a class="nav-cta" href="/cv.html">
-        CV ↗
+    {!home ? (
+      <a class="dock__home" href={`/#${room || 'projects'}`}>
+        <House at={room} />
+        <b>Building</b>
       </a>
-      <span class="nav-indicator" aria-hidden="true"></span>
-    </nav>
-    {home && (
-      <div class="site-switches">
-        <button type="button" data-lights aria-pressed="false" title="Lights">
-          <span class="switch-dot" aria-hidden="true"></span> Night
-        </button>
-        <button type="button" data-sound aria-pressed="false" title="Sound">
-          <span class="switch-dot" aria-hidden="true"></span> Sound
-        </button>
-      </div>
+    ) : (
+      <a class="dock__home" href="#projects" data-open="directory">
+        <House />
+        <span>
+          <b>Directory</b>
+          <small data-here />
+        </span>
+      </a>
     )}
-  </div>
+    <span class="site-dock__sections">
+      {nav.map((item) => (
+        <a href={home ? item.href : `/${item.href}`}>{item.label}</a>
+      ))}
+    </span>
+    <a class="solid" href={cvLinks.page}>
+      CV
+    </a>
+    {profile.links.map((link) => (
+      <IconLink link={link} />
+    ))}
+    <SunButton class="site-dock__sun" />
+  </nav>
 </header>

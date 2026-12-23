@@ -1,4 +1,4 @@
-/* Full-screen media viewer opened from any card image. */
+/* Full-screen media viewer, opened from any picture of a gallery. */
 .media-lightbox {
   position: fixed;
   inset: 0;
@@ -9,8 +9,7 @@
   align-items: center;
   gap: 12px;
   padding: 28px;
-  background: rgba(8, 20, 30, 0.86);
-  backdrop-filter: blur(10px);
+  background: rgb(14 13 12 / 0.92);
 }
 .media-lightbox.is-open {
   display: grid;
@@ -30,32 +29,24 @@
   max-height: 84vh;
   width: auto;
   height: auto;
-  border-radius: 18px;
-  background: #f8fbfd;
-  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.36);
+  background: #fff;
 }
 .media-lightbox .lb-close {
   position: fixed;
   top: 20px;
   right: 22px;
-  width: 42px;
-  height: 42px;
-  border: 0;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.16);
+  width: 44px;
+  height: 44px;
+  background: rgb(255 255 255 / 0.16);
   color: #fff;
   font-size: 27px;
-  cursor: pointer;
 }
 .media-lightbox .lb-nav {
   width: 48px;
   height: 58px;
-  border: 0;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.14);
+  background: rgb(255 255 255 / 0.14);
   color: #fff;
   font-size: 34px;
-  cursor: pointer;
 }
 .media-lightbox .lb-prev {
   grid-column: 1;
@@ -69,7 +60,7 @@
   grid-column: 1/-1;
   grid-row: 2;
   margin: 0;
-  color: rgba(255, 255, 255, 0.9);
+  color: rgb(255 255 255 / 0.9);
   font-size: 13px;
   text-align: center;
 }
@@ -87,12 +78,12 @@ body.lightbox-open {
   }
   .media-lightbox img,
   .media-lightbox video {
-    max-width: 82vw;
+    max-width: calc(100vw - 120px);
     max-height: 80vh;
   }
   .media-lightbox .lb-nav {
-    width: 36px;
-    height: 50px;
+    width: 44px;
+    height: 52px;
     font-size: 28px;
   }
 }

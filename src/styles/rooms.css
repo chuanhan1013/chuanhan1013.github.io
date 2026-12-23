@@ -1,0 +1,290 @@
+/*
+ * Inside a room (components/Rooms.astro). The dialog itself is transparent: the 3D view draws the
+ * room behind [data-stage]. State classes come from scripts/building.ts:
+ *   html.is-inside      a room is open; the page behind does not scroll
+ *   html.is-live        the 3D view runs
+ *   .sheet.is-live      this room is drawn in 3D, so its still picture goes
+ *   .rooms.is-jump      opened without a flight: nothing slides in
+ *   .rooms.is-leaving   on the way out
+ */
+.is-inside {
+  overflow: hidden;
+  scrollbar-gutter: stable;
+  background: var(--concrete); /* also behind the place of the scrollbar */
+}
+.is-inside .building__facade {
+  pointer-events: none;
+}
+.is-inside .site-dock {
+  visibility: hidden;
+}
+.rooms {
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  color: var(--text);
+}
+.rooms::backdrop {
+  background: none;
+}
+html:not(.is-live) .rooms {
+  background: var(--concrete);
+}
+.rooms__stage {
+  display: none;
+}
+.rooms__track {
+  display: flex;
+  height: 100%;
+  overflow-x: auto;
+  overscroll-behavior: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.rooms__corner {
+  position: absolute;
+  top: calc(12px + env(safe-area-inset-top));
+  right: 20px;
+  display: flex;
+  background: var(--concrete);
+}
+
+/* ---- One sheet: the stage stays at the top, the card scrolls over it ---- */
+.sheet {
+  flex: 0 0 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+.sheet__stage {
+  position: sticky;
+  top: 0;
+  height: 46.5svh;
+}
+.sheet.is-live .still {
+  visibility: hidden;
+}
+.hint {
+  position: absolute;
+  bottom: 12px;
+  left: 24px;
+  padding: 8px 12px;
+  background: rgb(18 18 16 / 0.82);
+  color: #fff;
+  font-size: 13px;
+  line-height: 18px;
+  pointer-events: none;
+}
+.hint:empty {
+  display: none;
+}
+@media (pointer: coarse) {
+  .hint__click {
+    display: none;
+  }
+}
+@media not (pointer: coarse) {
+  .hint__tap {
+    display: none;
+  }
+}
+/* The card is the floor slab under the window, grown taller. */
+.sheet__card {
+  position: relative;
+  min-height: calc(53.5svh + 1px);
+  padding: 16px 20px calc(96px + env(safe-area-inset-bottom));
+  background: var(--concrete);
+}
+.sheet__card > * + * {
+  margin-top: 12px;
+}
+.sheet__head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 120px;
+  gap: 12px;
+}
+.sheet h2 {
+  font-size: 28px;
+  line-height: 32px;
+  letter-spacing: -0.03em;
+}
+.sheet__sub {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+.sheet .sheet__lead {
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 22px;
+}
+.sheet__note {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+.sheet__list {
+  display: grid;
+  gap: 8px;
+  padding-left: 16px;
+  list-style: disc;
+}
+.sheet__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.footage {
+  align-self: start;
+  width: 120px;
+  height: 80px;
+  overflow: hidden;
+  background: var(--paper);
+  box-shadow: 0 0 0 1px var(--line);
+  cursor: zoom-in;
+}
+.footage > * {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.footage[aria-expanded='true'] {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 10;
+  cursor: zoom-out;
+}
+.footage--plate {
+  padding: 8px;
+  cursor: auto;
+}
+.footage--plate > * {
+  object-fit: contain;
+}
+.footage--photo {
+  justify-self: end;
+  width: 80px;
+  padding: 0;
+}
+.footage--photo > * {
+  object-fit: cover;
+}
+
+/* Results, then his own part: figures large, words small. */
+.facts {
+  border-bottom: 1px solid var(--line);
+}
+.facts > div {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  gap: 12px;
+  align-items: baseline;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.facts dt {
+  color: var(--ink);
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  line-height: 21px;
+  letter-spacing: -0.02em;
+}
+.facts dd {
+  font-size: 13px;
+  line-height: 17px;
+}
+.facts .facts__plain dt {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 17px;
+  letter-spacing: 0;
+}
+
+/* ---- The dock, with the room's controls ---- */
+.dock__step {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  font-size: 24px;
+  font-weight: 500;
+}
+.dock__step:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.rooms__dock .solid {
+  margin-left: 6px;
+}
+
+/* ---- Wide screens: the room on the left, its sheet on the right ---- */
+@media (min-width: 840px) {
+  .rooms {
+    --panel: clamp(400px, 34vw, 560px);
+  }
+  .rooms[open] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--panel);
+  }
+  .rooms__stage {
+    display: block;
+    position: relative;
+  }
+  .rooms__stage img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 100%;
+  }
+  .rooms__stage .hint {
+    bottom: 24px;
+  }
+  .sheet__stage {
+    display: none;
+  }
+  .sheet {
+    background: var(--concrete);
+  }
+  .sheet__card {
+    display: grid;
+    align-content: start;
+    min-height: 100%;
+    padding: 72px 28px 96px;
+  }
+  .sheet__head {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* Real footage first, over the whole panel. */
+  .footage:not(.footage--plate) {
+    grid-row: 1;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 10;
+    cursor: auto;
+    pointer-events: none;
+  }
+  .footage--plate {
+    grid-row: 1;
+  }
+  .rooms__corner {
+    right: 16px;
+  }
+  .rooms__dock {
+    right: 16px;
+    left: auto;
+    width: calc(var(--panel) - 32px);
+  }
+}

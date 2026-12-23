@@ -1,0 +1,17 @@
+---
+/**
+ * The guide on the roof: a button with room for a small 3D figure of the owner. It opens a few fixed
+ * questions with short answers, as a native popover, so this works without JavaScript.
+ * scripts/building.ts shows the greeting once per visitor; src/building draws the figure into
+ * `data-figure` and sets `.is-live` on `data-guide`, which takes the speech bubble's place.
+ */
+interface Props {
+  class?: string;
+}
+---
+
+<div class:list={['guide', Astro.props.class]} data-guide>
+  <button type="button" class="guide__button" popovertarget="guide" data-figure>
+    <span>Ask me</span>
+  </button>
+</div>

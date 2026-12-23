@@ -1,0 +1,47 @@
+/*
+ * A room's picture in a box of any shape (components/Still.astro). It is as large as `--cut` allows,
+ * but never so large that `--range` around `--middle` leaves the box, and never smaller than the box.
+ * The 3D view uses the same rule, so picture and scene line up. Lengths are relative to the box.
+ */
+.window,
+.sheet__stage,
+.rooms__stage {
+  overflow: hidden;
+  container-type: size;
+}
+.window {
+  display: block;
+  position: relative;
+}
+.still {
+  --at: var(--middle);
+  --need: var(--range);
+  --tall: max(
+    100cqh,
+    100cqw * var(--h) / var(--w),
+    min(100cqh / (1 - var(--cut)), 200cqw * var(--h) / (var(--need) * var(--w)))
+  );
+  --long: calc(var(--tall) * var(--w) / var(--h));
+
+  position: absolute;
+  bottom: 0;
+  left: clamp(100cqw - var(--long), 50cqw - (1 + var(--at)) / 2 * var(--long), 0px);
+  width: var(--long);
+  max-width: none;
+  height: var(--tall);
+}
+.is-night .still {
+  filter: brightness(0.62) contrast(1.15) saturate(1.15) sepia(0.12);
+}
+@media (min-width: 600px) {
+  .bay .still {
+    --at: var(--middle-tablet);
+    --need: var(--range-tablet);
+  }
+}
+@media (min-width: 840px) and (min-height: 481px) {
+  .bay .still {
+    --at: var(--middle-laptop);
+    --need: var(--range-laptop);
+  }
+}

@@ -1,0 +1,288 @@
+/*
+ * The ground floor: rooms with the résumé on their back wall. Each is one picture of an empty room
+ * (public/assets/building/hall), cut in nine by `border-image`, so it fits text of any length and
+ * needs no WebGL.
+ */
+.ground {
+  display: grid;
+  gap: 12px;
+  padding: 0 0 12px;
+}
+.hall {
+  --rule: rgb(20 20 18 / 0.28);
+  --frame: 12px 10px 32px;
+  padding: 16px 16px 20px;
+  border-width: var(--frame);
+  border-style: solid;
+  border-image: var(--room) 69 105 88 105 fill;
+  color: var(--text);
+}
+.hall h2 {
+  margin-bottom: 16px;
+  font-size: 26px;
+  line-height: 28px;
+  letter-spacing: -0.03em;
+}
+/* Wall colours are fixed by the pictures, so the text on them is too. */
+.hall--experience,
+.hall--education {
+  --text: #232320;
+}
+.hall--experience {
+  --room: url('/assets/building/hall/exp.webp');
+}
+.hall--education {
+  --room: url('/assets/building/hall/edu.webp');
+}
+.hall--skills {
+  --room: url('/assets/building/hall/ski.webp');
+  --ink: #f4f2ed;
+  --text: #d4d3cd;
+  --rule: rgb(244 241 234 / 0.26);
+}
+.hall--contact {
+  --room: url('/assets/building/hall/con.webp');
+  --ink: #fff;
+  --text: #fff;
+}
+.is-night .hall {
+  --rule: rgb(244 241 234 / 0.26);
+}
+.is-night .hall--experience {
+  --room: url('/assets/building/hall/exp-night.webp');
+  --text: #eeeae1;
+}
+.is-night .hall--education {
+  --room: url('/assets/building/hall/edu-night.webp');
+  --text: #eeeae1;
+}
+.is-night .hall--skills {
+  --room: url('/assets/building/hall/ski-night.webp');
+}
+.is-night .hall--contact {
+  --room: url('/assets/building/hall/con-night.webp');
+}
+
+/* ---- Entries on the wall ---- */
+.rows > * {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 72px;
+  column-gap: 12px;
+  align-content: start;
+  padding: 12px 0;
+  border-top: 1px solid var(--rule);
+}
+.rows > * > * {
+  grid-column: 1;
+}
+.rows h3,
+.rows dt {
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 680;
+  line-height: 20px;
+  letter-spacing: -0.01em;
+}
+.rows h3 a {
+  text-decoration-color: var(--rule);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.rows h3 a:hover {
+  text-decoration-color: currentColor;
+}
+.rows__when {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+}
+.rows__when span {
+  white-space: nowrap;
+}
+.rows__when span + span::before {
+  content: ' · ';
+}
+.rows__role {
+  color: var(--ink);
+  font-weight: 600;
+}
+.rows__role,
+.rows__text,
+.rows__beside,
+.rows dd {
+  font-size: 14px;
+  line-height: 20px;
+}
+.rows .plate {
+  grid-row: 1 / span 3;
+  grid-column: 2;
+}
+.rows .plate--small {
+  justify-self: end;
+  width: 44px;
+}
+.rows__text {
+  grid-column: 1 / -1;
+  margin-top: 4px;
+}
+.rows__text + .rows__text {
+  margin-top: 0;
+}
+.rows--terms > * {
+  display: block;
+}
+
+/* ---- The street door, and the bell panel beside it ---- */
+.bay--door {
+  display: block;
+  grid-row: auto;
+  padding: 0 var(--wall);
+}
+.bay--door > a {
+  display: block;
+  height: 100%;
+}
+.bells {
+  margin-top: 16px;
+  padding: 8px;
+  background: #d8d7d1;
+  color: #45453f;
+}
+.bells li + li {
+  border-top: 1px solid #b5b4ad;
+}
+.bells a {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  column-gap: 16px;
+  align-content: center;
+  min-height: 56px;
+  padding: 0 12px;
+  font-size: 13px;
+  line-height: 17px;
+  text-decoration: none;
+}
+.bells a::before {
+  content: '';
+  grid-row: 1 / 3;
+  align-self: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 32%, #fff, #b9b8b1 70%);
+  box-shadow:
+    0 0 0 3px #a3a29b,
+    0 1px 3px 3px rgb(0 0 0 / 0.25);
+}
+.bells a:active::before {
+  background: radial-gradient(circle at 40% 32%, #e9e8e3, #a3a29b 70%);
+}
+.bells b {
+  color: #141412;
+  font-size: 15px;
+  line-height: 19px;
+}
+.bells span {
+  overflow-wrap: anywhere;
+}
+.bells a:hover b {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+/* ---- Tablets: the door stands beside the bells ---- */
+@media (min-width: 600px) {
+  .ground {
+    grid-template-columns: 5fr 7fr;
+    column-gap: var(--wall);
+  }
+  .hall:not(.hall--contact) {
+    grid-column: 1 / -1;
+  }
+  .hall {
+    padding-inline: 24px;
+  }
+  .rows--terms > * {
+    display: grid;
+    grid-template-columns: 168px minmax(0, 1fr);
+  }
+  .rows--terms > * > dd {
+    grid-column: 2;
+  }
+  .bay--door {
+    padding-right: 0;
+  }
+  .bay--door .window {
+    height: 100%;
+  }
+}
+
+/* ---- Laptops: two rows of rooms, so that the whole résumé is two screens ---- */
+@media (min-width: 840px) and (min-height: 481px) {
+  .ground {
+    grid-template-columns: repeat(24, minmax(0, 1fr));
+    gap: 8px;
+    margin-left: var(--rail);
+    padding: 0 var(--wall) 8px;
+  }
+  .hall:not(.hall--contact) {
+    grid-column: span 14;
+  }
+  .hall.hall--education {
+    grid-column: span 10;
+  }
+  .hall.hall--skills {
+    grid-column: span 11;
+  }
+  .bay--door {
+    grid-column: span 6;
+    padding: 0;
+  }
+  .hall--contact {
+    grid-column: span 7;
+  }
+  .hall {
+    --frame: 20px 24px 44px;
+    padding: 12px 16px 36px;
+  }
+  .hall h2 {
+    margin-bottom: 12px;
+    font-size: 28px;
+    line-height: 32px;
+  }
+  .rows > * {
+    grid-template-columns: minmax(0, 1fr) 84px;
+    column-gap: 16px;
+    padding: 10px 0;
+  }
+  .rows .plate:not(.plate--small) {
+    width: 84px;
+    height: 48px;
+  }
+  /* Experience: dates in a column of their own. */
+  .rows--dated > * {
+    grid-template-columns: 120px minmax(0, 1fr) 84px;
+  }
+  .rows--dated > * > * {
+    grid-column: 2;
+  }
+  .rows--dated .rows__when {
+    grid-row: 1 / 4;
+    grid-column: 1;
+  }
+  .rows--dated .rows__when span {
+    display: block;
+  }
+  .rows--dated .rows__when span + span::before {
+    content: none;
+  }
+  .rows--dated .plate {
+    grid-row: 1 / 4;
+    grid-column: 3;
+  }
+  .rows--terms > * {
+    grid-template-columns: 168px minmax(0, 1fr);
+  }
+}

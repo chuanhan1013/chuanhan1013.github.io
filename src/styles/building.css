@@ -1,16 +1,15 @@
 /*
- * The building. HTML and CSS lay it out; with WebGL a canvas behind it draws the same shapes in 3D
- * (src/building). Without WebGL the still pictures and the concrete colour below remain.
+ * The building: sky, roof with the name, parapet and the floors with their rooms. With WebGL a canvas
+ * behind the page draws the same shapes in 3D (src/building); `.is-live` on <html> then takes the
+ * flat concrete away. The ground floor is in ground.css.
  */
+:root {
+  --building-width: 100vw;
+}
 .building {
-  --view-crop: 0.88; /* visible share of each room's height */
   position: relative;
-  min-height: calc(100svh - var(--header-h));
-  margin-top: calc(-1 * var(--header-h));
-  padding: calc(var(--header-h) + 4px) 0 28px;
   overflow: clip;
-  background: linear-gradient(var(--sky-top), var(--sky) 62%, var(--ground) 62%, var(--ground));
-  transition: --night 1s;
+  background: linear-gradient(var(--sky-top), var(--sky) 900px);
 }
 .building__canvas {
   position: absolute;
@@ -18,264 +17,415 @@
   left: 0;
   pointer-events: none;
   opacity: 0;
-  transition: opacity 0.7s ease;
+  transition: opacity 0.7s;
 }
 .is-live .building__canvas {
   opacity: 1;
 }
 .building__facade {
   position: relative;
+  isolation: isolate;
   transform-origin: 0 0;
-  /* wide enough to fill the screen's height with three floors and a roof */
-  width: min(100% - 2 * var(--gutter), clamp(1060px, 236svh - 800px, 1420px));
-  margin-inline: auto;
 }
 
-/* ---- Roof: the name as a sign, and the one-line introduction ---- */
+/*
+ * ---- Roof ----
+ * Phones: photo, role and sun; availability with the guide beside it, who stands on the name.
+ */
 .roof {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 24px 40px;
-  padding: 0 0 36px 108px;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 31px 33px;
+  padding: 12px 16px 0;
 }
-.roof__sign {
-  flex: none;
-  margin: 0;
-  font-size: clamp(4rem, 12svh, 7.25rem);
-  font-weight: 620;
-  line-height: 1;
-  letter-spacing: -0.05em;
+.roof__who {
+  display: contents;
+}
+.roof__who .sun {
+  justify-self: start; /* its disc, not its touch area, ends where the text does */
+}
+.roof__who img {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.roof__role {
+  grid-column: 2 / 4;
+  align-self: center;
+  margin-left: 12px;
+  color: var(--ink);
+  font-size: min(15px, 3.85vw);
+  font-weight: 680;
+  line-height: 19px;
+  letter-spacing: -0.01em;
+}
+.roof__open {
+  grid-column: 1 / 3;
+  margin-top: 8px;
+  padding-right: 8px;
+  font-size: 14px;
+  line-height: 18px;
+}
+.roof .guide {
+  grid-column: 3 / -1;
+  align-self: end;
+  margin: 8px 0 -16px;
+}
+/* The name stands on short posts, as the 3D letters do. */
+.sign {
+  --post: max(1.5px, 0.025em);
+  position: relative;
+  grid-column: 1 / -1;
+  margin-top: 16px;
+  padding-bottom: 8px;
+  color: var(--sign);
+  font-size: 13.4vw;
+  font-stretch: 112%;
+  font-weight: 720;
+  line-height: 0.76;
+  letter-spacing: -0.04em;
+  text-shadow: var(--sign-glow);
   white-space: nowrap;
 }
-.is-live .roof__sign {
+.sign span {
+  display: inline-block;
+}
+.sign::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 6.66em;
+  height: 10px;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--ink) 0 var(--post),
+    transparent var(--post) calc((100% - var(--post)) / 12)
+  );
+}
+.is-live .sign,
+.is-live .sign ::selection {
   color: transparent;
+  text-shadow: none;
 }
-.is-live .roof__sign ::selection {
-  color: transparent;
+.is-live .sign::after,
+.is-live .parapet {
+  visibility: hidden;
 }
-.roof__text {
-  max-width: 500px;
-  color: var(--text);
-  font-size: var(--fs-sm);
-  line-height: 1.5;
-}
-.roof__text p {
-  margin: 0;
-}
-
-.roof__role {
-  color: var(--ink);
-  font-size: var(--fs-md);
-  font-weight: 600;
-}
-.roof__links {
-  display: flex;
-  gap: 8px;
-  margin-top: 12px;
-}
-.roof__links .button {
-  min-height: 40px;
-}
-.button--icon {
-  justify-content: center;
-  width: 44px;
-  padding: 0;
+.parapet {
+  position: relative;
+  z-index: 1;
+  height: 20px; /* as in src/building */
+  background: var(--slab);
+  box-shadow: 0 4px 10px rgb(0 0 0 / 0.18);
 }
 
 /* ---- Floors ---- */
-.floor {
-  display: grid;
-  grid-template-columns: 100px minmax(0, 1fr);
-  gap: 0 8px;
+.body {
+  position: relative;
 }
-.floor__name {
-  display: grid;
-  align-content: start;
-  gap: 2px;
-  margin: 0;
-  padding-top: 8px;
-  font-size: var(--fs-lg);
-  letter-spacing: -0.02em;
-}
-.floor__name b {
-  font-weight: 640;
-}
-.floor__name span {
-  color: var(--muted);
-  font-size: var(--fs-sm);
-  font-weight: 500;
-  letter-spacing: 0;
-}
-/* the roof edge hides only a little of the top floor */
-.floor:first-child {
-  --crop: 0.94;
-}
-.floor__rooms {
-  display: grid;
-  grid-template-columns: repeat(var(--rooms), minmax(0, 1fr));
-  gap: 0 8px;
-  margin: 0;
-  padding: 0 8px;
+.body__wall {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
   background: var(--concrete);
-  list-style: none;
 }
-.is-live .floor__rooms {
+.is-live .body__wall {
   background: none;
 }
-.room a {
-  position: relative;
-  display: block;
-  height: 100%;
+.floor__slab {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 4px;
+  padding: 10px 12px 8px;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 20px;
+  letter-spacing: 0;
+}
+.floor__slab b {
+  margin-right: 4px;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.floor__slab span {
+  color: var(--muted);
+}
+.floor__slab span + span::before {
+  content: '· ';
+}
+.floor__bays {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: var(--wall);
+  padding: 0 var(--wall);
+}
+
+/*
+ * A bay takes six rows of its floor: window, name, employer, what, value, note. Neighbours share these
+ * rows, so their results stand on one line even when a name needs two.
+ */
+.bay {
+  display: grid;
+  grid-row: span 6;
+  grid-template-rows: subgrid;
+  grid-column: span var(--columns);
+}
+.bay > a {
+  display: grid;
+  grid-row: 1 / -1;
+  grid-template-rows: subgrid;
   color: var(--ink);
   text-decoration: none;
 }
-.room__view {
-  display: block;
-  position: relative;
-  aspect-ratio: var(--w) / calc(var(--h) * var(--crop, var(--view-crop)));
-  overflow: hidden;
+.bay > a:focus-visible {
+  outline-offset: -3px;
 }
-.room__view img {
-  position: absolute;
-  bottom: 0;
-  width: 100%;
-  height: auto;
-  max-width: none;
+.window {
+  height: calc(var(--height) * 1vw);
 }
-.is-live .room__view img {
-  visibility: hidden;
+.bay .still {
+  transition: opacity 0.32s;
 }
-.room__label {
+.bay.is-live .still {
+  opacity: 0;
+}
+.label {
   display: grid;
-  align-content: start;
-  gap: 1px;
-  padding: 6px 4px 10px;
-  font-size: var(--fs-sm);
-  line-height: 1.35;
+  grid-row: 2 / -1;
+  grid-template-rows: subgrid;
+  padding: 6px 4px 12px;
+  font-size: 13px;
+  line-height: 17px;
 }
-.room__name {
-  font-size: var(--fs-md);
-  font-weight: 640;
-  letter-spacing: -0.02em;
+.label__name {
+  grid-row: 1;
+  font-size: 15px;
+  line-height: 19px;
+  letter-spacing: -0.012em;
 }
-.room__what {
-  color: #3f4246;
-}
-.room__result {
-  color: #55585d;
-}
-.room__result b {
-  color: var(--ink);
-  font-weight: 640;
-  font-variant-numeric: tabular-nums;
-}
-/* The room under the pointer, or with keyboard focus */
-.room__name {
-  width: fit-content;
+/* the room under the finger, the pointer or the keyboard */
+.label__name span {
   background: linear-gradient(var(--signal), var(--signal)) 0 100% / 0 2px no-repeat;
-  transition: background-size var(--dur) var(--ease-out);
+  transition: background-size 0.3s var(--ease-out);
 }
-.room a:is(:hover, :focus-visible) .room__name {
+.bay > a:is(:focus-visible, :active) .label__name span {
   background-size: 100% 2px;
 }
-.room a:focus-visible {
-  outline-offset: -2px;
+.label__by {
+  grid-row: 2;
+  color: var(--muted);
 }
-
-/* ---- Night: the lamps are on ---- */
-.is-night {
-  --sky-top: #0e1114;
-  --sky: #191d21;
-  --ground: #101214;
+.label__what {
+  grid-row: 3;
+  color: var(--text);
 }
-.is-night .building {
-  --ink: #f3f3f2;
-  --text: #c9ccce;
-  --muted: #989da1;
-  --line-strong: #4b5054;
-  --primary: #f3f3f2;
-  --on-primary: #101214;
-  --concrete: #2b2d2f;
+.label__result {
+  grid-row: 4 / -1;
+  color: var(--muted);
 }
-.is-night .room__what,
-.is-night .room__result {
-  color: #a9adb0;
+.label__result b {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
 }
-.is-night .building .button--icon img {
-  filter: invert(1);
+.label__result i {
+  font-style: normal;
 }
-
-/* ---- Inside a room: the page is the scene ---- */
-.is-inside {
-  overflow: hidden;
-  scrollbar-gutter: stable;
-  background: var(--surface);
+.credits {
+  padding: 4px 12px 16px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 16px;
 }
-.is-inside .building {
-  z-index: 60;
-  overflow: visible;
-}
-.is-inside .building__canvas {
-  background: linear-gradient(var(--sky-top), var(--ground));
-}
-.building__facade {
-  transition: opacity 0.35s ease;
-}
-.is-inside .building__facade {
-  opacity: 0;
-  pointer-events: none;
-}
-
-/* ---- Low screens: lower rooms, smaller sign ---- */
-@media (max-height: 760px) and (min-width: 840px) {
-  .building {
-    --view-crop: 0.8;
+@media (hover: hover) {
+  .bay > a:hover .label__name span {
+    background-size: 100% 2px;
   }
-  .floor:first-child {
-    --crop: 0.88;
+}
+
+@media (max-width: 599px) {
+  /* A window over the full width: name and result side by side. */
+  .bay--full .label {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 8px;
   }
+  .bay--full .label__name {
+    font-size: 17px;
+    line-height: 21px;
+  }
+  .bay--full .label__result {
+    display: grid;
+    grid-row: 1 / 4;
+    grid-column: 2;
+    grid-template-rows: subgrid;
+    text-align: right;
+  }
+  .bay--full .label__result b {
+    font-size: 15px;
+    line-height: 21px;
+  }
+  .bay--full .label__result span {
+    grid-row: 3;
+  }
+  .bay--full .label__result i,
+  .bay--narrow .label__result i {
+    display: none;
+  }
+  /* A third of the width: everything on lines of its own, in narrower letters. */
+  .bay--narrow .label {
+    padding-inline: 2px 0;
+    font-stretch: 90%;
+  }
+  .bay--narrow .label__name {
+    font-size: 14.5px;
+    line-height: 18px;
+  }
+  .bay--narrow .label__result {
+    display: grid;
+    grid-template-rows: subgrid;
+  }
+}
+
+/* ---- Tablets, and phones held sideways ---- */
+@media (min-width: 600px) {
   .roof {
-    padding-bottom: 32px;
+    padding: 16px 24px 0;
+  }
+  .sign {
+    font-size: min(12vw, 96px);
+  }
+  .bay {
+    grid-column: span var(--columns-tablet);
+  }
+  .window {
+    height: calc(var(--height-tablet) * 1vw);
   }
 }
 
-/* ---- Phones and small tablets: two rooms side by side ---- */
-@media (max-width: 839px) {
-  .building {
-    --view-crop: 0.96;
-    padding-bottom: 20px;
+/*
+ * ---- Laptops: all three floors on the first screen ----
+ * --av is the height that the roof and the labels leave for windows; each floor gets its share of it.
+ * --metre is how wide one metre of the longest floor is, so that rooms keep their proportions. On a
+ * low screen the windows lose height, down to 79 % of the room, before the building outgrows it.
+ */
+@media (min-width: 840px) and (min-height: 481px) {
+  :root {
+    --building-width: min(100vw - 2 * clamp(24px, 2.8vw, 48px), 1720px);
+    --rail: clamp(116px, 9.4vw, 168px);
+    --small: clamp(13px, 0.92vw, 16px);
+    --medium: clamp(15px, 1.06vw, 19px);
   }
   .building__facade {
-    width: 100%;
+    --sign-size: clamp(56px, 17svh - 44px, 148px);
+    --label: calc(3 * var(--small) * 1.32 + var(--medium) * 0.12 + 14px);
+    --roof: calc(var(--dock-height) + var(--sign-size) * 0.76 + 28px);
+    --av: calc(100svh - var(--roof) - 3 * var(--label) - 10px);
+    --metre: calc((var(--building-width) - var(--rail) - 56px) / var(--metres));
+    width: var(--building-width);
+    margin-inline: auto;
+    padding-top: var(--dock-height);
   }
   .roof {
-    flex-direction: column-reverse;
-    align-items: stretch;
-    gap: 16px;
-    padding: 4px var(--gutter) 28px;
+    display: flex;
+    flex-direction: row-reverse;
+    align-items: flex-end;
+    gap: 24px;
+    padding: 0 0 0 calc(var(--rail) + 6px);
   }
-  .roof__sign {
-    font-size: min(16.6vw, 7.5rem);
+  .roof__who {
+    display: block;
+    width: min(400px, 26vw);
+    margin-left: auto;
+    padding-bottom: 6px;
+  }
+  .roof .guide {
+    align-self: end;
+    margin: 0;
+  }
+  .roof__who :is(img, .sun) {
+    display: none;
+  }
+  .roof__role {
+    margin: 0;
+    font-size: var(--medium);
+    line-height: 1.25;
+  }
+  .roof__open {
+    margin-top: 2px;
+    padding: 0;
+    font-size: var(--small);
+    line-height: 1.3;
+  }
+  .sign {
+    margin: 0;
+    font-size: var(--sign-size);
+  }
+  .parapet {
+    margin: 0 -8px 0 calc(var(--rail) - 8px);
+  }
+  .body__wall {
+    left: var(--rail);
   }
   .floor {
+    display: grid;
+    grid-template-columns: var(--rail) minmax(0, 1fr);
+  }
+  /* The floor's name stands beside the house, under a level mark as on a section drawing. */
+  .floor__slab {
+    display: block;
+    padding: 6px 12px 0 0;
+    border-top: 1px solid color-mix(in srgb, var(--ink) 55%, transparent);
+    font-size: var(--small);
+    line-height: 1.35;
+  }
+  .floor__slab b,
+  .floor__slab span {
     display: block;
   }
-  .floor__name {
-    display: flex;
-    align-items: baseline;
-    gap: 8px;
-    padding: 12px 12px 10px;
-    background: var(--concrete);
-    font-size: var(--fs-base);
+  .floor__slab b {
+    margin-bottom: 2px;
+    font-size: calc(var(--medium) + 3px);
+    line-height: 1.15;
   }
-  .is-live .floor__name {
-    background: none;
+  .floor__slab span:not(.floor__when) {
+    color: var(--text);
   }
-  .floor__rooms {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .floor__slab span + span::before {
+    content: none;
   }
-  .room:first-child:nth-last-child(odd) {
-    grid-column: 1 / -1;
+  .floor__bays {
+    grid-template-columns: var(--bays);
+  }
+  .floor .bay {
+    grid-column: auto;
+  }
+  .floor .window {
+    --full: calc(var(--floor-height) * var(--metre));
+    height: min(var(--full), max(var(--av) * var(--share), var(--full) * 0.79));
+  }
+  .label {
+    display: block;
+    min-height: var(--label);
+    padding: 6px 2px 8px 4px;
+    font-size: var(--small);
+    font-stretch: 95%;
+    line-height: 1.32;
+  }
+  .label__name {
+    font-size: var(--medium);
+    line-height: 1.25;
+  }
+  .label__by {
+    margin-left: 4px;
+  }
+  .label__what,
+  .label__result {
+    display: block;
+  }
+  .credits {
+    margin-left: var(--rail);
+    padding: 2px 12px 8px;
   }
 }

@@ -43,8 +43,6 @@ export const mediaItemSchema = z
     background: z.string().optional(),
     /** Still frame for clips (shown before playback, on cards, and with reduced motion). */
     poster: z.string().optional(),
-    /** Hosted elsewhere: loaded with `referrerpolicy="no-referrer"`. */
-    remote: z.boolean().optional(),
     /**
      * A full-length video rather than a short loop: native controls and sound, no autoplay or
      * looping. Cards and thumbnails use a separate short clip.

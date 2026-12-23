@@ -108,8 +108,6 @@ export function initLightbox(): void {
       stopVideo();
       lbVideo.hidden = true;
       lbImg.hidden = false;
-      // Keep the card image's referrer policy (remote hosts may reject hotlinks with a Referer).
-      lbImg.referrerPolicy = media.referrerPolicy;
       // `src`, not `currentSrc`: right after hydration `currentSrc` still points at the
       // placeholder until the real image has loaded.
       lbImg.src = media.src;

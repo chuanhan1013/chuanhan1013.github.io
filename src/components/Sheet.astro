@@ -1,0 +1,153 @@
+---
+/**
+ * What a visitor reads inside one room: real footage first, then what it is, results, his own part.
+ * The facts come from the project page, the job, the award or the contact details; nothing is
+ * written here.
+ */
+import { cv } from '@/data/cv';
+import { awards } from '@/data/education';
+import { experience } from '@/data/experience';
+import { availability, cvLinks, person, profile } from '@/data/site';
+import { isVideo, stillOf } from '@/lib/media';
+import { coverOf } from '@/lib/projects';
+import type { Room } from '@/lib/rooms';
+import Facts from './Facts.astro';
+import Still from './Still.astro';
+
+interface Props {
+  room: Room;
+}
+
+const { room } = Astro.props;
+const project = room.entry?.data;
+const cover = room.entry && coverOf(room.entry);
+const job = experience.find((entry) => room.job && entry.id === room.job);
+const award = awards.find((entry) => room.award && entry.id === room.award);
+/** The CV describes the same job in more detail. */
+const duties = job && cv.sections.flatMap((s) => s.entries).find((e) => e.title === job.title)?.bullets;
+
+const results = room.figures === false ? [] : (project?.results ?? []);
+/** "Team of 5 · control lead": who he worked with, and what he did. */
+const [team, ...parts] = project?.team?.split(' · ') ?? [];
+const part = parts.join(' · ');
+const place = room.floor?.where === 'Work & research' ? project?.context.split(' · ')[0] : room.floor?.where;
+const subtitle = [place, job?.when ?? project?.period, team].filter(Boolean).join(' · ');
+const tools = project?.stack?.map((tool) => tool.label).join(', ');
+const links = project?.links?.filter((link) => /code|site|ablations|port/i.test(link.label)) ?? [];
+
+const caveat = room.caveat ?? project?.note;
+
+const picture = award?.logo ?? (job ? { src: job.logo.src, alt: '' } : room.contact && profile.avatar);
+const id = `room-${room.key}`;
+---
+
+<section
+  class="sheet"
+  data-sheet={room.key}
+  data-href={room.entry ? room.href : cvLinks.page}
+  data-action={room.entry ? 'Full write-up' : 'CV'}
+  aria-labelledby={id}
+>
+  <div class="sheet__stage" data-stage>
+    <Still room={room} data-still />
+    {room.play && (
+      <p class="hint" data-hint>
+        <span class="hint__tap">Tap</span>
+        <span class="hint__click">Click</span> {room.play}
+      </p>
+    )}
+  </div>
+  <div class="sheet__card" data-card>
+    <div class="sheet__head">
+      <div>
+        <h2 id={id} tabindex="-1">
+          {room.name}
+        </h2>
+        {subtitle && <p class="sheet__sub">{subtitle}</p>}
+      </div>
+      {cover && (
+        <button type="button" class="footage" data-enlarge aria-expanded="false" aria-label={cover.alt}>
+          {isVideo(cover) ? (
+            <video
+              data-src={cover.src}
+              poster={cover.poster}
+              muted
+              loop
+              playsinline
+              preload="none"
+              data-play
+            />
+          ) : (
+            <img
+              src={stillOf(cover)}
+              alt=""
+              loading="lazy"
+              decoding="async"
+              style={cover.fit === 'diagram' ? 'object-fit:contain' : undefined}
+            />
+          )}
+        </button>
+      )}
+      {picture && (
+        <span class:list={['footage', 'footage--plate', { 'footage--photo': room.contact }]}>
+          <img src={picture.src} alt={picture.alt} loading="lazy" decoding="async" />
+        </span>
+      )}
+    </div>
+
+    {project && <p class="sheet__lead">{project.blurb ?? project.summary}</p>}
+    {job && <p class="sheet__lead">{job.role}</p>}
+    {award && <p class="sheet__lead">{award.text}</p>}
+    {room.contact && <p class="sheet__lead">{availability.full}</p>}
+
+    {job && <p>{job.title}</p>}
+    {duties && (
+      <ul class="sheet__list">
+        {duties.map((duty) => (
+          <li>{duty}</li>
+        ))}
+      </ul>
+    )}
+    {(job || room.contact) && (
+      <div class="sheet__links">
+        <a class="solid" href={`mailto:${person.email}`}>
+          {room.contact ? person.email : 'Email'}
+        </a>
+        <a class="outline" href={cvLinks.page}>
+          CV
+        </a>
+        {room.contact &&
+          profile.links.slice(1).map((link) => (
+            <a class="outline" href={link.href} target="_blank" rel="noreferrer">
+              {link.label}
+            </a>
+          ))}
+        {job && (
+          <a class="outline" href={job.url} target="_blank" rel="noreferrer">
+            About the institute ↗
+          </a>
+        )}
+      </div>
+    )}
+
+    {project && (
+      <Facts
+        results={results}
+        details={[
+          ['My part', part],
+          ['Tools', tools],
+        ]}
+      />
+    )}
+    {caveat && <p class="sheet__note">{caveat}</p>}
+    {links.length > 0 && (
+      <div class="sheet__links">
+        {links.map((link) => (
+          <a class="outline" href={link.href} target="_blank" rel="noreferrer">
+            {link.label}
+          </a>
+        ))}
+      </div>
+    )}
+  </div>
+</section>
