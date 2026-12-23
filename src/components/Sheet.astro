@@ -1,6 +1,6 @@
 ---
 /**
- * What a visitor reads inside one room: real footage first, then what it is, results, his own part.
+ * What a visitor reads inside one room: real footage first, then what it is, his own part, results.
  * The facts come from the project page, the job, the award or the contact details; nothing is
  * written here.
  */
@@ -21,6 +21,8 @@ interface Props {
 const { room } = Astro.props;
 const project = room.entry?.data;
 const cover = room.entry && coverOf(room.entry);
+/** Only where the picture could be taken for something else. */
+const caption = project?.media.card?.caption;
 const job = experience.find((entry) => room.job && entry.id === room.job);
 const award = awards.find((entry) => room.award && entry.id === room.award);
 /** The CV describes the same job in more detail. */
@@ -66,16 +68,22 @@ const id = `room-${room.key}`;
         {subtitle && <p class="sheet__sub">{subtitle}</p>}
       </div>
       {cover && (
-        <button type="button" class="footage" data-enlarge aria-expanded="false" aria-label={cover.alt}>
-          <img
-            src={stillOf(cover)}
-            alt=""
-            loading="lazy"
-            decoding="async"
-            style={cover.fit === 'diagram' ? 'object-fit:contain' : undefined}
-          />
-          {isVideo(cover) && <video data-src={cover.src} muted loop playsinline preload="none" data-play />}
-        </button>
+        <figure class="sheet__footage">
+          <button type="button" class="footage" data-enlarge aria-expanded="false" aria-label={cover.alt}>
+            <img
+              src={stillOf(cover)}
+              alt=""
+              loading="lazy"
+              decoding="async"
+              style={cover.fit === 'diagram' ? 'object-fit:contain' : undefined}
+            />
+            {isVideo(cover) && <video data-src={cover.src} muted loop playsinline preload="none" data-play />}
+            <svg class="footage__mark" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"></path>
+            </svg>
+          </button>
+          {caption && <figcaption>{caption}</figcaption>}
+        </figure>
       )}
       {picture && (
         <span class:list={['footage', 'footage--plate', { 'footage--photo': room.contact }]}>
@@ -119,15 +127,7 @@ const id = `room-${room.key}`;
       </div>
     )}
 
-    {project && (
-      <Facts
-        results={results}
-        details={[
-          ['My part', part],
-          ['Tools', tools],
-        ]}
-      />
-    )}
+    {project && <Facts lead={[['My part', part]]} results={results} details={[['Tools', tools]]} />}
     {caveat && <p class="sheet__note">{caveat}</p>}
     {links.length > 0 && (
       <div class="sheet__links">

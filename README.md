@@ -98,6 +98,7 @@ src/
   assets/icons/ui/    Line icons used by the site chrome
 tools/                Scripts that make files under public/ (CV as PDF, still pictures)
 tests/
+  3d/                 Starts the real 3D building once (software renderer), on a phone and a laptop
   e2e/                Playwright browser tests (desktop + Pixel 7) incl. axe a11y scan
   unit/               Content, layout rules, robot arm
 docs/

@@ -13,7 +13,7 @@ export const experience: Job[] = [
     text: 'System integration, testing, and visual perception for automated panel removal with a mobile manipulator.',
   },
   {
-    when: '2026–Present',
+    when: 'Jul 2026–Present',
     role: 'Current research',
     title: 'Advanced Robotics Centre, NUS',
     logo: arcLogo,

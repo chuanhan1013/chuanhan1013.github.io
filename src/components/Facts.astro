@@ -1,31 +1,38 @@
 ---
-/** Results as large figures, then short facts with a label. Used in the rooms and on project pages. */
+/**
+ * Results as large figures, and short facts with a label: `lead` before the results, `details` after
+ * them. Used in the rooms and on project pages.
+ */
+type Detail = [label: string, text: string | undefined];
 interface Props {
   results?: { value: string; label: string }[] | undefined;
-  /** Label and text; entries without a text are left out. */
-  details?: [label: string, text: string | undefined][];
+  /** Entries without a text are left out. */
+  lead?: Detail[];
+  details?: Detail[];
 }
 
-const { results = [], details = [] } = Astro.props;
+const { results = [], lead = [], details = [] } = Astro.props;
 /** Keep fractions such as "4 / 4" on one line. */
 const unbroken = (text: string) => text.replace(/(\d) \/ (\d)/g, '$1\u00a0/\u00a0$2');
+const plain = ([label, value]: Detail) => ({ label, value, plain: true });
+const rows = [...lead.map(plain), ...results.map((r) => ({ ...r, plain: false })), ...details.map(plain)];
 ---
 
 <dl class="facts">
-  {results.map((result) => (
-    <div>
-      <dt>{unbroken(result.value)}</dt>
-      <dd>{unbroken(result.label)}</dd>
-    </div>
-  ))}
-  {details.map(
-    ([label, text]) =>
-      text && (
+  {rows.map(
+    (row) =>
+      row.value &&
+      (row.plain ? (
         <div class="facts__plain">
-          <dt>{label}</dt>
-          <dd>{text}</dd>
+          <dt>{row.label}</dt>
+          <dd>{row.value}</dd>
         </div>
-      ),
+      ) : (
+        <div>
+          <dt>{unbroken(row.value)}</dt>
+          <dd>{unbroken(row.label)}</dd>
+        </div>
+      )),
   )}
   <slot />
 </dl>

@@ -5,7 +5,7 @@
  * It works the same without 3D (`building` is null): then the still pictures stay in the stage.
  */
 import type { Building, Stage } from '../building/building';
-import { hydrate } from './lazy-media';
+import { hydrate, playClip } from './lazy-media';
 
 const root = document.documentElement;
 export const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -75,6 +75,8 @@ export class Rooms {
       return;
     }
     for (const other of document.querySelectorAll<HTMLDialogElement>('dialog[open]')) other.close();
+    // the Directory's place in the history becomes one of the page, so Back leads to the building
+    if ((history.state as { directory?: true } | null)?.directory) history.replaceState(null, '');
     this.reveal(key);
     this.dialog.classList.remove('is-leaving');
     this.dialog.classList.toggle('is-jump', jump || reducedMotion());
@@ -183,10 +185,11 @@ export class Rooms {
     if (moveFocus) this.focus();
     this.dress();
     const clip = to.querySelector<HTMLVideoElement>('video[data-play]');
-    hydrate(clip);
     if (!clip) return;
-    if (reducedMotion()) clip.controls = true;
-    else void clip.play().catch(() => undefined);
+    if (reducedMotion()) {
+      hydrate(clip);
+      clip.controls = true;
+    } else playClip(clip);
   }
   /** Everything around the sheets that depends on the room: dock, house icon, hint, stand-in. */
   private dress(): void {
@@ -207,14 +210,15 @@ export class Rooms {
       else cell.removeAttribute('aria-current');
     }
     const hint = wide?.querySelector<HTMLElement>('[data-hint]');
+    const live = sheet.classList.contains('is-live');
     const own = sheet.querySelector('.hint');
     if (hint) {
       hint.innerHTML = own?.innerHTML ?? '';
-      hint.hidden = !own;
+      hint.hidden = !own || !live; // nothing happens when somebody touches a picture
     }
     const still = wide?.querySelector<HTMLImageElement>('[data-still-wide]');
     if (still) {
-      still.hidden = sheet.classList.contains('is-live');
+      still.hidden = live;
       if (!still.hidden) still.src = sheet.querySelector<HTMLImageElement>('[data-still]')?.src ?? '';
     }
   }

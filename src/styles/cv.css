@@ -186,8 +186,12 @@ li {
   .page {
     padding: 28px 20px;
   }
-  header p {
-    line-height: 32px; /* room for a finger on each link */
+  header p,
+  header p a {
+    line-height: 44px; /* room for a finger on each link */
+  }
+  header p a {
+    display: inline-block;
   }
   .summary,
   .entry-head strong,

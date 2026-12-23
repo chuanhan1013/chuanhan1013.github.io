@@ -57,6 +57,8 @@ export interface Floor {
   when: string;
   /** Height of the rooms in metres. */
   height: number;
+  /** Share of that height (0–1) that every window keeps on a low laptop screen; the rest is ceiling. */
+  least: number;
   rooms: RoomInfo[];
 }
 
@@ -66,6 +68,7 @@ export const floors: Floor[] = [
     where: 'Work & research',
     when: '2024–Present',
     height: 2.62,
+    least: 0.86,
     rooms: [
       {
         key: 'astar',
@@ -129,6 +132,7 @@ export const floors: Floor[] = [
     degree: 'M.Sc. in Robotics',
     when: 'Aug 2026–Dec 2027 (expected)',
     height: 2.36,
+    least: 0.86,
     rooms: [
       {
         key: 'vla',
@@ -153,6 +157,7 @@ export const floors: Floor[] = [
         project: 'stomp-constrained-planning',
         what: 'Arm keeps a cup upright',
         note: 'clear paths, sim',
+        caveat: 'MATLAB simulation of kinematic paths only, with no dynamics.',
       },
       {
         key: 'catch',
@@ -201,6 +206,7 @@ export const floors: Floor[] = [
     degree: 'B.S. in Biomechatronics Engineering',
     when: '2022–2026',
     height: 2.12,
+    least: 0.79,
     rooms: [
       {
         key: 'sata',

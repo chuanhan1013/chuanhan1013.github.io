@@ -22,7 +22,7 @@ import {
   type IUniform,
   type ShaderMaterial,
 } from 'three';
-import type { Act } from './acts';
+import type { Act, RoomState } from './acts';
 import { loadAssets, type Assets } from './assets';
 import { facadeMaterial, toneMapping } from './materials';
 import { Room, type Canvas, type Eye, type Frame, type Framing, type Rect, type Sun } from './room';
@@ -770,8 +770,16 @@ export class Building {
         : this.slots.find((slot) => slot.room.covers(p))
       : undefined;
   }
+  private pointing(slot: Slot): Pick<RoomState, 'pointer' | 'floor'> {
+    const p = slot === this.hovered ? this.pointer : null;
+    return {
+      pointer: (depth) => p && slot.room.into(p, depth),
+      floor: (height = 0) => p && slot.room.onto(p, height),
+    };
+  }
   poke(key: string): void {
-    this.slot(key)?.room.act.poke?.();
+    const slot = this.slot(key);
+    if (slot) slot.room.act.poke?.(this.pointing(slot));
   }
   act(key: string): Act | undefined {
     return this.slot(key)?.room.act;
@@ -844,8 +852,7 @@ export class Building {
         dt: chosen ? dt : dt * 2,
         hover: chosen,
         inside: slot === inside,
-        pointer: (depth) =>
-          this.pointer && slot === this.hovered ? slot.room.into(this.pointer, depth) : null,
+        ...this.pointing(slot),
       });
     };
 
@@ -884,6 +891,7 @@ export class Building {
               slot.closest('.is-greeting') !== null,
             inside: false,
             pointer: () => (this.pointer ? room.into(this.pointer, -1) : null),
+            floor: () => null,
           });
           renderer.clearDepth();
           room.draw(renderer, canvas, { rect, eye, framing: ALL, at: rect.x + rect.w / 2 }, this.sun, true);

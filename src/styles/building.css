@@ -321,7 +321,7 @@
  * ---- Laptops: all three floors on the first screen ----
  * --av is the height that the roof and the labels leave for windows; each floor gets its share of it.
  * --metre is how wide one metre of the longest floor is, so that rooms keep their proportions. On a
- * low screen the windows lose height, down to 79 % of the room, before the building outgrows it.
+ * low screen the windows lose height, down to --least of the room, before the building outgrows it.
  */
 @media (min-width: 840px) and (min-height: 481px) {
   :root {
@@ -423,7 +423,7 @@
   }
   .floor .window {
     --full: calc(var(--floor-height) * var(--metre));
-    height: min(var(--full), max(var(--av) * var(--share), var(--full) * 0.79));
+    height: min(var(--full), max(var(--av) * var(--share), var(--full) * var(--least)));
   }
   .label {
     display: block;

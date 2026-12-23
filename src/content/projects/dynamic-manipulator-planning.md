@@ -10,7 +10,7 @@ kind: research
 categories: [motion-planning, robot-learning]
 order: 10
 status: ongoing
-period: 2026–Present
+period: Jul 2026–Present
 context: Advanced Robotics Centre, NUS · Advisor Prof. Marcelo H. Ang Jr.
 contextLogo: { src: /assets/icons/nus-vertical.jpg, shape: portrait }
 contextUrl: https://arc.nus.edu.sg/
@@ -31,6 +31,7 @@ media:
     alt: >-
       Photo of the 7-DoF Franka Research 3 arm with its parallel gripper on a bench in the Advanced Robotics
       Centre lab at NUS
+    caption: The lab's arm
     fit: cover
   items:
     - src: /assets/media/dynur/arm-avoidance.mp4

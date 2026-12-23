@@ -32,6 +32,8 @@ export interface NodeSpec extends Place {
   mesh: number;
   r?: number;
   glass?: boolean;
+  /** Balls (x, y, z, radius) that stand for this thing where it keeps soft light away. */
+  shade?: [number, number, number, number][];
 }
 export interface RobotSpec extends Place {
   model: string;

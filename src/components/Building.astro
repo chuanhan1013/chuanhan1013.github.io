@@ -54,7 +54,7 @@ const tallest = floors.reduce((sum, floor) => sum + floor.height, 0);
         {floors.map((floor) => (
           <section
             class="floor"
-            style={`--floor-height:${floor.height};--share:${(floor.height / tallest).toFixed(3)};--bays:${columns(floor)}`}
+            style={`--floor-height:${floor.height};--least:${floor.least};--share:${(floor.height / tallest).toFixed(3)};--bays:${columns(floor)}`}
             aria-labelledby={`floor-${floor.id}`}
             data-place={floor.where}
             data-level={floor.id}

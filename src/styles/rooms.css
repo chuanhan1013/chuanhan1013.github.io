@@ -82,6 +82,8 @@ html:not(.is-live) .rooms {
   line-height: 18px;
   pointer-events: none;
 }
+/* A picture does not answer to a touch, only the 3D room does. */
+.sheet:not(.is-live) .hint,
 .hint:empty {
   display: none;
 }
@@ -111,8 +113,8 @@ html:not(.is-live) .rooms {
   gap: 12px;
 }
 .sheet h2 {
-  font-size: 28px;
-  line-height: 32px;
+  font-size: clamp(22px, 7.2vw, 28px); /* the longest word beside the footage, from 320px on */
+  line-height: 1.143;
   letter-spacing: -0.03em;
 }
 .sheet__sub {
@@ -120,6 +122,7 @@ html:not(.is-live) .rooms {
   color: var(--muted);
   font-size: 13px;
   line-height: 18px;
+  text-wrap: balance;
 }
 .sheet .sheet__lead {
   color: var(--ink);
@@ -142,6 +145,20 @@ html:not(.is-live) .rooms {
   flex-wrap: wrap;
   gap: 8px;
 }
+/* The footage is small beside the title until somebody enlarges it (scripts/footage.ts). */
+.sheet__footage {
+  scroll-margin: 16px 0 calc(var(--dock-height) + 28px + env(safe-area-inset-bottom));
+}
+.sheet__footage:has([aria-expanded='true']) {
+  grid-row: 2;
+  grid-column: 1 / -1;
+}
+.sheet__footage figcaption {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 16px;
+}
 .footage {
   display: grid;
   align-self: start;
@@ -160,13 +177,32 @@ html:not(.is-live) .rooms {
   height: 100%;
   object-fit: cover;
 }
+.footage video:not([controls]) {
+  opacity: 0;
+}
+.footage video.is-playing {
+  opacity: 1;
+  transition: opacity 0.4s 1.4s; /* the clips of two rooms start dark */
+}
+.footage .footage__mark {
+  z-index: 1;
+  place-self: end;
+  width: 28px;
+  height: 28px;
+  padding: 6px;
+  background: rgb(18 18 16 / 0.82);
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2;
+}
 .footage[aria-expanded='true'] {
-  grid-row: 2;
-  grid-column: 1 / -1;
   width: 100%;
   height: auto;
   aspect-ratio: 16 / 10;
   cursor: zoom-out;
+}
+.footage[aria-expanded='true'] .footage__mark {
+  display: none;
 }
 .footage--plate {
   padding: 8px;
@@ -184,7 +220,7 @@ html:not(.is-live) .rooms {
   object-fit: cover;
 }
 
-/* Results, then his own part: figures large, words small. */
+/* His own part, then results: figures large, words small. */
 .facts {
   border-bottom: 1px solid var(--line);
 }
@@ -275,16 +311,22 @@ html:not(.is-live) .rooms {
     grid-template-columns: minmax(0, 1fr);
   }
   /* Real footage first, over the whole panel. */
-  .footage:not(.footage--plate) {
+  .sheet__footage,
+  .footage--plate {
     grid-row: 1;
+  }
+  .footage:not(.footage--plate) {
     width: 100%;
     height: auto;
     aspect-ratio: 16 / 10;
     cursor: auto;
     pointer-events: none;
   }
-  .footage--plate {
-    grid-row: 1;
+  .footage video[controls] {
+    pointer-events: auto; /* reduced motion: the clip waits for a click */
+  }
+  .footage .footage__mark {
+    display: none;
   }
   .rooms__corner {
     right: 16px;

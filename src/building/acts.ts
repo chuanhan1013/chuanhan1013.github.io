@@ -25,6 +25,8 @@ export interface RoomState {
   inside?: boolean;
   /** The pointer in the room, on a plane `depth` metres in; null when it is elsewhere. */
   pointer: (depth: number) => Vector3 | null;
+  /** The pointer on the floor, or on a level `height` metres above it; null when it is elsewhere. */
+  floor: (height?: number) => Vector3 | null;
 }
 export interface RoomParts {
   spec: RoomSpec;
@@ -34,8 +36,8 @@ export interface RoomParts {
 }
 export interface Act {
   update: (state: RoomState) => void;
-  /** The visitor clicked inside the room. */
-  poke?: () => void;
+  /** The visitor clicked or tapped inside the room; `pointer` and `floor` say where. */
+  poke?: (at: Pick<RoomState, 'pointer' | 'floor'>) => void;
   /** The visitor comes in: start something worth seeing about a second later. */
   enter?: () => void;
   /** The hand that can be shaken. */

@@ -37,6 +37,8 @@ interface Props {
 const { entry, room, prev, next } = Astro.props;
 const p = entry.data;
 const { Content } = await render(entry);
+/** Some rooms have a shorter or plainer name than the project; then the page says which room it is. */
+const roomName = room && !p.title.includes(room.name) && room.name;
 const neighbours = [
   { side: 'prev', label: 'Previous room', room: prev },
   { side: 'next', label: 'Next room', room: next },
@@ -55,7 +57,15 @@ const neighbours = [
         <SunButton />
       </div>
       <div class="project__title">
-        <p class="project__area">{p.categories.map((key) => categories[key].short).join(' · ')}</p>
+        <p class="project__area">
+          {roomName && (
+            <>
+              In the building: <a href={`/#${room.key}`}>{roomName}</a>
+              <br />
+            </>
+          )}
+          {p.categories.map((key) => categories[key].short).join(' · ')}
+        </p>
         <h1>{p.title}</h1>
         <p class="project__lead">{p.summary}</p>
         {p.links && (

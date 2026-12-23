@@ -72,6 +72,8 @@ export interface RoomUniforms {
   uGlow: IUniform<number>;
   /** Opening through which the sun shines: x0, y0, x1, y1. */
   uWindow: IUniform<Vector4>;
+  /** Things that move, as balls: middle and radius. */
+  uBalls: IUniform<Vector4[]>;
 }
 
 export interface RoomLook {
@@ -83,6 +85,8 @@ export interface RoomLook {
   lampTint: [number, number, number];
   /** Stands outside: no walls to shade or reflect. */
   outside?: boolean;
+  /** How many balls stand for the things that move, to darken the floor and the walls near them. */
+  balls: number;
 }
 
 export const LEVELS = 4;
@@ -138,6 +142,19 @@ const FRAGMENT = /* glsl */ `
   uniform vec4 uWindow;
   uniform vec2 uCell;
   uniform float uLamp, uGlow, uOpacity, uTime;
+  #if BALLS > 0
+    uniform vec4 uBalls[ BALLS ];
+    // the soft light that a thing nearby keeps away; the stored light knows only what never moves
+    float unhidden( vec3 n ) {
+      float left = 1.0;
+      for ( int i = 0; i < BALLS; i ++ ) {
+        vec3 to = uBalls[ i ].xyz - vPlace;
+        float far = max( dot( to, to ), 1e-4 );
+        left *= 1.0 - 0.75 * max( dot( n, to ), 0.0 ) * inversesqrt( far ) * min( uBalls[ i ].w * uBalls[ i ].w / far, 1.0 );
+      }
+      return left;
+    }
+  #endif
 
   float bright( vec3 c ) { return dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); }
 
@@ -232,6 +249,11 @@ const FRAGMENT = /* glsl */ `
         day *= lean;
         lamp *= lean;
       #endif
+      #if BALLS > 0
+        float left = unhidden( N );
+        day *= left;
+        lamp *= left;
+      #endif
     #endif
     vec3 soft = day * uDay + lamp * uLamp;
 
@@ -295,7 +317,11 @@ export function surface(
   room: RoomLook,
   shared: RoomUniforms,
 ): ShaderMaterial {
-  const defines: Record<string, string | number> = { LAYERS: maps.scales.length, LEVELS };
+  const defines: Record<string, string | number> = {
+    LAYERS: maps.scales.length,
+    LEVELS,
+    BALLS: kind === 'fixed' ? room.balls : 0,
+  };
   if (kind !== 'fixed') defines['MOVING'] = '';
   if (kind === 'robot' || kind === 'ghost') defines['PLAIN'] = '';
   if (kind === 'ghost') defines['GHOST'] = '';

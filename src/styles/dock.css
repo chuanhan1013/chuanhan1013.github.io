@@ -31,15 +31,22 @@
 .dock a {
   text-decoration: none;
 }
+/* On the narrowest phones the words find no place beside the house: they wrap, out of sight. */
 .dock__home {
   display: flex;
   flex: 1;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  align-content: flex-start;
+  gap: 0 10px;
   min-width: 0;
   height: 44px;
-  padding-left: 6px;
+  padding-inline: 6px 4px;
+  overflow: hidden;
   text-align: left;
+}
+.dock__home .house {
+  margin-block: 8px;
 }
 .dock__home b,
 .dock__home small {
@@ -57,6 +64,7 @@
   text-overflow: ellipsis;
 }
 .dock__home > span:last-child {
+  flex: 1 0 72px; /* "Directory"; the line below it may be longer and is cut off */
   min-width: 0;
 }
 .dock .solid {

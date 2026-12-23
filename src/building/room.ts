@@ -77,7 +77,10 @@ export class Room {
     uLamp: { value: 0.3 },
     uGlow: { value: 0.7 },
     uWindow: { value: new Vector4(-9, -9, 9, 9) },
+    uBalls: { value: [] },
   };
+  /** The same balls as they sit on the things that move. */
+  private readonly balls: { on: Object3D; at: Vector3; r: number }[] = [];
   private readonly sun = new DirectionalLight(0xffffff, 7);
   private shadowSize = 0;
   /** Pixels per metre and the middle of the window in metres, from the last frame. */
@@ -87,6 +90,7 @@ export class Room {
   private rect: Rect = { x: 0, y: 0, w: 1, h: 1 };
   private clip: Rect = this.rect;
   private readonly eye = new Vector3();
+  private readonly ball = new Vector3();
 
   constructor(
     readonly key: string,
@@ -95,7 +99,9 @@ export class Room {
     private readonly outside = false,
   ) {
     const { maps } = assets;
-    const look = { ...spec, outside };
+    const balls = Object.values(spec.nodes).reduce((sum, node) => sum + (node.shade?.length ?? 0), 0);
+    this.uniforms.uBalls.value = Array.from({ length: balls }, () => new Vector4());
+    const look = { ...spec, outside, balls };
     const fixed = surface('fixed', maps, look, this.uniforms);
     const moving = surface('moving', maps, look, this.uniforms);
     const robotPaint = surface('robot', maps, look, this.uniforms);
@@ -127,6 +133,8 @@ export class Room {
       add(assets.mesh(node.mesh), node.glass ? surface('glass', maps, look, this.uniforms) : moving, pivot);
       this.scene.add(pivot);
       nodes.set(name, pivot);
+      for (const [x, y, z, r] of node.shade ?? [])
+        this.balls.push({ on: pivot, at: new Vector3(x, y, z), r: r * node.s });
     }
     const robots = spec.robots.map((r) => {
       const model = assets.robots.get(r.model);
@@ -234,6 +242,12 @@ export class Room {
     c.far = 12 + size + 1;
     c.updateProjectionMatrix();
 
+    this.balls.forEach(({ on, at, r }, i) => {
+      on.updateMatrix(); // the things that move stand directly in the room
+      const { x, y, z } = this.ball.copy(at).applyMatrix4(on.matrix);
+      this.uniforms.uBalls.value[i]?.set(x, y, z, on.visible ? r : 0);
+    });
+
     renderer.setViewport(x0, canvas.h - y1, x1 - x0, y1 - y0);
     renderer.setScissor(x0, canvas.h - y1, x1 - x0, y1 - y0);
     renderer.render(this.scene, camera);
@@ -250,6 +264,22 @@ export class Room {
       Math.min(Math.max(eye.x + (x - eye.x) * k, -spec.w / 2 + m), spec.w / 2 - m),
       Math.min(Math.max(eye.y + (y - eye.y) * k, m), spec.h - m),
       -depth,
+    );
+  }
+  /** A canvas point projected onto the level `height` metres above the floor, kept away from the walls. */
+  onto(p: { x: number; y: number }, height: number): Vector3 | null {
+    const { rect, scale, middle, eye, spec } = this;
+    const x = (p.x - rect.x - rect.w / 2) / scale + middle;
+    const y = (rect.y + rect.h - p.y) / scale;
+    // the line of sight never comes down to a level that is as high as the eye
+    if (eye.y - y < 1e-3) return null;
+    const k = (eye.y - height) / (eye.y - y);
+    if (k <= 0) return null;
+    const m = 0.1;
+    return new Vector3(
+      Math.min(Math.max(eye.x + (x - eye.x) * k, -spec.w / 2 + m), spec.w / 2 - m),
+      height,
+      Math.min(Math.max(eye.z * (1 - k), -DEPTH + m), -m),
     );
   }
   /** Where a point of the room (metres) is on the canvas. */
