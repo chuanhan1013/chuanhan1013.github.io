@@ -12,7 +12,7 @@ import sharp from 'sharp';
 const require = createRequire(import.meta.url);
 const { chromium } = require('@playwright/test');
 const [base = 'http://localhost:4321', ...only] = process.argv.slice(2);
-const WIDTH = 960;
+const WIDTH = 640;
 
 const browser = await chromium.launch({
   args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
@@ -27,27 +27,41 @@ await page.addInitScript(() => {
 });
 await page.goto(base);
 await page.waitForFunction(() => window.building, null, { timeout: 60_000 });
-const rooms = await page.evaluate(() => window.building.slots.map(({ room }) => [room.key, room.spec.w, room.spec.h]));
-await page.addStyleTag({ content: 'body * { visibility: hidden !important } .building__canvas { visibility: visible !important }' });
-for (const [key, w, h] of rooms) {
+const rooms = await page.evaluate(() => {
+  window.building.stop();
+  return window.building.slots.map(({ room }) => room.key);
+});
+for (const key of rooms) {
   if (only.length > 0 && !only.includes(key)) continue;
-  const height = Math.round((WIDTH * h) / w);
-  await page.evaluate(
-    ([key, width, height]) => {
+  // twice as large as needed, then scaled down: smoother edges
+  const url = await page.evaluate(
+    ([key, w]) => {
       const scene = window.building;
-      scene.stop();
-      scene.setView(key, null);
-      scene.slot(key).framing = { keep: [-1, 1], cut: 0 };
-      scene.approach(key, 1, { x: 0, y: 0, w: width, h: height, at: width / 2 });
-      for (let i = 0; i < 12; i++) scene.draw(0.05);
+      const slot = scene.slot(key);
+      const { spec } = slot.room;
+      const h = Math.round((w * spec.h) / spec.w);
+      const { renderer, canvas } = scene;
+      renderer.setPixelRatio(1);
+      renderer.setSize(w, h);
+      renderer.setScissorTest(false);
+      renderer.clear();
+      // the front opening from wall to wall, seen from as far away as on the page
+      const eye = { x: w / 2, y: h / 2, z: (w / spec.w) * 18 * 2.3 };
+      const frame = { rect: { x: 0, y: 0, w, h }, eye, framing: { keep: [-1, 1], cut: 0 }, at: w / 2 };
+      slot.room.act.update({ t: 1, dt: 0, hover: false, inside: false, pointer: () => null });
+      slot.room.draw(renderer, { w, h, ratio: 1 }, frame, scene.sunFor(slot), true);
+      return canvas.toDataURL('image/png');
     },
-    [key, WIDTH, height],
+    [key, WIDTH * 2],
   );
-  await page.waitForTimeout(150);
-  const png = await page.screenshot({ clip: { x: 0, y: 0, width: WIDTH, height } });
   const file = `public/assets/building/still/${key}.webp`;
-  const webp = await sharp(png).webp({ quality: 74, effort: 6 }).toBuffer();
+  const picture = sharp(Buffer.from(url.split(',')[1], 'base64')).resize(WIDTH);
+  // as good as fits into 15 KB: these pictures are what a phone loads first
+  let quality = 78;
+  let webp = await picture.webp({ quality, effort: 6 }).toBuffer();
+  while (webp.length > 15_000 && quality > 40)
+    webp = await picture.webp({ quality: (quality -= 4), effort: 6 }).toBuffer();
   await writeFile(file, webp);
-  console.log(file, `${WIDTH}x${height}`, `${Math.round(webp.length / 1024)} KB`);
+  console.log(file, `${Math.round(webp.length / 1024)} KB, quality ${quality}`);
 }
 await browser.close();

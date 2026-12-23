@@ -1,10 +1,11 @@
 """usage: assemble.py <outdir>  room2/*.pkl + robots.glb -> building.bin/.json, light-*.webp, env-*.webp, paint-*.webp, relief-*.webp
 Vertex streams: position u16x4, normal i8x4, texture i16x2, light-map u16x2, paint u8x4 (square root), surface u8x4."""
+from paths import WORK
 import sys, os, json, pickle, struct, glob
 import numpy as np
 from PIL import Image
-C = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'work', ''); OUT = sys.argv[1] + '/'; os.makedirs(OUT, exist_ok=True); PH = C + 'ph/'
-FLOORS = [['astar', 'drl', 'han', 'egg'], ['vla', 'stomp', 'catch', 'safe', 'avoid'], ['sata', 'clean', 'tri', 'shot', 'court', 'open']]; EXTRA = ['roof']
+C = WORK; OUT = sys.argv[1] + '/'; os.makedirs(OUT, exist_ok=True); PH = C + 'ph/'
+FLOORS = [['astar', 'drl', 'han', 'egg'], ['vla', 'stomp', 'catch', 'safe', 'avoid'], ['sata', 'clean', 'tri', 'shot', 'court', 'open']]; EXTRA = ['guide']
 RANGE = dict(day=2.5, lamp=4.0, env=5.0); N = 4; COLOURFUL = {'herringbone_parquet', 'oak_veneer_01', 'laminate_floor_03', 'forest_floor', 'factory_brick', 'red_brick_03', 'plywood', 'floor_tiles_06', 'rectangular_parquet', 'wood_floor'}
 VLIT, CUT, GLOW = 1, 2, 4
 AX = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], float)
@@ -140,4 +141,4 @@ for n, a in env.items():
         for d in meta['rooms'].values(): cx, cy = d['cell'] % N, d['cell'] // N; b[cy * EH:(cy + 1) * EH, cx * EW:(cx + 1) * EW] = blur(a[cy * EH:(cy + 1) * EH, cx * EW:(cx + 1) * EW], power)
         out.append(b)
     Image.fromarray((np.sqrt(np.clip(np.concatenate(out) / RANGE['env'], 0, 1)) * 255 + .5).astype('u1')[::-1]).save(f'{OUT}env-{n}.webp', quality=86, method=5)
-os.system(f'cd {C} && node ../encode.mjs {os.path.abspath(OUT)}/ && ls -la {OUT}'); print('tris', {k: sum(man[p]['i'] // 3 for p in v['parts']) for k, v in meta['rooms'].items()}, {k: man[v['mesh']]['i'] // 3 for k, v in meta['robots'].items()})
+os.system(f'cd {C} && node {os.path.dirname(os.path.abspath(__file__))}/encode.mjs {os.path.abspath(OUT)}/ && ls -la {OUT}'); print('tris', {k: sum(man[p]['i'] // 3 for p in v['parts']) for k, v in meta['rooms'].items()}, {k: man[v['mesh']]['i'] // 3 for k, v in meta['robots'].items()})

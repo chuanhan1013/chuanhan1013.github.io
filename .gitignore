@@ -19,6 +19,4 @@ docs/illustrations/**/fr3.xml
 docs/illustrations/**/assets/
 docs/illustrations/**/raw.mp4
 
-# 3D sources and bakes (tools/building/setup.sh)
-tools/building/work
 __pycache__

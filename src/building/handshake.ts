@@ -115,9 +115,13 @@ export class Handshake {
     const shrink = distance / (distance - position.z);
     const [eye, low] = [0.95 * k, 0.5 * k];
     const lift = Math.max(0, eye + (low - eye) * shrink);
+    // not higher than the room; when that makes the picture narrow, the hand matters more than the
+    // robot's other shoulder
+    const across = Math.min(width * k * shrink, (this.ceiling - lift) * shape);
+    const missing = Math.max(0, 1.2 - across / (k * shrink));
     return {
-      width: Math.min(width * k * shrink, (this.ceiling - lift) * shape),
-      x: position.x + 0.03 * k,
+      width: across,
+      x: position.x + (0.03 - 0.4 * missing) * k,
       lift,
       eye: [eye, distance],
     };

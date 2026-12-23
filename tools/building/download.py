@@ -1,6 +1,7 @@
-"""Fetches the Poly Haven models and materials (CC0) that sets.py mentions by name into work/ph."""
+"""Fetches the Poly Haven models and materials (CC0) that sets.py mentions by name into the work folder."""
 import concurrent.futures as cf, json, os, re, urllib.request
-HERE = os.path.dirname(os.path.abspath(__file__)); PH = os.path.join(HERE, 'work', 'ph', '')
+from paths import WORK
+HERE = os.path.dirname(os.path.abspath(__file__)); PH = os.path.join(WORK, 'ph', '')
 def get(url):
     for i in range(3):
         try: return urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'asset-fetch/1.0'}), timeout=60).read()

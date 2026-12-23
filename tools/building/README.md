@@ -5,9 +5,9 @@ still pictures fill the windows, and `src/building/` replaces them with live 3D 
 This folder makes the data for that 3D: `public/assets/building/`.
 
 ```
-sets.py ──bake.py──▶ work/room2/<room>.pkl ─┐
-robots.py ─────────▶ work/robots.glb ───────┼─ assemble.py + encode.mjs ─▶ public/assets/building/*
-motions.py ────────▶ work/motions.json ─────┘                                      │
+sets.py ──bake.py──▶ room2/<room>.pkl ──────┐
+robots.py ─────────▶ robots.glb ────────────┼─ assemble.py + encode.mjs ─▶ public/assets/building/*
+motions.py ────────▶ motions.json ──────────┘                                      │
                                               public/assets/building/still/*.webp ◀─ stills.mjs
 ```
 
@@ -17,6 +17,7 @@ motions.py ────────▶ work/motions.json ─────┘     
 | `kit.py`, `tex.py`, `decal.py`, `look.py`, `arr.py`, `glb.py` | Helpers: shapes, scanned materials, pictures on walls, camera, arrays |
 | `preview.py` | A quick picture of a room, close to what the site shows |
 | `bake.py` | Works out how light falls in a room (Blender Cycles): daylight and lamps separately, plus reflections |
+| `paths.py` | Where the work folder is (`BUILDING_WORK` changes it). It stays outside the repository: the dev server watches everything in it |
 | `robots.py`, `motions.py` | Robot models with their joints, and joint paths solved with MuJoCo |
 | `assemble.py`, `encode.mjs` | Packs all rooms, textures and light into a few small files |
 | `stills.mjs` | Takes the still pictures from the real page |
@@ -25,15 +26,16 @@ motions.py ────────▶ work/motions.json ─────┘     
 ```sh
 sudo apt-get install -y fonts-wqy-zenhei   # Chinese letters in one room
 npm ci
-tools/building/setup.sh                    # about 600 MB into tools/building/work, which is not in git
+tools/building/setup.sh                    # about 600 MB into ../building-work, next to the repository
 ```
 
 ## Change a room
 ```sh
 cd tools/building
-work/venv/bin/python preview.py astar 760x440 24          # look: work/one_astar.png
-work/venv/bin/python bake.py astar 48 4                   # samples, processor threads: 2 to 4 minutes
-work/venv/bin/python assemble.py ../../public/assets/building
+alias py=../../../building-work/venv/bin/python
+py preview.py astar 760x440 24                            # look: building-work/one_astar.png
+py bake.py astar 48 4                                     # samples, processor threads: 2 to 4 minutes
+py assemble.py ../../public/assets/building
 cd ../.. && npm run dev                                   # and in a second terminal:
 node tools/building/stills.mjs http://localhost:4321 astar
 ```

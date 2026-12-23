@@ -573,3 +573,14 @@ def roof(S, M):
     robot(M, 'g1', q, (3.05, .31, 0), -math.pi / 2, 1.2)
 
 FN = dict(drl=drl, astar=astar, han=han, open=open_, vla=vla, catch=catch, avoid=avoid, safe=safe, stomp=stomp, sata=sata, egg=egg, shot=shot, court=court, clean=clean, tri=tri)
+SIZE['guide'] = (1.3, 1.5, 1.0)              # the figure beside the name; it sits .46 m above the bottom of its window
+def guide(S, M):
+    """A Unitree G1 that sits on the edge of the roof. Another figure can take its place here."""
+    S.box((0, .3, -.2), (.05, .05, .05), concrete())     # every set needs one fixed part; this one is below the window
+    # the roof and the lit windows under it: they give light, but are not part of the set
+    for loc, size, rot, m in (((0, 3, -.3), 12, 0, concrete()), ((0, -1.4, -.1), 1.4, -.9, glow(9, WARM))):
+        bpy.ops.mesh.primitive_plane_add(size=size, location=loc, rotation=(rot, 0, 0)); bpy.context.object.data.materials.append(m)
+    q = pose('g1', {'left_hip_pitch': -1.5, 'right_hip_pitch': -1.5, 'left_hip_roll': .1, 'right_hip_roll': -.1, 'left_knee': 1.45, 'right_knee': 1.3, 'left_ankle_pitch': .35, 'right_ankle_pitch': .3, 'waist_pitch': .1,
+                    'left_shoulder_pitch': .2, 'right_shoulder_pitch': .2, 'left_shoulder_roll': .31, 'right_shoulder_roll': -.31, 'left_elbow': .45, 'right_elbow': .45}); q[2] = .178
+    robot(M, 'g1', q, (0, .3, .46), -math.pi / 2, 1.0)
+FN['guide'] = guide

@@ -1,8 +1,9 @@
 """Scanned materials (Poly Haven, CC0) and furniture for the sets."""
+from paths import WORK
 import bpy, os, json, math
 import numpy as np
 from mathutils import Matrix, Vector
-PH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'work', 'ph', '')
+PH = os.path.join(WORK, 'ph', '')
 _t = {}
 def f(n, kind):
     for e in ('jpg', 'png'):

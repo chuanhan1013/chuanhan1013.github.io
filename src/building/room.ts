@@ -148,7 +148,13 @@ export class Room {
     this.sun.shadow.bias = -0.0014;
     this.sun.shadow.radius = 2;
     this.scene.add(this.sun, this.sun.target);
-    this.act = makeAct(key, { spec, nodes, robots, motions: assets.meta.motions });
+    try {
+      this.act = makeAct(key, { spec, nodes, robots, motions: assets.meta.motions });
+    } catch (error) {
+      // a mistake in one room's movement leaves that room still, not the whole page flat
+      console.error(`The room "${key}" does not move`, error);
+      this.act = { update: () => undefined };
+    }
   }
 
   /** Size of the shadow picture; changing it is not free. */

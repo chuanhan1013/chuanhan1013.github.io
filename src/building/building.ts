@@ -78,6 +78,8 @@ const blend = (a: Framing, b: Framing, t: number): Framing => {
 /** Concrete between two rooms when the camera passes from one to the other. */
 const WALL = 14;
 const ROOF = 20;
+/** Height of the figure's seat in its own small scene, metres (tools/building/sets.py, `guide`). */
+const SEAT = 0.46;
 
 interface Slot {
   room: Room;
@@ -122,7 +124,8 @@ export class Building {
   readonly canvas: HTMLCanvasElement;
   private readonly renderer: WebGLRenderer;
   private readonly slots: Slot[] = [];
-  private roof: Room | undefined;
+  /** The figure beside the name, and where it sits (section pixels). */
+  private guide: { room: Room; slot: HTMLElement; rect: Rect } | undefined;
 
   private readonly scene = new Scene();
   private readonly camera = new PerspectiveCamera();
@@ -237,6 +240,7 @@ export class Building {
   private show(live: boolean): void {
     this.lit = live;
     for (const slot of this.slots) slot.element.classList.toggle('is-live', live);
+    this.guide?.slot.closest('[data-guide]')?.classList.toggle('is-live', live);
   }
 
   /** Builds the rooms one by one, so the page stays responsive meanwhile. */
@@ -266,10 +270,12 @@ export class Building {
       });
       await pause();
     }
-    const roof = this.assets.meta.rooms['roof'];
-    if (roof) {
-      this.roof = new Room('roof', roof, this.assets, true);
-      this.roof.setShadow(small ? 512 : 1024);
+    const figure = this.assets.meta.rooms['guide'];
+    const slot = this.options.facade.querySelector<HTMLElement>('[data-figure]');
+    if (figure && slot) {
+      const room = new Room('guide', figure, this.assets, true);
+      room.setShadow(512);
+      this.guide = { room, slot, rect: this.body };
     }
     this.layout();
     const first = this.slots[0]?.room;
@@ -318,6 +324,14 @@ export class Building {
     for (const slot of this.slots) {
       slot.rect = read(slot.view);
       slot.framing = framingOf(slot.view) ?? slot.onStage;
+    }
+    if (this.guide) {
+      const { room, slot } = this.guide;
+      const { w, h } = room.spec;
+      const seat = read(slot);
+      // the slot is as high as the figure above its seat; its legs hang down below
+      const scale = seat.h / (h - SEAT);
+      this.guide.rect = { x: seat.x + (seat.w - w * scale) / 2, y: seat.y, w: w * scale, h: h * scale };
     }
     const wall = facade.querySelector('[data-wall]');
     this.body = wall ? read(wall) : { ...this.body };
@@ -479,8 +493,8 @@ export class Building {
         .lerp(new Color(0.62, 0.46, 0.38), dusk)
         .multiplyScalar(mix(1, 0.05, n));
     }
-    if (this.roof) {
-      const { uDay, uLamp, uGlow } = this.roof.uniforms;
+    if (this.guide) {
+      const { uDay, uLamp, uGlow } = this.guide.room.uniforms;
       uDay.value
         .setRGB(1, 1, 1)
         .lerp(new Color(0.9, 0.7, 0.55), warm)
@@ -823,19 +837,6 @@ export class Building {
         h: r.h * s,
       });
       const seen = (r: Rect) => r.y < size.h && r.y + r.h > 0 && r.x < size.w && r.x + r.w > 0;
-      if (this.roof) {
-        const { body } = this;
-        const height = min(body.y - ROOF + 2, (body.w / this.roof.spec.w) * this.roof.spec.h);
-        const rect = place({ x: body.x, y: body.y - ROOF + 2 - height, w: body.w, h: height });
-        if (seen(rect))
-          this.roof.draw(
-            renderer,
-            canvas,
-            { rect, eye, framing: ALL, at: rect.x + rect.w / 2 },
-            this.sun,
-            this.turn % 4 === 1,
-          );
-      }
       for (const slot of this.slots) {
         if (slot === inside) continue;
         const rect = place(slot.rect);
@@ -850,6 +851,21 @@ export class Building {
         );
       }
       this.drawFrame(canvas, eye, s, zoom?.x ?? 0, (zoom?.y ?? 0) - this.top * s);
+      if (this.guide) {
+        const { room, slot, rect: seat } = this.guide;
+        const rect = place(seat);
+        if (seen(rect)) {
+          room.act.update({
+            t: this.clock,
+            dt: this.options.reducedMotion ? 0 : dt,
+            hover: slot.matches(':hover, :focus-visible') || slot.closest('.is-greeting') !== null,
+            inside: false,
+            pointer: () => (this.pointer ? room.into(this.pointer, -1) : null),
+          });
+          renderer.clearDepth();
+          room.draw(renderer, canvas, { rect, eye, framing: ALL, at: rect.x + rect.w / 2 }, this.sun, true);
+        }
+      }
     }
     if (inside && zoom) {
       const { stage } = this;

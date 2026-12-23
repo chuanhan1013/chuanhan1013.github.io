@@ -1,7 +1,8 @@
 """Building blocks for the section model: materials, primitives, robots posed with MuJoCo."""
+from paths import WORK
 import os, bpy, bmesh, math, mujoco, numpy as np
 from mathutils import Matrix, Vector
-C = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'work', '')
+C = WORK
 W, H, D = 3.48, 2.22, 2.6          # room interior
 PX, PZ = 3.6, 2.6                  # module pitch
 SLAB = PZ - H
