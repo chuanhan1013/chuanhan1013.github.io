@@ -97,6 +97,39 @@ export interface RoomLook {
 
 export const LEVELS = 4;
 
+/**
+ * Soft edges for shadows: a tent over 5 × 5 texels in nine fetches (Ignacio Castaño, "Shadow Mapping
+ * Summary"). The filter of three.js scatters its samples with a noise that is tied to the screen, so every
+ * edge glittered while the page scrolled.
+ */
+const SOFTEN = /* glsl */ `
+  #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+    float soften( sampler2DShadow map, vec2 size, float bias, vec4 coord ) {
+      vec3 p = coord.xyz / coord.w + vec3( 0.0, 0.0, bias );
+      if ( p.x < 0.0 || p.x > 1.0 || p.y < 0.0 || p.y > 1.0 || p.z > 1.0 ) return 1.0;
+      vec2 texel = 1.0 / size;
+      vec2 uv = p.xy * size + 0.5;
+      vec2 base = floor( uv );
+      vec2 f = uv - base;
+      base = ( base - 0.5 ) * texel;
+      vec2 w0 = 4.0 - 3.0 * f, w1 = vec2( 7.0 ), w2 = 1.0 + 3.0 * f;
+      vec2 a = ( ( 3.0 - 2.0 * f ) / w0 - 2.0 ) * texel + base;
+      vec2 b = ( 3.0 + f ) / w1 * texel + base;
+      vec2 c = ( f / w2 + 2.0 ) * texel + base;
+      float sum = w0.x * w0.y * texture( map, vec3( a.x, a.y, p.z ) );
+      sum += w1.x * w0.y * texture( map, vec3( b.x, a.y, p.z ) );
+      sum += w2.x * w0.y * texture( map, vec3( c.x, a.y, p.z ) );
+      sum += w0.x * w1.y * texture( map, vec3( a.x, b.y, p.z ) );
+      sum += w1.x * w1.y * texture( map, vec3( b.x, b.y, p.z ) );
+      sum += w2.x * w1.y * texture( map, vec3( c.x, b.y, p.z ) );
+      sum += w0.x * w2.y * texture( map, vec3( a.x, c.y, p.z ) );
+      sum += w1.x * w2.y * texture( map, vec3( b.x, c.y, p.z ) );
+      sum += w2.x * w2.y * texture( map, vec3( c.x, c.y, p.z ) );
+      return sum / 144.0;
+    }
+  #endif
+`;
+
 const VERTEX = /* glsl */ `
   attribute vec2 light;
   attribute vec4 paint;
@@ -134,6 +167,7 @@ const FRAGMENT = /* glsl */ `
   #include <packing>
   #include <lights_pars_begin>
   #include <shadowmap_pars_fragment>
+  ${SOFTEN}
   varying vec3 vPlace;
   varying vec3 vTurn;
   varying vec2 vTexture;
@@ -305,7 +339,7 @@ const FRAGMENT = /* glsl */ `
         #endif
         #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
           DirectionalLightShadow s = directionalLightShadows[ 0 ];
-          if ( reach > 0.0 && receiveShadow ) reach *= getShadow( directionalShadowMap[ 0 ], s.shadowMapSize, s.shadowIntensity, s.shadowBias, s.shadowRadius, vDirectionalShadowCoord[ 0 ] );
+          if ( reach > 0.0 && receiveShadow ) reach *= soften( directionalShadowMap[ 0 ], s.shadowMapSize, s.shadowBias, vDirectionalShadowCoord[ 0 ] );
         #endif
         vec3 H = normalize( V + sun );
         float a = rough * rough, a2 = a * a, NH = max( dot( N, H ), 0.0 ), k = a * 0.5;
@@ -475,6 +509,7 @@ export function facadeMaterial(
       #include <packing>
       #include <lights_pars_begin>
       #include <shadowmap_pars_fragment>
+      ${SOFTEN}
       varying vec3 vPlace;
       varying vec3 vTurn;
       uniform sampler2DArray uPaint, uRelief;
@@ -496,7 +531,7 @@ export function facadeMaterial(
           float reach = max( dot( N, sun ), 0.0 );
           #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
             DirectionalLightShadow s = directionalLightShadows[ 0 ];
-            if ( reach > 0.0 && receiveShadow ) reach *= getShadow( directionalShadowMap[ 0 ], s.shadowMapSize, s.shadowIntensity, s.shadowBias, s.shadowRadius, vDirectionalShadowCoord[ 0 ] );
+            if ( reach > 0.0 && receiveShadow ) reach *= soften( directionalShadowMap[ 0 ], s.shadowMapSize, s.shadowBias, vDirectionalShadowCoord[ 0 ] );
           #endif
           float shine = pow( max( dot( N, normalize( V + sun ) ), 0.0 ), 60.0 ) * ( 1.0 - uRough );
           result += directionalLights[ 0 ].color * reach * ( color * RECIPROCAL_PI + shine * 0.12 );

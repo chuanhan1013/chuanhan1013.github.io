@@ -68,6 +68,12 @@ export interface Frame {
 const LEAF = 2;
 const DEPTH = 2.6;
 
+/**
+ * Which way is up in a shadow picture. Its pixels lie at an angle to walls and sills: along a sill, the whole
+ * edge of its shadow would jump by one pixel at once when the sun moves.
+ */
+export const ACROSS = new Vector3(0.45, 1, 0).normalize();
+
 export class Room {
   readonly scene = new Scene();
   readonly camera = new PerspectiveCamera();
@@ -155,7 +161,7 @@ export class Room {
     this.sun.shadow.autoUpdate = false;
     this.sun.shadow.normalBias = 0.012;
     this.sun.shadow.bias = -0.0014;
-    this.sun.shadow.radius = 2;
+    this.sun.shadow.camera.up.copy(ACROSS);
     this.scene.add(this.sun, this.sun.target);
     try {
       this.act = makeAct(key, { spec, nodes, robots, motions: assets.meta.motions });
