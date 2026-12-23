@@ -41,6 +41,16 @@ const ogImage = new URL('/assets/og-image.jpg', Astro.site).href;
     <title>{title}</title>
     <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
     <script is:inline>
+      // Night, before the first paint: what the visitor chose with the sun, or else what the device uses.
+      let night = null;
+      try {
+        night = localStorage.getItem('night');
+      } catch {
+        // storage can be blocked
+      }
+      if (night ? night === '1' : matchMedia('(prefers-color-scheme: dark)').matches)
+        document.documentElement.classList.add('is-night');
+
       // Browsers keep a page for ten minutes (GitHub Pages sets that). A page kept from before an update
       // asks for styles and scripts that are gone. It then loads itself again, if there is a newer one.
       const renew = async () => {

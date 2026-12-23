@@ -34,6 +34,6 @@ export const experience: Job[] = [
     title: 'Lab of Machine Learning and Machine Vision · National Taiwan University',
     logo: mlmvLogo,
     url: 'https://www.mlmvlab.bime.ntu.edu.tw/?lang=en',
-    text: 'Image annotation and dataset preparation for computer-vision research under Prof. Yan-Fu Kuo, plus independent visual–thermal research.',
+    text: 'Image annotation and dataset preparation for computer-vision research under Prof. Yan-Fu Kuo.',
   },
 ];
