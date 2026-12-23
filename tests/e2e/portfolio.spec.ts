@@ -7,7 +7,7 @@ test.describe('home page', () => {
   test('renders every section without runtime or network errors', async ({ page, pageErrors }) => {
     await page.goto('/');
     await expect(page).toHaveTitle('Chuan-Han Li — Robotics & Embodied AI');
-    for (const id of ['about', 'research', 'projects', 'experience', 'education', 'contact']) {
+    for (const id of ['about', 'projects', 'experience', 'education', 'skills', 'contact']) {
       await expect(page.locator(`section#${id}`)).toBeAttached();
     }
     await scrollThrough(page);
@@ -16,7 +16,7 @@ test.describe('home page', () => {
 
   test('every entry links to a working project page', async ({ page, request }) => {
     await page.goto('/');
-    const links = await page.$$eval('.work-row h3 a', (as) => as.map((a) => a.getAttribute('href') ?? ''));
+    const links = await page.$$eval('a.work-row', (as) => as.map((a) => a.getAttribute('href') ?? ''));
     expect(links.length).toBe(12);
     expect(new Set(links).size).toBe(links.length);
     for (const href of links) {
@@ -25,14 +25,39 @@ test.describe('home page', () => {
     }
   });
 
-  test('the project index jumps to every project entry', async ({ page }) => {
+  test('all work fits on one screen, one line per entry', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'phones list the entries with pictures');
+    await page.setViewportSize({ width: 1280, height: 720 });
     await page.goto('/');
-    const index = page.getByRole('navigation', { name: 'All projects' }).getByRole('link');
-    await expect(index).toHaveCount(await page.locator('#projects .work-row').count());
-    for (const link of await index.all()) {
-      const target = page.locator((await link.getAttribute('href')) ?? '');
-      await expect(target.locator('h3')).toHaveText(await link.innerText());
+    await page.getByRole('link', { name: 'Research & Projects' }).click();
+    const rows = page.locator('a.work-row');
+    await expect(rows).toHaveCount(12);
+    await expect(rows.first()).toBeInViewport({ ratio: 1 });
+    await expect(rows.last()).toBeInViewport({ ratio: 1 });
+    const wrapped = await rows.evaluateAll((els) =>
+      els.flatMap((row) =>
+        [...row.querySelectorAll('strong, span')]
+          .filter((cell) => {
+            const range = document.createRange();
+            range.selectNodeContents(cell);
+            const tops = [...range.getClientRects()].map((r) => r.bottom);
+            return Math.max(...tops) - Math.min(...tops) > 8;
+          })
+          .map((cell) => `${row.id}: ${cell.textContent}`),
+      ),
+    );
+    expect(wrapped).toEqual([]);
+  });
+
+  test('background and contact are on the first screen', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'the row starts just under the first screen of a phone');
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto('/');
+    await expect(page.getByRole('list', { name: 'Background' }).getByRole('link')).toHaveCount(4);
+    for (const link of await page.getByRole('list', { name: 'Background' }).getByRole('link').all()) {
+      await expect(link).toBeInViewport({ ratio: 1 });
     }
+    await expect(page.locator('.hero').getByRole('link', { name: 'Email' })).toBeInViewport({ ratio: 1 });
   });
 
   test('in-page navigation targets exist and the CV link works', async ({ page, isMobile }) => {
@@ -51,7 +76,7 @@ test.describe('home page', () => {
 test.describe('project pages', () => {
   test('load all media and link to neighbours', async ({ page, request, pageErrors }) => {
     await page.goto('/');
-    const pages = await page.$$eval('.work-row h3 a', (as) => as.map((a) => a.getAttribute('href') ?? ''));
+    const pages = await page.$$eval('a.work-row', (as) => as.map((a) => a.getAttribute('href') ?? ''));
     for (const href of pages) {
       await page.goto(href);
       await expect(page.locator('h1')).toBeVisible();
@@ -297,25 +322,37 @@ test.describe('mobile navigation', () => {
   });
 });
 
-test.describe('work clips without the live arm', () => {
-  test('load only when scrolled into view, then play', async ({ page }) => {
+test.describe('viewer without the live arm', () => {
+  test('goes through the work until the visitor points at a line', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'phones have pictures in the list instead');
     await page.goto('/');
-    const clip = page.locator('.work-row video.card-clip').first();
-    await expect(clip).toHaveAttribute('data-src', /\.mp4$/);
-    expect(await clip.evaluate((v: HTMLVideoElement) => v.getAttribute('src'))).toBeNull();
-    await clip.scrollIntoViewIfNeeded();
-    await expect.poll(() => clip.evaluate((v: HTMLVideoElement) => !v.paused && !!v.currentSrc)).toBe(true);
+    const clip = page.locator('.viewer video');
+    expect(await clip.getAttribute('src')).toBeNull();
+    await page.locator('#projects').scrollIntoViewIfNeeded();
+    await expect(page.locator('.work-row.is-active')).toHaveAttribute('id', 'dynamic-manipulator-planning');
+    await expect(page.locator('.work-row.is-active')).toHaveAttribute('id', 'visual-thermal-fertility', {
+      timeout: 9000,
+    });
+    await page.locator('#catchpoint').hover();
+    await expect(page.locator('.work-row.is-active')).toHaveAttribute('id', 'catchpoint');
+    await expect(page.locator('.viewer__caption.is-active')).toContainText('walker safety layer');
+    await expect(clip).toHaveClass(/is-playing/);
+    await expect(clip).toHaveAttribute('src', /catchpoint.*\.mp4$/);
+    await expect(page.getByRole('button', { name: 'Play preview' })).toBeVisible();
   });
 
-  test('keep their poster and never load with reduced motion', async ({ browser }) => {
-    const context = await browser.newContext({ reducedMotion: 'reduce' });
+  test('follows the keyboard, and stays still with reduced motion', async ({ browser }) => {
+    const context = await browser.newContext({
+      reducedMotion: 'reduce',
+      viewport: { width: 1280, height: 720 },
+    });
     const page = await context.newPage();
     await page.goto('/');
-    const clip = page.locator('.work-row video.card-clip').first();
-    await clip.scrollIntoViewIfNeeded();
-    await page.waitForTimeout(500);
-    expect(await clip.evaluate((v: HTMLVideoElement) => v.getAttribute('src'))).toBeNull();
-    await expect(clip).toHaveAttribute('poster', /\.webp$/);
+    await expect(page.locator('.work__pause')).toBeHidden();
+    await page.locator('#catchpoint').focus();
+    await page.keyboard.press('Tab');
+    await expect(page.locator('.work-row.is-active')).toHaveAttribute('id', 'basketball-sensing');
+    expect(await page.locator('.viewer video').getAttribute('src')).toBeNull();
     await context.close();
   });
 });

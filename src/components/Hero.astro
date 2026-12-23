@@ -20,12 +20,15 @@ import { iconUrl } from '@/lib/icons';
       <p class="hero__tagline rise" style="--i:2">
         {hero.tagline}
       </p>
+      <p class="hero__open rise" style="--i:3">
+        {hero.openTo} · {person.location}
+      </p>
       <div class="hero__actions rise" style="--i:3">
         <a class="button button--primary" href="#projects">
           View projects
         </a>
         <a class="button" href="/cv.html">
-          Curriculum vitae
+          CV
         </a>
         <span class="hero__links">
           {profile.links.map((link) => (
@@ -56,13 +59,17 @@ import { iconUrl } from '@/lib/icons';
         Pause
       </button>
     </div>
-    <dl class="hero__facts">
-      {hero.facts.map((fact) => (
-        <div class:list={{ 'is-live': fact.live }}>
-          <dt>{fact.term}</dt>
-          <dd>{fact.value}</dd>
-        </div>
+    <ul class="hero__background" aria-label="Background">
+      {hero.background.map((item) => (
+        <li>
+          <a href={item.href}>
+            <img src={item.logo} alt="" width="64" height="40" />
+            <strong>{item.role}</strong>
+            <span>{item.org}</span>
+            <span>{item.when}</span>
+          </a>
+        </li>
       ))}
-    </dl>
+    </ul>
   </div>
 </section>

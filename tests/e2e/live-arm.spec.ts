@@ -26,7 +26,7 @@ test('runs without errors, keeps the name accessible and can be paused', async (
   const pose = () => page.evaluate(() => [...(window.__stage?.arm.q ?? [])].join());
   const before = await pose();
   await expect.poll(pose).not.toBe(before);
-  const pause = page.getByRole('button', { name: 'Pause' });
+  const pause = page.getByRole('button', { name: 'Pause', exact: true });
   await pause.click();
   await expect(pause).toHaveAttribute('aria-pressed', 'true');
   const held = await pose();
@@ -35,23 +35,26 @@ test('runs without errors, keeps the name accessible and can be paused', async (
   expect(pageErrors).toEqual([]);
 });
 
-test('the display shows the entry being read and opens it', async ({ page, isMobile }) => {
+test('the display shows the chosen line, in the frame kept for it, and opens it', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'phones have pictures in the list instead');
   await startArm(page);
   await page.evaluate(() => {
     document.documentElement.style.scrollBehavior = 'auto';
-    const row = document.getElementById('catchpoint');
-    const top = (row?.getBoundingClientRect().top ?? 0) + scrollY;
-    scrollTo(0, top - innerHeight * (innerWidth < 840 ? 0.56 : 0.25));
+    document.getElementById('projects')?.scrollIntoView();
   });
+  await page.locator('#catchpoint').hover();
   await expect(page.locator('.work-row.is-active')).toHaveAttribute('id', 'catchpoint');
-  await expect(page.locator('#catchpoint .work-row__media')).toBeHidden();
-  const { width = 0, height = 0 } = page.viewportSize() ?? {};
-  const [x, y] = isMobile ? [width * 0.45, height * 0.33] : [width * 0.65, height * 0.53];
-  await expect
-    .poll(() => page.evaluate(([a, b]) => window.__stage?.hitsPanel(a, b), [x, y] as const), {
-      timeout: 20_000,
-    })
-    .toBe(true);
+  const box = await page.locator('.viewer__frame').boundingBox();
+  if (!box) throw new Error('no frame');
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  const onDisplay = (a: number, b: number) =>
+    page.evaluate(([i, j]) => window.__stage?.hitsPanel(i, j), [a, b] as const);
+  await expect.poll(() => onDisplay(x, y), { timeout: 20_000 }).toBe(true);
+  await expect.poll(() => onDisplay(x - box.width * 0.45, y), { timeout: 20_000 }).toBe(true);
+  await expect.poll(() => onDisplay(x - box.width * 0.6, y), { timeout: 20_000 }).toBe(false);
   await page.mouse.click(x, y);
   await expect(page).toHaveURL(/\/projects\/catchpoint(\.html)?$/);
 });
@@ -68,7 +71,8 @@ test('stays off without a GPU, and with reduced motion', async ({ browser }) => 
     expect(models, reducedMotion).toEqual([]);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Chuan-Han Li');
     await expect(page.locator('.hero__live')).toBeHidden();
-    await expect(page.locator('#catchpoint .work-row__media')).toBeVisible();
+    await expect(page.locator('.hero__still')).toBeVisible();
+    await expect(page.locator('.hero__still')).toHaveCSS('opacity', '1');
     await context.close();
   }
 });

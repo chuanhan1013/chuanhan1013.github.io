@@ -26,7 +26,6 @@ export const experience: TimelineEntry[] = [
     logo: chainseaLogo,
     url: 'https://www.chainsea.com.tw/',
     text: 'Built HAN-Agents and full-stack AI workflow tools; introduced automated testing and quality gates across production projects.',
-    featured: true,
   },
   {
     when: 'Aug 2024–Jul 2025 · Feb–Jun 2026',

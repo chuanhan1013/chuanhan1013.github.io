@@ -1,74 +1,37 @@
-/* Experience timeline: a vertical rail with one node per role. */
+/* Experience: dates on the left, role and place on the right. */
 .timeline {
-  position: relative;
   display: grid;
   margin: 0;
-  padding: 0 0 0 32px;
+  padding: 0;
   list-style: none;
 }
-/* Rail; motion.css draws it as the section scrolls into view where supported. */
-.timeline::before {
-  content: '';
-  position: absolute;
-  top: 8px;
-  bottom: 8px;
-  left: 9px;
-  width: 1px;
-  background: var(--line-strong);
-  transform-origin: top;
-}
 .timeline__item {
-  position: relative;
   display: grid;
-  grid-template-columns: 170px minmax(0, 1fr);
-  gap: 8px 28px;
-  padding-block: 24px;
-  border-top: 1px solid var(--line);
-}
-.timeline__item:first-child {
-  padding-top: 0;
-  border-top: 0;
-}
-.timeline__item::before {
-  /* Node on the rail. */
-  content: '';
-  position: absolute;
-  top: 30px;
-  left: -28px;
-  width: 9px;
-  height: 9px;
-  border: 1px solid var(--ink);
-  border-radius: 50%;
-  background: var(--paper);
-  box-shadow: 0 0 0 4px var(--paper);
-}
-.timeline__item:first-child::before {
-  top: 6px;
-}
-.timeline__item--featured::before {
-  border-color: var(--signal);
-  background: var(--signal);
+  grid-template-columns: 124px minmax(0, 1fr);
+  gap: 4px 24px;
+  padding-block: 20px;
+  border-top: 1px solid var(--line-strong);
 }
 .timeline__when {
   color: var(--muted);
   font-size: var(--fs-sm);
-  font-weight: 600;
+  font-weight: 550;
   font-variant-numeric: tabular-nums;
+  line-height: 1.6;
 }
 .timeline__label {
   margin: 0;
   color: var(--muted);
   font-family: var(--font-mono);
   font-size: var(--fs-xs);
-  font-weight: 500;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 .timeline__title {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-top: 6px;
+  gap: 16px;
+  margin-top: 4px;
 }
 /* Logos differ in width, so they sit on the right and every title starts on the same edge. */
 .timeline__title .logo-mark {
@@ -77,25 +40,17 @@
 }
 .timeline__title h3 {
   margin: 0;
-  font-size: var(--fs-lg);
+  font-size: var(--fs-base);
+  line-height: 1.35;
 }
 .timeline__item p:last-child {
   max-width: var(--measure);
-  margin: 8px 0 0;
-  font-size: var(--fs-md);
+  margin: 6px 0 0;
+  font-size: var(--fs-sm);
+  line-height: 1.55;
 }
-
 @media (max-width: 599px) {
-  .timeline {
-    padding-left: 24px;
-  }
-  .timeline::before {
-    left: 5px;
-  }
   .timeline__item {
     grid-template-columns: 1fr;
-  }
-  .timeline__item::before {
-    left: -24px;
   }
 }

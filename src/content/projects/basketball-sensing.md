@@ -2,6 +2,10 @@
 title: Wearable Basketball Shot Sensing System
 shortTitle: Basketball Shot Sensing
 blurb: A wearable two-sensor system that records, segments and replays basketball shots on a web dashboard.
+glance:
+  what: Wearable sensors and dashboard
+  value: 'Solo'
+  note: build
 kind: project
 categories: [perception, mechatronics]
 order: 14

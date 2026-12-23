@@ -43,8 +43,7 @@
 
   /*
    * Space & shape. Spacing sits on a 4px grid (2, 6 and 10px allowed for optical alignment inside
-   * small controls). Layout changes at 600px and 840px; the project
-   * grid alone uses 720px and 1200px, where its tiles fit.
+   * small controls). Layout changes at 600px and 840px.
    * Touch targets are at least 44px on coarse pointers. tests/unit checks the first two.
    */
   --page: 1240px;

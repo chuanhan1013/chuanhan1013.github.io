@@ -4,10 +4,11 @@ import { initLightbox } from './lightbox';
 import { initNav } from './nav';
 import { initReveal } from './reveal';
 import { initStage } from './stage';
-import { initCardClips, initVideos } from './video';
+import { initVideos } from './video';
+import { initWork } from './work';
 
 // Each feature initialises independently, so a failure in one cannot disable the others.
-for (const init of [initNav, initCarousels, initLightbox, initReveal, initVideos, initCardClips, initStage]) {
+for (const init of [initNav, initCarousels, initLightbox, initReveal, initVideos, initWork, initStage]) {
   try {
     init();
   } catch (error) {

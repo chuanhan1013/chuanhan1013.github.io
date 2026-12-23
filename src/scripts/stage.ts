@@ -24,25 +24,42 @@ const VIEW = {
   follow: { azimuth: 52, elevation: 10 },
 } as const;
 
-/** Where the arm stands for each act; w × h is the stage: the window, or its upper half on phones. */
-function shotFor(act: Act, w: number, h: number): Shot {
-  const wide = WIDE.matches;
+/** The parts of the page the arm stands on. */
+interface Sets {
+  /** The empty frame in the work section that the arm's display fills. */
+  frame: HTMLElement;
+  contact: HTMLElement;
+}
+
+/**
+ * Where the arm stands for each act. Wide screens: page coordinates, on a canvas that covers the
+ * window, so the arm scrolls with the section it belongs to. Phones: the canvas itself sits in the
+ * opening or in the contact section.
+ */
+function shotFor(act: Act, w: number, h: number, sets: Sets): Shot {
+  if (!WIDE.matches) {
+    const scale = Math.min(h * 0.9, w * 1.12);
+    return { ...VIEW[act], target: [0.24, 0, 0.5], scale, x: w * 0.5, y: h * 0.57 };
+  }
   if (act === 'show') {
     // The display is 0.7 m wide, centred at x = 0.5 m, z = 0.45 m; the arm stands behind its right edge.
-    if (!wide) {
-      const scale = Math.min((w * 0.84) / 0.7, (h * 0.5) / 0.44);
-      return { ...VIEW.show, target: [0.5, 0, 0.45], scale, x: w * 0.5 - 0.035 * scale, y: h * 0.63 };
-    }
-    const scale = Math.min((w * 0.555) / 0.92, (h * 0.86) / 1);
-    return { ...VIEW.show, target: [0.33, 0, 0.5], scale, x: w * 0.985 - 0.46 * scale, y: h * 0.53 };
+    const box = sets.frame.getBoundingClientRect();
+    return {
+      ...VIEW.show,
+      target: [0.5, 0, 0.45],
+      scale: box.width / 0.7,
+      x: box.left + box.width / 2,
+      y: scrollY + box.top + box.height / 2,
+    };
   }
   const follow = act === 'follow';
+  const box = sets.contact.getBoundingClientRect();
   return {
     ...VIEW[act],
     target: [0.24, 0, 0.5],
-    scale: wide ? Math.min(h * 0.82, w * 0.5) : Math.min(h * 0.9, w * 1.12),
-    x: wide ? w * (follow ? 0.78 : 0.75) : w * 0.5,
-    y: wide ? h * (follow ? 0.52 : 0.46) : h * 0.57,
+    scale: Math.min(h * (follow ? 0.72 : 0.82), w * 0.5),
+    x: w * (follow ? 0.78 : 0.75),
+    y: follow ? scrollY + box.top + box.height * 0.5 : h * 0.46,
   };
 }
 
@@ -99,10 +116,12 @@ async function run(root: HTMLElement): Promise<void> {
   const stage = await Stage.create(canvas, root.dataset['model'] ?? '', force);
   if (force) window.__stage = stage;
 
-  const acts = [...document.querySelectorAll<HTMLElement>('[data-act]')];
-  const rows = [...document.querySelectorAll<HTMLElement>('[data-work]')];
-  const media = new Map(rows.map((row) => [row, mediaOf(row)]));
+  const work = document.querySelector<HTMLElement>('.work');
+  const frame = document.querySelector<HTMLElement>('.viewer__frame');
+  const contact = document.querySelector<HTMLElement>('.contact');
   const sheet = document.querySelector<HTMLElement>('.sheet');
+  if (!work || !frame || !contact || !sheet) return;
+  const sets: Sets = { frame, contact };
   const lean = splitName(name);
 
   let w = 0;
@@ -124,7 +143,8 @@ async function run(root: HTMLElement): Promise<void> {
   let pointer: { x: number; y: number } | null = null;
   let lastMove = -1e9;
   const onPointer = (event: PointerEvent) => {
-    pointer = { x: event.clientX, y: event.clientY };
+    const box = root.getBoundingClientRect();
+    pointer = { x: event.clientX - box.left, y: event.clientY - box.top };
     lastMove = performance.now();
   };
   addEventListener('pointermove', onPointer, { passive: true });
@@ -145,9 +165,15 @@ async function run(root: HTMLElement): Promise<void> {
   });
   if (controls) controls.hidden = false;
 
-  // ---- The display is a big target: clicking it opens the project.
-  let active: HTMLElement | null = null;
+  // ---- The display shows the chosen line of the work index (work.ts); clicking it opens the project.
+  let active: HTMLAnchorElement | null = null;
   let running = true;
+  const present = (row: HTMLAnchorElement | null) => {
+    active = row;
+    if (row) stage.present(mediaOf(row));
+  };
+  present(work.querySelector('.work-row.is-active'));
+  work.addEventListener('work:show', (event) => present((event as CustomEvent<HTMLAnchorElement>).detail));
   const onPanel = (event: MouseEvent) =>
     stage.act === 'show' &&
     running &&
@@ -155,57 +181,29 @@ async function run(root: HTMLElement): Promise<void> {
     !!active &&
     stage.hitsPanel(event.clientX, event.clientY);
   addEventListener('click', (event) => {
-    if (onPanel(event) && active?.dataset['work']) location.href = active.dataset['work'];
+    if (onPanel(event)) active?.click();
   });
   addEventListener('mousemove', (event) => {
     document.documentElement.classList.toggle('is-on-display', onPanel(event));
   });
 
-  const activate = (row: HTMLElement | null) => {
-    if (row === active) return;
-    active?.classList.remove('is-active');
-    row?.classList.add('is-active');
-    active = row;
-    const next = row && media.get(row);
-    if (next) stage.present(next);
-  };
-
-  /** Which act is on, and which entry is closest to the reading line. */
+  /** Which section the arm belongs to right now. */
   const direct = (): Act => {
-    const wide = WIDE.matches;
     const view = innerHeight;
-    // The display comes out once the facts row of the opening has scrolled past it.
-    const middle = view * (wide ? 0.32 : 0.8);
-    let act: Act = 'avoid';
-    for (const section of acts) {
-      if (section.getBoundingClientRect().top < middle) act = section.dataset['act'] as Act;
-    }
-    if (act === 'show') {
-      const reading = view * (wide ? 0.5 : 0.74);
-      let best: HTMLElement | null = null;
-      let gap = Infinity;
-      for (const row of rows) {
-        const box = row.getBoundingClientRect();
-        const d =
-          Math.max(box.top - reading, reading - box.bottom, 0) +
-          Math.abs((box.top + box.bottom) / 2 - reading) * 0.001;
-        if (d < gap) {
-          gap = d;
-          best = row;
-        }
-      }
-      activate(best);
-    }
-    return act;
+    if (contact.getBoundingClientRect().top < view) return 'follow';
+    // Phones have no room for the display; the arm stays in the opening.
+    if (WIDE.matches && work.getBoundingClientRect().top < view * 0.45) return 'show';
+    return 'avoid';
+  };
+  /** Phones: put the canvas in the section the arm belongs to. */
+  const place = () => {
+    root.style.top = !WIDE.matches && stage.act === 'follow' ? `${contact.offsetTop}px` : '';
   };
 
   stage.act = direct();
-  let shot = shotFor(stage.act, w, h);
+  place();
+  let shot = shotFor(stage.act, w, h, sets);
   let before: number | undefined;
-  /** How far the arm has scrolled up with the opening; eases out when the act changes. */
-  let home = 0;
-  let drift = 0;
-  let actBefore = stage.act;
   let slow = 0;
   let frames = 0;
   let level = 0;
@@ -214,12 +212,9 @@ async function run(root: HTMLElement): Promise<void> {
   /** Too slow even at the lowest quality: hand the page back to its pictures, without a jump. */
   const stop = () => {
     running = false;
-    const top = active?.getBoundingClientRect().top;
     document.documentElement.classList.remove('is-live', 'is-on-display');
     if (controls) controls.hidden = true;
     name.querySelectorAll<HTMLElement>('.hero__ch').forEach((ch) => (ch.style.transform = ''));
-    if (top !== undefined && active)
-      scrollBy({ top: active.getBoundingClientRect().top - top, behavior: 'instant' });
     stage.dispose();
   };
 
@@ -230,15 +225,18 @@ async function run(root: HTMLElement): Promise<void> {
     const elapsed = Math.max(0, now - (before ?? now)) / 1000;
     before = now;
     if (document.hidden) return;
-    // Nothing to draw while the light sheet covers the stage.
-    const cover = sheet?.getBoundingClientRect();
-    const covered = !!cover && cover.top <= 0 && cover.bottom >= h;
+    // Nothing to draw while the light sheet covers the stage, or once a phone has scrolled past it.
+    const cover = sheet.getBoundingClientRect();
+    const box = root.getBoundingClientRect();
+    const covered =
+      (cover.top <= 0 && cover.bottom >= innerHeight) || box.bottom < 0 || box.top > innerHeight;
     root.classList.toggle('is-covered', covered);
     const dt = Math.min(elapsed, 0.05);
 
     const act = direct();
     if (act !== stage.act) {
       stage.act = act;
+      place();
       if (act !== 'show') {
         // The ball comes in from the side.
         const r = stage.right();
@@ -246,19 +244,12 @@ async function run(root: HTMLElement): Promise<void> {
         stage.ball.v = [0, 0, 0];
       }
     }
-    const goal = shotFor(act, w, h);
+    const goal = shotFor(act, w, h, sets);
     shot = covered ? goal : blend(shot, goal, 1 - Math.exp(-4.2 * dt));
     if (covered) return;
 
-    // On wide screens the arm belongs to the opening and leaves with it.
-    const lift = act === 'avoid' && WIDE.matches ? scrollY : 0;
-    if (act !== actBefore) drift += home - lift;
-    actBefore = act;
-    home = lift;
-    drift *= Math.exp(-5 * dt);
-
     stage.reflection = reflect && WIDE.matches;
-    stage.frame({ ...shot, y: shot.y - home - drift });
+    stage.frame(WIDE.matches ? { ...shot, y: shot.y - scrollY } : shot);
     if (now - lastMove < 6000 && pointer) {
       stage.ballGoal = stage.unproject(pointer.x, pointer.y, [0.4, 0, 0.5]);
     } else {
@@ -306,7 +297,7 @@ async function run(root: HTMLElement): Promise<void> {
       slow = 0;
     }
   };
-  stage.frame(shot);
+  stage.frame(WIDE.matches ? { ...shot, y: shot.y - scrollY } : shot);
   stage.update(0);
   stage.render();
   document.documentElement.classList.add('is-live');

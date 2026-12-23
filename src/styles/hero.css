@@ -152,39 +152,65 @@
   }
 }
 
-.hero__facts {
-  display: grid;
-  grid-template-columns: 1.25fr 1.25fr 0.6fr 1.15fr;
-  gap: 0 clamp(20px, 3vw, 40px);
-  margin: 0;
-  border-top: 1px solid var(--line-strong);
-}
-.hero__facts div {
-  padding-top: 16px;
-}
-.hero__facts dt {
+.hero__open {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: var(--fs-xs);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  align-items: baseline;
+  gap: 12px;
+  margin: 16px 0 0;
+  color: var(--text);
+  font-size: var(--fs-md);
+  line-height: 1.5;
 }
-.hero__facts .is-live dt::before {
+.hero__open::before {
   content: '';
+  flex: none;
   width: 7px;
   height: 7px;
+  margin-left: 4px;
   border-radius: 50%;
   background: var(--ok);
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--ok) 20%, transparent);
+  translate: 0 -1px;
 }
-.hero__facts dd {
-  margin: 6px 0 0;
-  color: var(--ink);
+
+/* The résumé in one row: logo, role, place, dates. */
+.hero__background {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0 clamp(16px, 2.4vw, 32px);
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line-strong);
+  list-style: none;
+}
+.hero__background a {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  gap: 2px 12px;
+  padding-top: 16px;
+  color: var(--muted);
   font-size: var(--fs-sm);
-  line-height: 1.5;
+  line-height: 1.4;
+  text-decoration: none;
+}
+.hero__background img {
+  grid-row: 1 / span 3;
+  width: 56px;
+  height: 40px;
+  padding: 4px;
+  border-radius: var(--radius-sm);
+  background: #fff;
+  object-fit: contain;
+}
+.hero__background strong {
+  color: var(--ink);
+  font-size: var(--fs-md);
+  font-weight: 560;
+  letter-spacing: -0.01em;
+}
+.hero__background a:hover strong {
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
 @media (max-width: 839px) {
@@ -192,10 +218,10 @@
     min-height: 0;
     padding-top: 0;
   }
-  /* Narrow screens: the arm fills the top of the screen and the name stands under it. */
+  /* Narrow screens: the arm stands above the name. */
   .hero__inner {
-    justify-content: flex-end;
-    min-height: calc(100svh - var(--header-h) - 40px);
+    flex: none;
+    padding-top: calc(43svh - var(--header-h));
   }
   .hero__still img {
     object-position: 50% 0;
@@ -204,15 +230,48 @@
   .hero__name {
     font-size: clamp(2.25rem, 14.4vw, 6rem);
   }
+  .hero__actions,
+  .hero__links {
+    gap: 8px;
+  }
+  .hero__foot {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .hero__live {
+    order: 1;
+    margin-bottom: 0;
+  }
   .hero__live p {
     flex-basis: 100%;
   }
-  .hero__facts {
+  .hero__background {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0 20px;
+    gap: 0 24px;
   }
-  .hero__facts div {
+  .hero__background a {
     padding-block: 12px;
-    border-bottom: 1px solid var(--line);
+  }
+}
+@media (max-width: 599px) {
+  .hero .button:not(.button--icon) {
+    padding-inline: 16px;
+  }
+  .hero__background {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hero__background li + li {
+    border-top: 1px solid var(--line);
+  }
+  .hero__background a {
+    grid-template-columns: 56px minmax(0, 1fr) auto;
+  }
+  .hero__background img {
+    grid-row: 1 / span 2;
+  }
+  .hero__background span:last-child {
+    grid-column: 3;
+    grid-row: 1;
   }
 }

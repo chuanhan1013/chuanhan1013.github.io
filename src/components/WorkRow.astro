@@ -1,16 +1,11 @@
 ---
-import { categories } from '@/data/categories';
-import { iconUrl } from '@/lib/icons';
 import { isVideo, mediaStyle, stillOf } from '@/lib/media';
 import { coverOf, projectUrl, transitionName, type ProjectEntry } from '@/lib/projects';
-import ContextText from './ContextText.astro';
-import LogoMark from './LogoMark.astro';
-import StatusBadge from './StatusBadge.astro';
 
 /**
- * One entry in the work list: short name, one plain sentence and one headline result. The picture
- * sits in the page by default; when the live stage runs, the robot arm holds it instead
- * (src/scripts/stage.ts reads the data attributes).
+ * One line of the work index: name, what it is, one outcome. Choosing a line shows its footage in
+ * the viewer beside the list (src/scripts/work.ts reads the data attributes); on phones the line
+ * carries a small picture instead.
  */
 interface Props {
   entry: ProjectEntry;
@@ -19,82 +14,38 @@ interface Props {
 const { entry } = Astro.props;
 const p = entry.data;
 const cover = coverOf(entry);
-const research = p.kind === 'research';
-const [firstCategory] = p.categories;
-const area = firstCategory ? categories[firstCategory].short : undefined;
-const headline = p.results?.[0];
-const hasCode = p.links?.some((link) => link.href.includes('github.com'));
 ---
 
-<article
-  class:list={['work-row', { 'work-row--research': research }]}
-  id={entry.id}
-  data-work={projectUrl(entry)}
-  data-still={stillOf(cover)}
-  data-video={isVideo(cover) ? cover.src : undefined}
-  data-fit={cover.fit === 'cover' ? 'cover' : 'contain'}
-  data-position={cover.position}
-  data-background={cover.background ?? (cover.fit === 'diagram' ? '#ffffff' : undefined)}
->
-  <figure
-    class:list={['work-row__media', { 'work-row__media--diagram': cover.fit === 'diagram' }]}
-    style={mediaStyle(cover, 'cover')}
+<li>
+  <a
+    class="work-row"
+    id={entry.id}
+    href={projectUrl(entry)}
+    data-work
+    data-still={stillOf(cover)}
+    data-video={isVideo(cover) ? cover.src : undefined}
+    data-fit={cover.fit === 'cover' ? 'cover' : 'contain'}
+    data-position={cover.position}
+    data-background={cover.background ?? (cover.fit === 'diagram' ? '#ffffff' : undefined)}
   >
-    {isVideo(cover) ? (
-      <video
-        class="card-clip"
-        muted
-        loop
-        playsinline
-        preload="none"
-        poster={cover.poster}
-        data-src={cover.src}
-        aria-hidden="true"
-        style={`view-transition-name:${transitionName(entry, 'cover')}`}
-      />
-    ) : (
-      <img
-        src={stillOf(cover)}
-        alt=""
-        loading="lazy"
-        decoding="async"
-        referrerpolicy={cover.remote ? 'no-referrer' : undefined}
-        style={`view-transition-name:${transitionName(entry, 'cover')}`}
-      />
-    )}
-  </figure>
-  <div class="work-row__text">
-    <p class="card-meta">
-      {p.status !== 'completed' && <StatusBadge status={p.status} />}
-      {area && !research && <span>{area}</span>}
-      {area && !research && (
-        <span class="sep" aria-hidden="true">
-          ·
-        </span>
-      )}
-      <span>{p.period}</span>
-      {hasCode && (
-        <span class="work-row__code">
-          <img src={iconUrl('github')} alt="" width="13" height="13" />
-          Code
-        </span>
-      )}
-    </p>
-    <h3 style={`view-transition-name:${transitionName(entry, 'title')}`}>
-      <a href={projectUrl(entry)}>{p.shortTitle ?? p.title}</a>
-    </h3>
-    <p class="work-row__blurb">{p.blurb ?? p.summary}</p>
-    {research && (
-      <p class="card-context">
-        {p.contextLogo && <LogoMark {...p.contextLogo} />}
-        <ContextText context={p.context} url={p.contextUrl} />
-      </p>
-    )}
-    {headline && (
-      <p class="work-row__result">
-        <strong>{headline.value}</strong>
-        <span>{p.headlineLabel ?? headline.label}</span>
-      </p>
-    )}
-  </div>
-</article>
+    <img
+      class="work-row__thumb"
+      src={stillOf(cover)}
+      alt=""
+      width="96"
+      height="64"
+      loading="lazy"
+      decoding="async"
+      style={mediaStyle(cover, 'cover')}
+      referrerpolicy={cover.remote ? 'no-referrer' : undefined}
+    />
+    <strong class="work-row__name" style={`view-transition-name:${transitionName(entry, 'title')}`}>
+      {p.glance.name ?? p.shortTitle ?? p.title}
+    </strong>
+    <span class="work-row__what">{p.glance.what}</span>
+    <span class="work-row__result">
+      <b>{p.glance.value}</b>
+      {p.glance.note}
+    </span>
+  </a>
+</li>

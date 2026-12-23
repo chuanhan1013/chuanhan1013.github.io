@@ -1,5 +1,6 @@
 /** Identity, contact details and page-level copy shared by the portfolio and the CV. */
 import type { IconName } from '@/lib/icons';
+import { logoFiles } from './logos';
 import type { Link } from './types';
 
 export const person = {
@@ -21,10 +22,9 @@ export const seo = {
 } as const;
 
 export const nav: Link[] = [
-  { label: 'Research', href: '#research' },
-  { label: 'Projects', href: '#projects' },
-  { label: 'Experience', href: '#experience' },
-  { label: 'Education', href: '#education' },
+  { label: 'Research & Projects', href: '#projects' },
+  { label: 'Experience & Education', href: '#experience' },
+  { label: 'Skills', href: '#skills' },
 ];
 
 export const profile = {
@@ -41,16 +41,38 @@ export const hero = {
   eyebrow: 'Robotics · Embodied AI',
   /** One plain line under the name. */
   tagline: 'I build robotic systems across perception, planning, and reliable autonomy.',
-  /** Scannable facts instead of paragraphs. `live` marks the availability line. */
-  facts: [
+  openTo: 'Open to robotics, embodied AI and research engineering roles',
+  /** The résumé in one row: where I am and where I have been. Details are further down the page. */
+  background: [
     {
-      term: 'Now',
-      value: 'M.Sc. Robotics at NUS · research at the Advanced Robotics Centre and A*STAR IAIC',
+      logo: logoFiles.astar,
+      role: 'Robotics Research Intern',
+      org: 'A*STAR IAIC',
+      when: 'Nov 2026–Present',
+      href: '#experience',
     },
-    { term: 'Research', value: 'Deep RL for manipulator motion planning in dynamic environments' },
-    { term: 'Based in', value: person.location },
-    { term: 'Open to', value: 'Robotics, embodied AI and research engineering roles', live: true },
-  ] as { term: string; value: string; live?: boolean }[],
+    {
+      logo: logoFiles.nusFullColor,
+      role: 'M.Sc. Robotics',
+      org: 'NUS · Advanced Robotics Centre',
+      when: '2026–2027 (expected)',
+      href: '#education',
+    },
+    {
+      logo: logoFiles.chainsea,
+      role: 'AI Engineering Intern (R&D)',
+      org: 'ChainSea',
+      when: 'Jul 2025–Jul 2026',
+      href: '#experience',
+    },
+    {
+      logo: logoFiles.ntuEmblem,
+      role: 'B.S. Biomechatronics',
+      org: 'National Taiwan University',
+      when: '2022–2026',
+      href: '#education',
+    },
+  ],
   /** The live arm behind the page (src/arm). It is a demo, not the research method. */
   live: {
     model: '/assets/models/fr3.glb',
