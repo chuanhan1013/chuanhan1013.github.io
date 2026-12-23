@@ -1,0 +1,90 @@
+---
+/**
+ * The first screen: the résumé as a building in section. Everything here is plain HTML with links;
+ * src/building draws a 3D room behind each window and src/scripts/building.ts opens the rooms.
+ */
+import { floors, type RoomInfo } from '@/data/building';
+import { hero, person, profile } from '@/data/site';
+import { iconUrl } from '@/lib/icons';
+import { getAllProjects, projectUrl } from '@/lib/projects';
+
+const projects = new Map((await getAllProjects()).map((entry) => [entry.id, entry]));
+
+function describe(room: RoomInfo) {
+  const entry = room.project ? projects.get(room.project) : undefined;
+  if (room.project && !entry) throw new Error(`Room ${room.key}: no project ${room.project}`);
+  const { glance, shortTitle, title } = entry?.data ?? {};
+  return {
+    ...room,
+    href: entry ? projectUrl(entry) : room.href,
+    name: room.name ?? glance?.name ?? shortTitle ?? title,
+    what: room.what ?? glance?.what,
+    value: room.value ?? glance?.value,
+    note: room.note ?? glance?.note,
+  };
+}
+---
+
+<section class="building" id="top" aria-labelledby="name" data-building>
+  <div class="building__facade" data-facade>
+    <div class="roof">
+      <h1 class="roof__sign" id="name">
+        <span data-sign>{person.name}</span>
+      </h1>
+      <div class="roof__text">
+        <p class="roof__role">{hero.role}</p>
+        <p>{hero.tagline}</p>
+        <div class="roof__links">
+          <a class="button button--primary" href="/cv.html">
+            CV
+          </a>
+          {profile.links.map((link) => (
+            <a
+              class="button button--icon"
+              href={link.href}
+              aria-label={link.label}
+              title={link.label}
+              target={'external' in link ? '_blank' : undefined}
+              rel={'external' in link ? 'noreferrer' : undefined}
+            >
+              <img src={iconUrl(link.icon)} alt="" width="18" height="18" />
+            </a>
+          ))}
+        </div>
+      </div>
+    </div>
+    <div class="floors" id="projects">
+      {floors.map((floor) => (
+        <section class="floor" aria-labelledby={`floor-${floor.id}`}>
+          <h2 class="floor__name" id={`floor-${floor.id}`}>
+            <b>{floor.where}</b> <span>{floor.when}</span>
+          </h2>
+          <ul class="floor__rooms" style={`--rooms:${floor.rooms.length}`}>
+            {floor.rooms.map(describe).map((room) => (
+              <li class="room" data-room={room.key}>
+                <a href={room.href} data-enter={room.key}>
+                  <span class="room__view" style={`--w:${room.w};--h:${room.h}`}>
+                    <img
+                      src={`/assets/building/still/${room.key}.webp`}
+                      alt=""
+                      width={Math.round(room.w * 160)}
+                      height={Math.round(room.h * 160)}
+                      decoding="async"
+                    />
+                  </span>
+                  <span class="room__label">
+                    <strong class="room__name">{room.name}</strong>
+                    <span class="room__what">{room.what}</span>
+                    <span class="room__result">
+                      <b>{room.value}</b> {room.note}
+                    </span>
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  </div>
+</section>

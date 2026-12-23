@@ -1,6 +1,11 @@
 ---
 title: Multimodal Visual–Thermal Fertility Detection
 blurb: Classifies duck-egg fertility by fusing visible and thermal images.
+glance:
+  name: Egg Fertility Detection
+  what: Visible and thermal image fusion
+  value: '~93%'
+  note: accuracy
 kind: research
 categories: [perception]
 order: 20
@@ -26,6 +31,10 @@ stack:
 tags: [Computer Vision, Thermal Imaging, Sensor Fusion, YOLOv8, ResNet18]
 media:
   badge: ACPA 2025
+  card:
+    src: /assets/media/egg-tray.webp
+    alt: Backlit tray of duck eggs in the imaging rig
+    fit: cover
   items:
     - src: /assets/media/egg-setup.webp
       alt: Controlled visible + thermal imaging setup and illuminated egg tray

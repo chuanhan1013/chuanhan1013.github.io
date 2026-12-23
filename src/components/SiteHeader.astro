@@ -10,7 +10,7 @@ const { home = true } = Astro.props;
 const href = (anchor: string) => (home ? anchor : `/${anchor}`);
 ---
 
-<header class="site-header theme-dark">
+<header class:list={['site-header', { 'site-header--home': home }]}>
   <div class="container site-header__inner">
     <a class="wordmark" href={home ? '#top' : '/'}>
       <img src={profile.avatar.src} alt="" width="32" height="32" />
@@ -30,5 +30,15 @@ const href = (anchor: string) => (home ? anchor : `/${anchor}`);
       </a>
       <span class="nav-indicator" aria-hidden="true"></span>
     </nav>
+    {home && (
+      <div class="site-switches">
+        <button type="button" data-lights aria-pressed="false" title="Lights">
+          <span class="switch-dot" aria-hidden="true"></span> Night
+        </button>
+        <button type="button" data-sound aria-pressed="false" title="Sound">
+          <span class="switch-dot" aria-hidden="true"></span> Sound
+        </button>
+      </div>
+    )}
   </div>
 </header>

@@ -29,15 +29,14 @@ interface Props {
 const { entry, prev, next } = Astro.props;
 const p = entry.data;
 const { Content } = await render(entry);
-const section = p.kind === 'research' ? 'research' : 'projects';
 ---
 
 <SiteLayout title={`${p.title} — ${person.name}`} description={p.summary}>
   <article class="project-page">
     <header class="project-hero theme-dark">
       <div class="container">
-        <a class="back-link" href={`/#${section}`}>
-          ← {p.kind === 'research' ? 'Research' : 'Projects'}
+        <a class="back-link" href="/">
+          ← All projects
         </a>
         <p class="eyebrow">{p.categories.map((c) => categories[c].short).join(' · ')}</p>
         <h1 style={`view-transition-name:${transitionName(entry, 'title')}`}>{p.title}</h1>

@@ -1,0 +1,281 @@
+/*
+ * The building. HTML and CSS lay it out; with WebGL a canvas behind it draws the same shapes in 3D
+ * (src/building). Without WebGL the still pictures and the concrete colour below remain.
+ */
+.building {
+  --view-crop: 0.88; /* visible share of each room's height */
+  position: relative;
+  min-height: calc(100svh - var(--header-h));
+  margin-top: calc(-1 * var(--header-h));
+  padding: calc(var(--header-h) + 4px) 0 28px;
+  overflow: clip;
+  background: linear-gradient(var(--sky-top), var(--sky) 62%, var(--ground) 62%, var(--ground));
+  transition: --night 1s;
+}
+.building__canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.7s ease;
+}
+.is-live .building__canvas {
+  opacity: 1;
+}
+.building__facade {
+  position: relative;
+  transform-origin: 0 0;
+  /* wide enough to fill the screen's height with three floors and a roof */
+  width: min(100% - 2 * var(--gutter), clamp(1060px, 236svh - 800px, 1420px));
+  margin-inline: auto;
+}
+
+/* ---- Roof: the name as a sign, and the one-line introduction ---- */
+.roof {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px 40px;
+  padding: 0 0 36px 108px;
+}
+.roof__sign {
+  flex: none;
+  margin: 0;
+  font-size: clamp(4rem, 12svh, 7.25rem);
+  font-weight: 620;
+  line-height: 1;
+  letter-spacing: -0.05em;
+  white-space: nowrap;
+}
+.is-live .roof__sign {
+  color: transparent;
+}
+.is-live .roof__sign ::selection {
+  color: transparent;
+}
+.roof__text {
+  max-width: 500px;
+  color: var(--text);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}
+.roof__text p {
+  margin: 0;
+}
+
+.roof__role {
+  color: var(--ink);
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+.roof__links {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+.roof__links .button {
+  min-height: 40px;
+}
+.button--icon {
+  justify-content: center;
+  width: 44px;
+  padding: 0;
+}
+
+/* ---- Floors ---- */
+.floor {
+  display: grid;
+  grid-template-columns: 100px minmax(0, 1fr);
+  gap: 0 8px;
+}
+.floor__name {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  margin: 0;
+  padding-top: 8px;
+  font-size: var(--fs-lg);
+  letter-spacing: -0.02em;
+}
+.floor__name b {
+  font-weight: 640;
+}
+.floor__name span {
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  letter-spacing: 0;
+}
+/* the roof edge hides only a little of the top floor */
+.floor:first-child {
+  --crop: 0.94;
+}
+.floor__rooms {
+  display: grid;
+  grid-template-columns: repeat(var(--rooms), minmax(0, 1fr));
+  gap: 0 8px;
+  margin: 0;
+  padding: 0 8px;
+  background: var(--concrete);
+  list-style: none;
+}
+.is-live .floor__rooms {
+  background: none;
+}
+.room a {
+  position: relative;
+  display: block;
+  height: 100%;
+  color: var(--ink);
+  text-decoration: none;
+}
+.room__view {
+  display: block;
+  position: relative;
+  aspect-ratio: var(--w) / calc(var(--h) * var(--crop, var(--view-crop)));
+  overflow: hidden;
+}
+.room__view img {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  height: auto;
+  max-width: none;
+}
+.is-live .room__view img {
+  visibility: hidden;
+}
+.room__label {
+  display: grid;
+  align-content: start;
+  gap: 1px;
+  padding: 6px 4px 10px;
+  font-size: var(--fs-sm);
+  line-height: 1.35;
+}
+.room__name {
+  font-size: var(--fs-md);
+  font-weight: 640;
+  letter-spacing: -0.02em;
+}
+.room__what {
+  color: #3f4246;
+}
+.room__result {
+  color: #55585d;
+}
+.room__result b {
+  color: var(--ink);
+  font-weight: 640;
+  font-variant-numeric: tabular-nums;
+}
+/* The room under the pointer, or with keyboard focus */
+.room__name {
+  width: fit-content;
+  background: linear-gradient(var(--signal), var(--signal)) 0 100% / 0 2px no-repeat;
+  transition: background-size var(--dur) var(--ease-out);
+}
+.room a:is(:hover, :focus-visible) .room__name {
+  background-size: 100% 2px;
+}
+.room a:focus-visible {
+  outline-offset: -2px;
+}
+
+/* ---- Night: the lamps are on ---- */
+.is-night {
+  --sky-top: #0e1114;
+  --sky: #191d21;
+  --ground: #101214;
+}
+.is-night .building {
+  --ink: #f3f3f2;
+  --text: #c9ccce;
+  --muted: #989da1;
+  --line-strong: #4b5054;
+  --primary: #f3f3f2;
+  --on-primary: #101214;
+  --concrete: #2b2d2f;
+}
+.is-night .room__what,
+.is-night .room__result {
+  color: #a9adb0;
+}
+.is-night .building .button--icon img {
+  filter: invert(1);
+}
+
+/* ---- Inside a room: the page is the scene ---- */
+.is-inside {
+  overflow: hidden;
+  scrollbar-gutter: stable;
+  background: var(--surface);
+}
+.is-inside .building {
+  z-index: 60;
+  overflow: visible;
+}
+.is-inside .building__canvas {
+  background: linear-gradient(var(--sky-top), var(--ground));
+}
+.building__facade {
+  transition: opacity 0.35s ease;
+}
+.is-inside .building__facade {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ---- Low screens: lower rooms, smaller sign ---- */
+@media (max-height: 760px) and (min-width: 840px) {
+  .building {
+    --view-crop: 0.8;
+  }
+  .floor:first-child {
+    --crop: 0.88;
+  }
+  .roof {
+    padding-bottom: 32px;
+  }
+}
+
+/* ---- Phones and small tablets: two rooms side by side ---- */
+@media (max-width: 839px) {
+  .building {
+    --view-crop: 0.96;
+    padding-bottom: 20px;
+  }
+  .building__facade {
+    width: 100%;
+  }
+  .roof {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 16px;
+    padding: 4px var(--gutter) 28px;
+  }
+  .roof__sign {
+    font-size: min(16.6vw, 7.5rem);
+  }
+  .floor {
+    display: block;
+  }
+  .floor__name {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    padding: 12px 12px 10px;
+    background: var(--concrete);
+    font-size: var(--fs-base);
+  }
+  .is-live .floor__name {
+    background: none;
+  }
+  .floor__rooms {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .room:first-child:nth-last-child(odd) {
+    grid-column: 1 / -1;
+  }
+}

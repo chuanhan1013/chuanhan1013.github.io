@@ -1,6 +1,11 @@
 ---
 title: DRL-Based Collision-Free Motion Planning in Dynamic Environments
 blurb: Teaching a 7-DoF robot arm to reach its goal while avoiding moving obstacles, with reinforcement learning in simulation.
+glance:
+  name: DRL Motion Planning
+  what: Robot arm among moving obstacles
+  value: 'Ongoing'
+  note: NUS ARC
 kind: research
 categories: [motion-planning, robot-learning]
 order: 10
@@ -21,6 +26,12 @@ note: >-
   unpublished results are not shown.
 media:
   badge: NUS ARC · Ongoing
+  card:
+    src: /assets/media/dynur/franka-lab.webp
+    alt: >-
+      Photo of the 7-DoF Franka Research 3 arm with its parallel gripper on a bench in the Advanced Robotics
+      Centre lab at NUS
+    fit: cover
   items:
     - src: /assets/media/dynur/arm-avoidance.mp4
       poster: /assets/media/dynur/arm-avoidance-poster.webp

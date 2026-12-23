@@ -2,6 +2,10 @@
 title: Bio-Inspired Torque-Based Locomotion — SATA Reproduction & Isaac Lab Port
 shortTitle: SATA Locomotion
 blurb: Reproduced a torque-based quadruped locomotion paper (RSS 2025), then ported it from Isaac Gym to Isaac Lab.
+glance:
+  what: 'Quadruped RL, ported to Isaac Lab'
+  value: '48'
+  note: 'policies, sim'
 kind: project
 categories: [robot-learning]
 order: 20

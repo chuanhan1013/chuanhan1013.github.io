@@ -1,0 +1,145 @@
+---
+/** What a visitor reads inside a room: the same facts as the project page, on one card. */
+import type { Floor, RoomInfo } from '@/data/building';
+import { awards } from '@/data/education';
+import { experience } from '@/data/experience';
+import { contact, person, profile } from '@/data/site';
+import { isVideo, stillOf } from '@/lib/media';
+import { coverOf, projectUrl, type ProjectEntry } from '@/lib/projects';
+import Stack from './Stack.astro';
+
+interface Props {
+  room: RoomInfo;
+  floor: Floor;
+  entry?: ProjectEntry | undefined;
+}
+
+const { room, floor, entry } = Astro.props;
+const data = entry?.data;
+const cover = entry && coverOf(entry);
+const job = room.key === 'astar' ? experience.find((e) => e.title.startsWith('A*STAR')) : undefined;
+const award = room.key === 'court' ? awards.find((a) => a.title.includes('Basketball')) : undefined;
+const id = `sheet-${room.key}`;
+---
+
+<dialog class="sheet" id={id} data-sheet={room.key} aria-labelledby={`${id}-title`}>
+  <div class="sheet__card">
+    <div class="sheet__bar">
+      <span class="sheet__floor">
+        {floor.where} · {floor.when}
+      </span>
+      <button type="button" class="sheet__button" data-step="-1" aria-label="Previous room">
+        ←
+      </button>
+      <button type="button" class="sheet__button" data-step="1" aria-label="Next room">
+        →
+      </button>
+      <button type="button" class="sheet__button" data-leave aria-label="Back to the building">
+        ✕
+      </button>
+    </div>
+    <div class="sheet__body">
+      {entry && data && (
+        <>
+          <h2 id={`${id}-title`} tabindex="-1" autofocus>{data.glance.name ?? data.shortTitle ?? data.title}</h2>
+          <p class="sheet__lead">{data.blurb ?? data.glance.what}</p>
+          {data.results?.length ? (
+            <dl class="sheet__results">
+              {data.results.map((result) => (
+                <div>
+                  <dt>{result.value}</dt>
+                  <dd>{result.label}</dd>
+                </div>
+              ))}
+            </dl>
+          ) : (
+            <p class="sheet__note">{data.note}</p>
+          )}
+          {cover &&
+            (isVideo(cover) ? (
+              <video
+                class="sheet__media"
+                data-src={cover.src}
+                poster={cover.poster}
+                muted
+                loop
+                playsinline
+                preload="none"
+                aria-label={cover.alt}
+              />
+            ) : (
+              <img class="sheet__media" src={stillOf(cover)} alt={cover.alt} loading="lazy" decoding="async" />
+            ))}
+          <p class="sheet__meta">
+            {data.context}
+            <br />
+            {data.period}
+            {data.team && ` · ${data.team}`}
+          </p>
+          {data.stack && <Stack items={data.stack} label="Tools" />}
+          <div class="sheet__links">
+            <a class="button button--primary" href={projectUrl(entry)}>
+              Full write-up
+            </a>
+            {data.links
+              ?.filter((link) => /code|site|ablations/i.test(link.label))
+              .map((link) => (
+                <a class="button" href={link.href} target="_blank" rel="noreferrer">
+                  {link.label}
+                </a>
+              ))}
+          </div>
+        </>
+      )}
+      {job && (
+        <>
+          <h2 id={`${id}-title`} tabindex="-1" autofocus>{job.title}</h2>
+          <p class="sheet__lead">Robotics Research Intern, Embodied AI & Robotics</p>
+          {job.logo && <img class="sheet__logo" src={job.logo.src} alt="A*STAR logo" />}
+          <p>{job.text}</p>
+          <p class="sheet__meta">{job.when}</p>
+          <div class="sheet__links">
+            <a class="button button--primary" href={job.url} target="_blank" rel="noreferrer">
+              About the institute ↗
+            </a>
+          </div>
+        </>
+      )}
+      {award && (
+        <>
+          <h2 id={`${id}-title`} tabindex="-1" autofocus>{award.title}</h2>
+          <img
+            class="sheet__badge"
+            src={award.icon.src}
+            alt={award.icon.alt}
+            referrerpolicy={award.icon.remote ? 'no-referrer' : undefined}
+            loading="lazy"
+          />
+          <p>{award.text}</p>
+        </>
+      )}
+      {room.key === 'open' && (
+        <>
+          <h2 id={`${id}-title`} tabindex="-1" autofocus>{contact.title}</h2>
+          <p class="sheet__lead">{contact.text}</p>
+          <div class="sheet__links">
+            <a class="button button--primary" href={`mailto:${person.email}`}>
+              {person.email}
+            </a>
+            <a class="button" href="/cv.html">
+              CV
+            </a>
+            {profile.links
+              .filter((link) => link.icon !== 'mail')
+              .map((link) => (
+                <a class="button" href={link.href} target="_blank" rel="noreferrer">
+                  {link.label}
+                </a>
+              ))}
+          </div>
+        </>
+      )}
+    </div>
+  </div>
+  {room.play && <p class="sheet__play">{room.play}</p>}
+</dialog>

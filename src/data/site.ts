@@ -17,14 +17,14 @@ export const seo = {
     'Chuan-Han Li — Robotics, embodied AI, motion planning, multimodal perception, and reliable autonomy.',
   ogDescription:
     'Research and engineering portfolio in robotics, embodied AI, motion planning, multimodal perception, and AI engineering.',
-  themeColor: '#f7f9fc',
+  themeColor: '#cfd7da',
 } as const;
 
 export const nav: Link[] = [
-  { label: 'Research', href: '#research' },
   { label: 'Projects', href: '#projects' },
   { label: 'Experience', href: '#experience' },
   { label: 'Education', href: '#education' },
+  { label: 'Skills', href: '#skills' },
 ];
 
 export const profile = {
@@ -38,30 +38,18 @@ export const profile = {
 };
 
 export const hero = {
-  eyebrow: 'Robotics · Embodied AI',
-  /** One plain line under the name. */
+  /** Where I am now; the building below holds the rest. */
+  role: 'Robotics research intern at A*STAR, M.Sc. Robotics at NUS',
   tagline: 'I build robotic systems across perception, planning, and reliable autonomy.',
-  /** Scannable facts instead of paragraphs. `live` marks the availability line. */
-  facts: [
-    {
-      term: 'Now',
-      value: 'M.Sc. Robotics at NUS · research at the Advanced Robotics Centre and A*STAR IAIC',
-    },
-    { term: 'Research', value: 'Deep RL for manipulator motion planning in dynamic environments' },
-    { term: 'Based in', value: person.location },
-    { term: 'Open to', value: 'Robotics, embodied AI and research engineering roles', live: true },
-  ] as { term: string; value: string; live?: boolean }[],
-  /** Background film: an illustration of the research theme, labelled as such on the page. */
-  film: {
-    src: '/assets/media/dynur/arm-studio.mp4',
-    poster: '/assets/media/dynur/arm-studio-poster.webp',
-    note: 'Illustration · whole-arm avoidance',
-    href: '/projects/dynamic-manipulator-planning.html',
-  },
+};
+
+export const contact = {
+  title: 'Get in touch',
+  text: 'Based in Singapore. Open to robotics, embodied AI and research engineering roles.',
 };
 
 export const footer = {
-  text: 'Robotics and embodied AI portfolio. Built with Astro.',
+  text: 'Robot models: Unitree, Franka, Universal Robots, via MuJoCo Menagerie.',
   links: [
     { label: 'Email', href: `mailto:${person.email}` },
     { label: 'GitHub', href: person.github },
