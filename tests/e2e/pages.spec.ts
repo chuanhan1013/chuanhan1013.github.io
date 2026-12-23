@@ -174,3 +174,26 @@ test('a missing file alone does not make the page load again', async ({ page }) 
   await page.waitForTimeout(800);
   expect(loads).toBe(1);
 });
+
+for (const colorScheme of ['light', 'dark'] as const)
+  test(`the first visit is ${colorScheme === 'dark' ? 'night' : 'day'} on a ${colorScheme} device, later the visitor's choice counts`, async ({
+    page,
+  }) => {
+    const night = () => page.evaluate(() => document.documentElement.classList.contains('is-night'));
+    const dark = colorScheme === 'dark';
+    await page.emulateMedia({ colorScheme });
+    for (const path of ['/', '/cv.html', '/projects/catchpoint.html']) {
+      await page.goto(path);
+      expect(await night(), path).toBe(dark);
+    }
+    // the device changes its mind while the page is open
+    await page.goto('/');
+    await page.emulateMedia({ colorScheme: dark ? 'light' : 'dark' });
+    await expect.poll(night).toBe(!dark);
+    await page.locator('[data-lights]:visible').first().click();
+    expect(await night()).toBe(dark);
+    await page.emulateMedia({ colorScheme });
+    await page.emulateMedia({ colorScheme: dark ? 'light' : 'dark' });
+    await page.reload();
+    expect(await night()).toBe(dark);
+  });

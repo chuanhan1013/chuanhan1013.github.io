@@ -29,8 +29,8 @@ export function initWaking(section: HTMLElement): (key: string) => void {
         if (isIntersecting && key) wake(key);
       }
     },
-    // everything above a line a little below the middle, also what a quick scroll has jumped over
-    { rootMargin: '100000px 0px -38% 0px', threshold: 0.5 },
+    // everything above the middle of the screen, also what a quick scroll has jumped over
+    { rootMargin: '100000px 0px -50% 0px', threshold: 0.5 },
   );
   for (const pane of section.querySelectorAll('[data-asleep] [data-window]')) line.observe(pane);
   return wake;

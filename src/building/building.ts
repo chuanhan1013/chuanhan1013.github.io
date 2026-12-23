@@ -25,9 +25,11 @@ import {
 import type { Act, RoomState } from './acts';
 import { loadAssets, type Assets } from './assets';
 import { facadeMaterial, toneMapping } from './materials';
-import { Room, type Canvas, type Eye, type Frame, type Framing, type Rect, type Sun } from './room';
+import { ACROSS, Room, type Canvas, type Eye, type Frame, type Framing, type Rect, type Sun } from './room';
 
 const { abs, exp, hypot, max, min, log, PI, sin, cos } = Math;
+/** How fast lamps go on and off: most of the way in 1 / LIGHT seconds. */
+const LIGHT = 4;
 const clamp = (x: number, a = 0, b = 1) => min(max(x, a), b);
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const step = (a: number, b: number, x: number) => {
@@ -93,9 +95,9 @@ interface Slot {
   framing: Framing;
   onStage: Framing;
   special?: View | undefined;
-  lamp: { on: boolean; since: number; seen: boolean };
+  lamp: { on: boolean; seen: boolean };
   /** `now`: 0 = the light in the room is off and nothing moves (`data-asleep` on the page), 1 = on. */
-  wake: { on: boolean; since: number; now: number };
+  wake: { on: boolean; now: number };
 }
 /** A camera of its own for a room, in metres. */
 export interface View {
@@ -231,7 +233,7 @@ export class Building {
     this.sunLight.castShadow = true;
     this.sunLight.shadow.mapSize.setScalar(options.small ? 1024 : 2048);
     this.sunLight.shadow.normalBias = 0.6;
-    this.sunLight.shadow.radius = 2;
+    this.sunLight.shadow.camera.up.copy(ACROSS);
     this.scene.add(this.sunLight, this.sunLight.target, this.frame);
     options.section.prepend(this.canvas);
     this.canvas.addEventListener('webglcontextlost', () => this.end('lost'));
@@ -282,8 +284,8 @@ export class Building {
           wide: range(element.dataset['wide']),
           cut: Number(element.dataset['cut'] ?? 0),
         },
-        lamp: { on: false, since: 9, seen: false },
-        wake: { on: !('asleep' in element.dataset), since: 9, now: 'asleep' in element.dataset ? 0 : 1 },
+        lamp: { on: false, seen: false },
+        wake: { on: !('asleep' in element.dataset), now: 'asleep' in element.dataset ? 0 : 1 },
       });
       await pause();
     }
@@ -499,21 +501,15 @@ export class Building {
       const on = dark > (lamp.on ? 0.42 : 0.55);
       if (on !== lamp.on) {
         lamp.on = on;
-        lamp.since = 0;
         if (on && dt > 0) this.options.onLamp?.(room.key);
       }
-      lamp.since += dt;
-      // a tube light: a flash, a dip, then steady
-      const tube = (s: number) =>
-        s < 0.06 ? 1.15 : s < 0.11 ? 0.55 : mix(0.55, 1, clamp((s - 0.11) / 0.22));
-      const s = lamp.since;
-      const flicker = on ? tube(s) : 0;
-      const w = this.wake(slot, dt, tube);
+      const w = this.wake(slot, dt);
       const rest = lamp.seen ? 0.3 : 0.1;
       const chosen = slot === this.inside || (slot === this.hovered && !this.inside);
       const goal =
-        (on ? 1.25 * flicker * mix(0.2, 1, w) : mix(0.04, rest, w)) * (chosen ? 1.35 : this.inside ? 0.6 : 1);
-      const k = dt > 0 ? 1 - exp(-((on && s < 0.4) || slot.wake.since < 0.4 ? 60 : 9) * dt) : 1;
+        (on ? 1.25 * mix(0.2, 1, w) : mix(0.04, rest, w)) * (chosen ? 1.35 : this.inside ? 0.6 : 1);
+      // slowly enough that a row of rooms does not flash while somebody scrolls past
+      const k = dt > 0 ? 1 - exp(-LIGHT * dt) : 1;
       const { uLamp, uGlow, uDay } = room.uniforms;
       uLamp.value += (goal - uLamp.value) * k;
       uGlow.value += ((on ? 1.05 : 0.7) * (chosen ? 1.15 : 1) * mix(0.3, 1, w) - uGlow.value) * k;
@@ -534,23 +530,18 @@ export class Building {
   }
   /** Daylight in a room whose light is off, as a share of the full one. */
   private readonly unlit = new Color(0.3, 0.32, 0.36);
-  private wake({ element, wake, room }: Slot, dt: number, tube: (since: number) => number): number {
+  private wake({ element, wake, room }: Slot, dt: number): number {
     const on = !('asleep' in element.dataset);
-    if (on !== wake.on) {
-      wake.on = on;
-      wake.since = 0;
-      if (on && dt > 0) this.options.onLamp?.(room.key);
-    }
-    wake.since += dt;
-    const goal = on ? tube(wake.since) : 0;
-    wake.now += (goal - wake.now) * (dt > 0 ? 1 - exp(-(wake.since < 0.4 ? 40 : 8) * dt) : 1);
+    if (on && !wake.on && dt > 0) this.options.onLamp?.(room.key);
+    wake.on = on;
+    wake.now += ((on ? 1 : 0) - wake.now) * (dt > 0 ? 1 - exp(-LIGHT * dt) : 1);
     return wake.now;
   }
   /** Direct sun in one room: the evening shadow takes it away from below. */
   private sunFor(slot: Slot): Sun {
     const { sun, day } = this;
     const left = step(-0.45, 0.45, (day.lineNow - slot.rect.y - slot.rect.h / 2) / slot.rect.h);
-    return { ...sun, strength: sun.strength * left * mix(0.16, 1, min(slot.wake.now, 1)) };
+    return { ...sun, strength: sun.strength * left * mix(0.16, 1, slot.wake.now) };
   }
 
   // ---------------------------------------------------------------- views

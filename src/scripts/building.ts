@@ -37,7 +37,17 @@ function canRender(): boolean {
   return !!gl;
 }
 
-/** Sun buttons, on every page. The page's head sets the class before the first paint. */
+const chosenNight = (): string | null => {
+  try {
+    return localStorage.getItem('night');
+  } catch {
+    return null; // private mode
+  }
+};
+/**
+ * Sun buttons, on every page. The page's head sets the class before the first paint: the visitor's own
+ * choice, or else the device's.
+ */
 function initLights(changed: (night: boolean) => void): void {
   const buttons = [...document.querySelectorAll<HTMLElement>('[data-lights]')];
   const show = () => {
@@ -59,6 +69,12 @@ function initLights(changed: (night: boolean) => void): void {
       show();
       changed(night);
     });
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', ({ matches }) => {
+    if (chosenNight()) return;
+    root.classList.toggle('is-night', matches);
+    show();
+    changed(matches);
+  });
 }
 
 const clamp = (x: number) => Math.min(Math.max(x, 0), 1);

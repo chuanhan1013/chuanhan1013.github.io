@@ -30,12 +30,6 @@ const { title = seo.title, description = seo.description, room } = Astro.props;
   <Fragment slot="head">
     <link rel="preload" href={font} as="font" type="font/woff2" crossorigin />
     <script is:inline>
-      // Night is remembered; set before the first paint so that the page does not flash.
-      try {
-        if (localStorage.getItem('night') === '1') document.documentElement.classList.add('is-night');
-      } catch {
-        // storage can be blocked; it is day then
-      }
       // Cross-page view transitions can be skipped by the browser (e.g. a quick second
       // navigation); swallow those expected rejections instead of logging page errors.
       for (const type of ['pageswap', 'pagereveal']) {
