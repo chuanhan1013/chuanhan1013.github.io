@@ -178,8 +178,8 @@ export function initBuilding(): void {
       switchSound().catch((error: unknown) => console.warn('No sound', error));
     });
 
-  if (!canRender()) return;
   const start = async () => {
+    if (!canRender()) return;
     const [{ Building: Scene }, { Handles: Buttons }] = await Promise.all([
       import('../building/building'),
       import('./handles'),
