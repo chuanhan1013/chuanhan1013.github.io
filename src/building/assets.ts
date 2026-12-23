@@ -62,6 +62,8 @@ export interface BodySpec {
 export interface RobotModel {
   geometry: BufferGeometry;
   bodies: BodySpec[];
+  /** One skin over all joints, stored as the whole figure stands; else every part in its body's frame. */
+  whole?: boolean;
 }
 export interface Motion {
   rest: number[];
@@ -70,7 +72,7 @@ export interface Motion {
 }
 interface Meta {
   rooms: Record<string, RoomSpec>;
-  robots: Record<string, { mesh: number; bodies: BodySpec[] }>;
+  robots: Record<string, { mesh: number; bodies: BodySpec[]; whole?: boolean }>;
   motions: Record<string, Motion>;
   sign: { mesh: number; cap: number; low: number };
   range: { day: number; lamp: number; env: number };
@@ -126,14 +128,21 @@ function decode(bin: Uint8Array, spec: MeshSpec): BufferGeometry {
   return geometry;
 }
 
-/** Robots keep the number of the moving body in the last surface value. */
+/**
+ * Robots keep the number of the moving body in the last surface value. Where a skin bends, a second
+ * body (high byte) and its share (low byte) are in the second light value.
+ */
 function bones(geometry: BufferGeometry): BufferGeometry {
   const surface = geometry.getAttribute('surface').array as Uint8Array;
+  const light = geometry.getAttribute('light').array as Uint16Array;
   const index = new Uint8Array(surface.length);
   const weight = new Uint8Array(surface.length);
   for (let i = 0; i < surface.length; i += 4) {
+    const second = light[i / 2 + 1] ?? 0;
     index[i] = surface[i + 3] ?? 0;
-    weight[i] = 255;
+    index[i + 1] = second >> 8;
+    weight[i] = 255 - (second & 255);
+    weight[i + 1] = second & 255;
     surface[i + 3] = 0;
   }
   geometry.setAttribute('skinIndex', new BufferAttribute(index, 4));
@@ -203,6 +212,12 @@ export async function loadAssets(small: boolean): Promise<Assets> {
     return response;
   };
   const size = small ? 's' : 'l';
+  /** The figure's own four pictures. */
+  const FIGURE = 4;
+  const figure = Promise.all([
+    layers(`figure-paint-${size}.webp`, FIGURE, FIGURE, true),
+    layers(`figure-relief-${size}.webp`, FIGURE, FIGURE, false),
+  ]);
   const sheets = get('building.json')
     .then((r) => r.json() as Promise<Meta>)
     .then(async (meta) => ({
@@ -210,8 +225,9 @@ export async function loadAssets(small: boolean): Promise<Assets> {
       paint: await layers(`paint-${size}.webp`, meta.layers.length, meta.columns, true),
       relief: await layers(`relief-${size}.webp`, meta.layers.length, meta.columns, false),
     }));
-  const [{ meta, paint, relief }, bin, day, lamp, envDay, envLamp] = await Promise.all([
+  const [{ meta, paint, relief }, [skin, folds], bin, day, lamp, envDay, envLamp] = await Promise.all([
     sheets,
+    figure,
     get('building.bin').then(unpack),
     picture('light-day.webp'),
     picture('light-lamp.webp'),
@@ -230,12 +246,22 @@ export async function loadAssets(small: boolean): Promise<Assets> {
     return geometry;
   };
   const robots = new Map<string, RobotModel>();
-  for (const [name, { mesh: index, bodies }] of Object.entries(meta.robots))
-    robots.set(name, { geometry: bones(mesh(index)), bodies });
+  for (const [name, { mesh: index, ...model }] of Object.entries(meta.robots))
+    robots.set(name, { ...model, geometry: bones(mesh(index)) });
   return {
     meta,
     mesh,
     robots,
-    maps: { paint, relief, scales: meta.layers, day, lamp, envDay, envLamp, range: meta.range },
+    maps: {
+      paint,
+      relief,
+      scales: meta.layers,
+      figure: { paint: skin, relief: folds, scales: Array<number>(FIGURE).fill(1) },
+      day,
+      lamp,
+      envDay,
+      envLamp,
+      range: meta.range,
+    },
   };
 }

@@ -1,8 +1,10 @@
 /**
  * A basketball that keeps bouncing. Hit it down at the right moment and it comes back higher; or take it
- * and throw it at the rack.
+ * and throw it at the rack. Inside the room it is the owner's figure who dribbles; he watches a ball that
+ * is taken from him, and goes on when it is back.
  */
 import { Vector3 } from 'three';
+import { between, blend, DRIBBLE, Player, type Pose } from '../player';
 import { Ball } from './ball';
 import { clamp, damp, Hold, need, smoothstep, Spring, type MakeAct } from './shared';
 
@@ -10,8 +12,25 @@ const GRAVITY = 7;
 /** How high it bounces by itself: the top of the ball's way above the floor. */
 const QUIET = 0.62;
 const FASTEST = 5.2;
+/** Half the thickness of the figure's hand. */
+const PALM = 0.012;
+/** The arm that dribbles, when there is no ball for it: to the side, out of the ball's way. */
+const HAND = DRIBBLE.hand(0.76);
+const OPEN: Pose = { ...HAND, right_shoulder_roll: (HAND['right_shoulder_roll'] ?? 0) - 0.32 };
+/** The other one, for balance. */
+const FREE: Pose = {
+  left_shoulder_pitch: -0.25,
+  left_shoulder_roll: 0.02,
+  left_elbow: 0.95,
+  left_forearm: 0.3,
+  left_fingers: 0.3,
+  left_tips: 0.35,
+  left_thumb: 0.15,
+};
+/** Standing easy, while somebody else has the ball. */
+const EASY = { hips: 0.63, body: { left_hip_roll: 0.05, right_hip_roll: -0.05, waist_pitch: 0.05 } };
 
-export const court: MakeAct = ({ nodes, spec, sound, still }, at) => {
+export const court: MakeAct = ({ nodes, robots, spec, sound, still }, at) => {
   const k = spec.scale;
   const home = at(0.1, 1.0, 0.5);
   const ball = new Ball(need(nodes.get('ball'), 'ball'), {
@@ -39,6 +58,32 @@ export const court: MakeAct = ({ nodes, spec, sound, still }, at) => {
   /** The rack with the other balls: a box that a ball bounces off. */
   const rack = { from: at(0.98, 1.46, 0), to: at(1.84, 1.18, 0.9) };
 
+  const player = new Player(need(robots[0], 'figure'), need(nodes.get('under'), 'under'), still);
+  /** How much his hand is on the ball, and how much he is dribbling at all. */
+  let touches = 1;
+  let busy = 1;
+  let palm = DRIBBLE.high;
+  const eyes = new Vector3();
+  const play = (dt: number, clock: number, visitor: Vector3 | null) => {
+    const his = dribble && !hold.on;
+    // the top of the ball's way: too high for him, he takes the hand away in time
+    const top = ball.p.y + Math.max(0, ball.v.y) ** 2 / (2 * GRAVITY);
+    const reach = DRIBBLE.high * player.scale - ball.r;
+    const near = Math.hypot(ball.p.x - home.x, ball.p.z - home.z) < 0.09;
+    touches = damp(touches, his && near && top < reach + 0.03 ? 1 : 0, still ? 99 : 13, dt);
+    busy = damp(busy, his ? 1 : 0, 4, dt);
+    const wish = clamp((ball.p.y + ball.r) / player.scale + PALM, DRIBBLE.low + 0.04, DRIBBLE.high);
+    palm = damp(palm, wish, 45, dt);
+    const curl = { right_fingers: 0.22, right_tips: 0.25, right_thumb: -0.1 };
+    const arm = blend(OPEN, DRIBBLE.hand(palm), touches);
+    // he looks at the visitor, and now and then down; a ball that flies he follows
+    const down = !his || hits > 0 || clock % 5 > 3.9;
+    if (down) eyes.copy(ball.p);
+    else if (visitor) eyes.copy(visitor);
+    else eyes.set(Math.sin(clock * 0.37) * 1.1, 1.25, 3);
+    player.pose(between(EASY, DRIBBLE.stance, busy), { ...FREE, ...curl, ...arm }, eyes, dt);
+  };
+
   const up = (height: number) => Math.sqrt(2 * GRAVITY * height);
   // on its way up, like in the still picture
   if (!still) ball.v.y = up(Math.max(0, QUIET * k + ball.r - ball.p.y));
@@ -51,7 +96,9 @@ export const court: MakeAct = ({ nodes, spec, sound, still }, at) => {
     if (hits > 0 && next < QUIET * 1.05) hits = 0;
     ball.v.y = up(Math.max(next, 0.3) * k);
   }
-  const solid = ({ p, r }: Ball) => {
+  const solid = (b: Ball) => {
+    if (!dribble) player.block(b);
+    const { p, r } = b;
     const near = new Vector3(
       clamp(p.x, rack.from.x, rack.to.x),
       clamp(p.y, 0, rack.to.y),
@@ -82,8 +129,8 @@ export const court: MakeAct = ({ nodes, spec, sound, still }, at) => {
           ball.gravity = GRAVITY;
           const thrown = touch.v.length() > 0.7;
           ball.v.copy(touch.v).clampLength(0, FASTEST);
-          // a throw to the side goes back to the rack too
-          if (thrown) ball.v.z = -Math.abs(touch.v.x) * 0.16;
+          // a throw to the side goes back to the rack too, unless he stands in between
+          if (thrown && !player.there) ball.v.z = -Math.abs(touch.v.x) * 0.16;
           dribble = !thrown;
           lost = 0;
         },
@@ -101,7 +148,8 @@ export const court: MakeAct = ({ nodes, spec, sound, still }, at) => {
         },
       },
     ],
-    update({ dt }) {
+    update({ dt, t, indoors, pointer }) {
+      player.step(dt, !!indoors);
       hold.tick(dt);
       if (hold.on) {
         ball.gravity = 0;
@@ -132,11 +180,8 @@ export const court: MakeAct = ({ nodes, spec, sound, still }, at) => {
       if (ball.p.z < -2.35 && before.z < -0.3 && ball.v.z > 0) cloth.v += 0.9;
       if (banner) banner.rotation.x = clamp(cloth.step(dt, 0), -0.02, 0.3) + (still ? 0 : 0.004);
       if (!hold.on) ball.spin.y = damp(ball.spin.y, 1.2, 1, still ? 0 : dt);
+      if (player.figure.visible) play(dt, t, pointer(-1.2));
       ball.show(still && dribble && !hold.on && hits === 0 ? 0 : dt);
-    },
-    enter() {
-      if (still) return;
-      ball.v.y = Math.max(ball.v.y, up(1.0 * k));
     },
   };
 };

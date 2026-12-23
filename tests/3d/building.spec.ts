@@ -80,6 +80,38 @@ test.describe('on a phone', () => {
   });
 });
 
+test.describe('the figure', () => {
+  test.use({ contextOptions: { reducedMotion: 'reduce' }, viewport: { width: 1280, height: 720 } });
+
+  test('plays basketball only while somebody is in the room', async ({ page, pageErrors }) => {
+    test.setTimeout(60_000);
+    await force3d(page);
+    /** The rooms in which the figure can be seen. */
+    const seen = () =>
+      page.evaluate(() => {
+        interface Place {
+          room: { key: string; scene: { children: { bones?: object[]; visible: boolean }[] } };
+        }
+        const { slots } = (window as unknown as { building: { slots: Place[] } }).building;
+        return slots
+          .filter(({ room }) => ['court', 'shot'].includes(room.key))
+          .filter(({ room }) => room.scene.children.some((thing) => thing.bones && thing.visible))
+          .map(({ room }) => room.key);
+      });
+    await page.goto('/');
+    await expect(page.locator('html')).toHaveClass(/is-live/, { timeout: 30_000 });
+    expect(await seen()).toEqual([]);
+    await page.locator('[data-room="shot"] [data-enter]').click();
+    await expect.poll(seen, { timeout: 15_000 }).toEqual(['shot']);
+    await page.keyboard.press('ArrowRight');
+    await expect(page).toHaveURL(/#court$/);
+    await expect.poll(seen, { timeout: 15_000 }).toEqual(['court']);
+    await page.keyboard.press('Escape');
+    await expect.poll(seen, { timeout: 15_000 }).toEqual([]);
+    expect(pageErrors).toEqual([]);
+  });
+});
+
 test('a machine that is too slow gets the pictures back, also in an open room', async ({
   page,
   pageErrors,

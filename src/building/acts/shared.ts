@@ -30,6 +30,8 @@ export interface RoomState {
   hover: boolean;
   /** The visitor stands in this room. */
   inside?: boolean;
+  /** The visitor sees this room from within the building: stands in it, or walks past it. */
+  indoors?: boolean;
   /** The pointer in the room, on a plane `depth` metres in; null when it is elsewhere. */
   pointer: (depth: number) => Vector3 | null;
   /** The pointer on the floor, or on a level `height` metres above it; null when it is elsewhere. */

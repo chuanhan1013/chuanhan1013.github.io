@@ -7,14 +7,14 @@
   display: block;
   position: relative;
   width: 64px;
-  height: 70px;
+  height: 78px;
 }
 .guide__figure {
   position: absolute;
   right: 0;
   bottom: 0;
-  width: 40px;
-  height: 48px;
+  width: 44px;
+  height: 56px;
 }
 .guide__words {
   position: absolute;
@@ -49,10 +49,10 @@
 }
 @media (min-width: 600px) {
   .guide__button {
-    height: 86px;
+    height: 102px;
   }
   .guide__figure {
-    height: 64px;
+    height: 80px;
   }
 }
 
@@ -123,15 +123,16 @@
 @media (min-width: 840px) and (min-height: 481px) {
   /* Words beside the figure's head: above it there is no room under the header. */
   .guide__button {
-    width: 112px;
-    height: 64px;
+    width: 122px;
+    height: 80px;
   }
   .guide__figure {
     right: auto;
     left: 0;
+    width: 52px;
   }
   .guide:not(.is-live) .guide__words {
-    translate: -44px 0;
+    translate: -54px 0;
   }
   .guide__words::after {
     right: auto;

@@ -7,7 +7,8 @@ This folder makes the data for that 3D: `public/assets/building/`.
 ```
 sets.py ──bake.py──▶ room2/<room>.pkl ──────┐
 robots.py ─────────▶ robots.glb ────────────┼─ assemble.py + encode.mjs ─▶ public/assets/building/*
-motions.py ────────▶ motions.json ──────────┘                                      │
+motions.py ────────▶ motions.json ──────────┤                                      │
+figure/*.py ───────▶ figure.pkl, fig/*.png ─┘                                      │
                                               public/assets/building/still/*.webp ◀─ stills.mjs
 ```
 
@@ -20,6 +21,7 @@ motions.py ────────▶ motions.json ─────────�
 | `paths.py`                                                    | Where the work folder is (`BUILDING_WORK` changes it). It stays outside the repository: the dev server watches everything in it |
 | `robots.py`, `motions.py`                                     | Robot models with their joints, and joint paths solved with MuJoCo                                                              |
 | `humanoid.py`                                                 | The humanoid's two tasks: footsteps, balance, arm and fingers, from the table to the area on the floor and back                 |
+| `figure/`                                                     | The owner's toy figure and its movements, see below                                                                             |
 | `assemble.py`, `encode.mjs`                                   | Packs all rooms, textures and light into a few small files                                                                      |
 | `stills.mjs`                                                  | Takes the still pictures from the real page                                                                                     |
 | `card.mjs`                                                    | Takes the picture for shared links (LinkedIn, Slack) from the real page                                                         |
@@ -55,7 +57,33 @@ Sizes, texts, order and which part of a room a narrow window shows are in `src/d
    (`M.at('name', pivot)` starts a moving part, `robot(M, 'g1', pose, place, turn, scale)` places a robot).
    Widths of a floor add up to 18 m, rooms of one floor share a height. There is space for 16 rooms.
 3. Add the key to `FLOORS` in `assemble.py`, then bake, assemble and take the still as above.
-4. If something should move or react, add a function with the same key in `src/building/acts.ts`.
+4. If something should move or react, add a function with the same key in `src/building/acts/`.
+
+## The figure
+
+A toy figure of the site's owner sits on the roof ("Ask me"), opens the door in "Get in touch", dribbles in the NTU basketball room and
+throws, with the two sensors on his arm, in the shot sensing room. In those two rooms he is there only while a visitor is inside
+(`src/building/player.ts`), so that the building never shows him twice.
+
+He starts from `figure.glb` in the work folder. That file is private: it is **not** in this repository, and only somebody who has it can
+remake him. Everything that the site needs is in `public/assets/building/`.
+
+| File                                                   | What it does                                                                                           |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| `face.py`, `head.py`, `hand.py`, `shirt.py`, `legs.py` | The fine model, millions of triangles: strands of hair, five fingers, seams, folds, laces              |
+| `pieces.py`                                            | A light model of each part (55,000 triangles together); what it lacks goes into four pictures          |
+| `figure.py`                                            | Joins the parts and gives them 35 joints. Width and height of the shoulders: `OUT` and `shoulders()`   |
+| `sitpose.py`, `shaketable.py`, `playtable.py`          | Solve his poses: sitting, shaking hands, dribbling and throwing (`limbs.py` knows where his hands are) |
+
+```sh
+cd tools/building
+for i in 0 1 2 3; do py figure/pieces.py $i & done; wait   # 2 minutes
+py figure/figure.py
+py figure/shaketable.py && py figure/playtable.py          # only when his arms or shoulders changed
+cp ../../../building-work/handshake.json ../../../building-work/play.json ../../src/building/
+```
+
+Then bake `guide` and `open`, where he is part of the light, and assemble as above.
 
 ## Credits and licences
 
@@ -63,4 +91,5 @@ Sizes, texts, order and which part of a room a narrow window shows are in `src/d
 - Robots: [MuJoCo Menagerie](https://github.com/google-deepmind/mujoco_menagerie). Unitree G1 and Go2, Universal Robots UR5e: BSD-3-Clause.
   Franka FR3: Apache-2.0. Texts in `licences/`; `public/assets/building/LICENCES.txt` is published with the models.
 - Letters: Archivo and Inter, Open Font License. The Chinese line in one room is WenQuanYi Zen Hei (only its shapes, as geometry).
+- The figure: a likeness of the site's owner, made for this site; not for reuse.
 - NTU Owls badge: from the website of the University Basketball Association (UBA), unchanged.

@@ -54,6 +54,9 @@ for size, tag, q in ((512, 'l', (68, 62)), (256, 's', (72, 66))):
         c, r, s = layer(n, size); scale.append(s); y, x = i // cols * size, i % cols * size; A[y:y + size, x:x + size] = c; B[y:y + size, x:x + size] = r
     for a, name, qq in ((A, 'paint', q[0]), (B, 'relief', q[1])): Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype('u1')).save(f'{OUT}{name}-{tag}.webp', quality=qq, method=5)
 print(len(layers), 'layers', layers, 'cut', cut, {k: round(v, 2) for k, v in metal.items() if v > .3})
+# the figure has four pictures of its own, twice as fine
+for size, tag in ((1024, 'l'), (512, 's')):
+    for name, q in (('paint', 84), ('relief', 84)): Image.fromarray(np.concatenate([np.asarray(Image.open(C + f'fig/{name}{i}.png').resize((size, size), Image.LANCZOS)) for i in range(4)], 1)).save(f'{OUT}figure-{name}-{tag}.webp', quality=q, method=5)
 # ---- meshes
 raw = open(C + 'raw.bin', 'wb'); man = []; pos = 0
 def put(a):
@@ -61,7 +64,7 @@ def put(a):
     b = np.ascontiguousarray(a).tobytes(); raw.write(b); o = pos; pos += len(b); return [o, len(b)]
 def mesh(m, lit=False, tile=None, bones=None):
     P, N_, T, L, Cc, mi, I = m['P'], m['N'], m['T'], m['L'].copy(), m['C'].copy(), m['m'], m['I']
-    mats = m['mats']; lay = np.array([index.get(x['tex'], 0) for x in mats]); fl = np.array([(VLIT if lit else 0) | (CUT if x['tex'] in cut else 0) | (GLOW if lit and x['glow'] > 0 else 0) for x in mats])
+    mats = m['mats']; lay = np.array([int(x['tex'][7:]) if x['tex'].startswith('figure/') else index.get(x['tex'], 0) for x in mats]); fl = np.array([(VLIT if lit else 0) | (CUT if x['tex'] in cut else 0) | (GLOW if lit and x['glow'] > 0 else 0) for x in mats])
     rg = np.array([x['rough'] for x in mats]); mt = np.array([metal.get(x['tex'], x['metal']) for x in mats])
     leaf = np.array([x['tex'] in cut for x in mats])[mi][I[:, 0]]
     if leaf.any():  # leaves are seen from both sides
@@ -121,6 +124,10 @@ for r in J['scenes'][0]['nodes']:
     # two paints: the light shell is satin, dark parts are matt
     m = dict(P=P, N=N_, T=np.zeros((len(P), 2)), L=np.stack([1 - np.clip(seen, 0, 1), np.zeros(len(P))], 1), C=np.concatenate([Cc, np.zeros((len(P), 1))], 1), m=(lum < .3).astype(int), I=I, mats=[dict(tex='flat', rough=.34, metal=0., glow=0.), dict(tex='flat', rough=.42, metal=0., glow=0.)])
     meta['robots'][root['name']] = dict(mesh=mesh(m, bones=b), bodies=bodies)
+# ---- the figure: one skin over all joints, so a point can follow two bones; the second one and its share are packed into one number
+f = pickle.load(open(C + 'figure.pkl', 'rb')); two = f['b'] * 256 + np.round(f['w'] * 255)
+m = dict(P=f['P'], N=f['N'], T=f['T'], L=np.stack([1 - f['seen'], two / 65535], 1), C=np.concatenate([f['C'], np.zeros((len(f['P']), 1))], 1), m=f['m'], I=f['I'], mats=[dict(x, tex=x['tex']) for x in f['mats']])
+meta['robots']['figure'] = dict(mesh=mesh(m, bones=f['a']), bodies=f['bodies'], whole=True)
 # ---- motions and the roof sign
 meta['motions'] = {}
 for n, Q in mot.items(): Q = np.array(Q); cols = np.where(np.ptp(Q, axis=0) > 1e-3)[0]; meta['motions'][n] = dict(rest=[round(float(x), 3) for x in Q[0]], cols=cols.tolist(), frames=[[round(float(x), 3) for x in f] for f in Q[:, cols]])

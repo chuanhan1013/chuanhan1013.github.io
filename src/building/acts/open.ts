@@ -1,7 +1,7 @@
-/** The door opens when it comes into view, and can be pushed; the robot beside it offers its hand. */
+/** The door opens when it comes into view, and can be pushed; the figure beside it shows the way in and offers its hand. */
 import { Vector3 } from 'three';
 import { Handshake } from '../handshake';
-import { clamp, Hold, need, type MakeAct } from './shared';
+import { clamp, Hold, need, smoothstep, type MakeAct } from './shared';
 
 const AJAR = 0.12;
 const WIDE = 1.7;
@@ -22,6 +22,8 @@ export const door: MakeAct = ({ nodes, robots, spec, sound, still }) => {
   let last = 0;
   /** Where it goes by itself. */
   let goal = AJAR;
+  /** Seconds since the door began to open. */
+  let open = 0;
   const palm = new Vector3();
   const hold = new Hold(palm);
   const place = () => {
@@ -85,7 +87,9 @@ export const door: MakeAct = ({ nodes, robots, spec, sound, still }) => {
       }
       leaf.rotation.y = angle;
       place();
-      handshake?.update(t, dt, pointer(-handshake.palm.z));
+      open = goal === WIDE ? open + dt : 0;
+      const welcome = smoothstep(open, 0.1, 0.8) * (1 - smoothstep(open, 2.6, 3.5));
+      handshake?.update(t, dt, pointer(-handshake.palm.z), welcome);
     },
     ...(handshake && { handshake }),
   };

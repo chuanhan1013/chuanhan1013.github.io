@@ -508,8 +508,8 @@ export class Building {
     if (this.guide) {
       const { uDay, uLamp, uGlow } = this.guide.room.uniforms;
       uDay.value
-        .setRGB(1, 1, 1)
-        .lerp(new Color(0.9, 0.7, 0.55), warm)
+        .setRGB(0.8, 0.8, 0.8)
+        .lerp(new Color(0.74, 0.57, 0.45), warm)
         .multiplyScalar(mix(1, 0.05, n));
       uLamp.value = uGlow.value = max(n, warm * 0.8);
     }
@@ -595,6 +595,8 @@ export class Building {
     this.inside = slot;
   }
   private beside: Slot | undefined;
+  /** Rooms that the visitor sees from within the building, where nothing of the facade is in sight. */
+  private indoors = new Set<Slot | undefined>();
 
   /** Frames a room in its own way, both in its window and on the stage. */
   setView(key: string, view: View | null): void {
@@ -843,18 +845,28 @@ export class Building {
       slot === inside ||
       slot === this.hovered ||
       (this.slots.indexOf(slot) + this.turn) % 2 === 0;
-    const act = (slot: Slot) => {
-      if (this.options.reducedMotion && slot !== inside && dt > 0) return;
-      if (!turnOf(slot)) return;
+    // the room beside the open one, while it slides into the picture
+    const other = this.pass?.other ?? (this.shift === 0 ? undefined : this.beside);
+    // from the first moment of the flight back, the visitor is outside again
+    const indoors = new Set(e > 0.5 && this.entry.to > 0.5 ? [inside, other] : []);
+    const update = (slot: Slot, seconds: number) => {
       const chosen = slot === this.hovered || slot === inside;
       slot.room.act.update({
         t: this.clock,
-        dt: chosen ? dt : dt * 2,
+        dt: chosen ? seconds : seconds * 2,
         hover: chosen,
         inside: slot === inside,
+        indoors: indoors.has(slot),
         ...this.pointing(slot),
       });
     };
+    const act = (slot: Slot) => {
+      if (this.options.reducedMotion && !indoors.has(slot) && slot !== inside && dt > 0) return;
+      if (turnOf(slot)) update(slot, dt);
+    };
+    // a room that has slid out of the picture hears that it was left
+    for (const slot of this.indoors) if (slot && slot !== inside && !indoors.has(slot)) update(slot, 0.1);
+    this.indoors = indoors;
 
     if (e < 1) {
       const s = zoom?.s ?? 1;
@@ -906,7 +918,6 @@ export class Building {
         const rect = { ...zoom.rect, x: zoom.rect.x + dx };
         slot.room.draw(renderer, canvas, this.frameOf(slot, rect, eye, at + dx), this.sunFor(slot), true);
       };
-      const other = this.pass?.other ?? (this.shift === 0 ? undefined : this.beside);
       if (other || this.shift !== 0) {
         // the cut wall between the rooms
         renderer.setScissor(0, 0, size.w, size.h);

@@ -1,5 +1,5 @@
 /**
- * The button over the robot's hand in the "Open to roles" room. It is a real button, so it can be
+ * The button over the figure's hand in the "Get in touch" room. It is a real button, so it can be
  * reached with the keyboard, and inside the room it alone blocks scrolling.
  */
 import type { Building } from '../building/building';
@@ -7,8 +7,8 @@ import type { Handshake, ShakeEvent } from '../building/handshake';
 
 export const DOOR = 'open';
 const SIZE = 120;
-/** Robot metres that must fit into the picture; the camera comes a little closer in a shake. */
-const FIT = { width: 1.26, height: 0.98, close: 0.85 };
+/** Metres of the figure that must fit into the picture; the camera comes a little closer in a shake. */
+const FIT = { width: 1.52, height: 1.18, close: 0.8 };
 /** A finger hides what it touches: hold the hand a little above it. */
 const ABOVE_FINGER = 28;
 
@@ -54,7 +54,7 @@ export class ShakeButton {
     for (const type of ['pointerup', 'pointercancel'] as const)
       element.addEventListener(type, () => hold(false));
     element.addEventListener('contextmenu', (event) => event.preventDefault());
-    // Enter and Space: the robot does the shaking
+    // Enter and Space: the figure does the shaking
     element.addEventListener('click', (event) => {
       event.preventDefault();
       if (event.detail === 0) hand.greet();

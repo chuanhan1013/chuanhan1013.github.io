@@ -1,10 +1,9 @@
 /**
- * The handshake: the G1 at the red door offers its right hand; the visitor presses it and shakes.
+ * The handshake: the figure at the red door offers its right hand; the visitor presses it and shakes.
  *
- * No inverse kinematics here. handshake.json holds waist and arm angles, solved beforehand with
- * MuJoCo, for a small grid of palm positions; in between they are interpolated (3 mm error on
- * average, 19 mm in the farthest corner). Positions are metres in the robot's own frame: x forward, y to its
- * left, z up.
+ * No inverse kinematics here. handshake.json holds waist and arm angles, solved beforehand
+ * (tools/building/shaketable.py), for a small grid of palm positions; in between they are
+ * interpolated. Positions are metres in the figure's own frame: forward, to its left, up.
  */
 import { MathUtils, Matrix4, Vector3 } from 'three';
 import table from './handshake.json';
@@ -16,19 +15,23 @@ const { clamp, damp, lerp, smoothstep } = MathUtils;
 export type ShakeEvent = 'grip' | 'stroke' | 'release';
 type Point = [number, number, number];
 const AXES = [table.box.x, table.box.y, table.box.z] as [Point, Point, Point];
-const OFFER: Point = [0.39, -0.16, 0.96];
+const OFFER: Point = [0.33, -0.12, 0.775];
 /** Where the open hand points after a shake: down to the visitor's right, where the links are. */
-const SHOW: Point = [0.36, -0.1, 0.89];
-
-/** Finger angles, open and closed. Order: thumb 0–2, middle 0–1, index 0–1. */
-const OPEN = [0, 0.25, -0.1, 0.12, 0.15, 0.12, 0.15];
-const CLOSED = [0, -0.55, -0.7, 0.95, 0.9, 0.95, 0.9];
-/** Addresses in the joint vector of the G1. */
-const FIRST_FINGER = 43;
-const WAIST_YAW = 19;
-const WAIST_PITCH = 21;
-const WRIST_ROLL = 40;
-/** The robot shakes by itself when the visitor holds still. */
+const SHOW: Point = [0.3, -0.07, 0.715];
+/** The left arm shows the way in: joint, and its angle with the arm held out. */
+const WELCOME: [joint: string, angle: number][] = [
+  ['left_shoulder_pitch', 0.15],
+  ['left_shoulder_roll', 0.85],
+  ['left_shoulder_yaw', -0.5],
+  ['left_elbow', 0.45],
+];
+/** How far the right hand closes around another one. */
+const GRIP: [joint: string, angle: number][] = [
+  ['right_fingers', 0.5],
+  ['right_tips', 0.55],
+  ['right_thumb', 0.4],
+];
+/** The figure shakes by itself when the visitor holds still. */
 const STROKES = { size: 0.035, rate: 1.9, count: 3, after: 0.25 };
 
 /** Joint angles that bring the palm to `p`: trilinear interpolation in the table. */
@@ -65,15 +68,21 @@ export class Handshake {
   onEvent: ((event: ShakeEvent) => void) | undefined;
 
   private readonly rest: number[];
-  private readonly toRobot = new Matrix4();
+  private readonly toFigure = new Matrix4();
   private readonly at: Point = [...OFFER];
   private readonly speed: Point = [0, 0, 0];
   private held = false;
-  private grip = 0;
   private yaw = 0;
+  private readonly head = { yaw: 0, pitch: 0 };
+  /** Addresses of the joints that move here, in the joint vector. */
+  private readonly table: number[];
+  private readonly welcome: [joint: number, angle: number][];
+  private readonly fingers: [joint: number, angle: number][];
+  private grip = 0;
+  private readonly joint: Record<'waist' | 'bow' | 'forearm' | 'yaw' | 'pitch', number>;
   private bow = 0;
   private last: Point = [...OFFER];
-  /** How long the visitor has held still, and the time into the robot's own strokes (−1: none). */
+  /** How long the visitor has held still, and the time into the figure's own strokes (−1: none). */
   private still = 0;
   private stroke = -1;
   /** Started from the keyboard: wherever the pointer lies, it takes no part. */
@@ -86,42 +95,53 @@ export class Handshake {
   private high = 0;
 
   constructor(
-    private readonly robot: Robot,
+    private readonly figure: Robot,
     private readonly ceiling: number,
   ) {
-    this.rest = [...robot.q];
-    robot.updateMatrix();
-    this.toRobot.copy(robot.matrix).invert();
+    this.rest = [...figure.q];
+    const adr = (joint: string) => figure.adr(joint);
+    this.table = table.joints.map(adr);
+    this.welcome = WELCOME.map(([joint, angle]) => [adr(joint), angle]);
+    this.fingers = GRIP.map(([joint, angle]) => [adr(joint), angle]);
+    this.joint = {
+      waist: adr('waist_yaw'),
+      bow: adr('waist_pitch'),
+      forearm: adr('right_forearm'),
+      yaw: adr('neck_yaw'),
+      pitch: adr('neck_pitch'),
+    };
+    figure.updateMatrix();
+    this.toFigure.copy(figure.matrix).invert();
     this.palm.copy(this.inRoom(OFFER));
   }
 
-  private inRoom([x, y, z]: Point): Vector3 {
-    return new Vector3(x, z, -y).applyMatrix4(this.robot.matrix);
+  private inRoom([forward, left, up]: Point): Vector3 {
+    return new Vector3(left, up, forward).applyMatrix4(this.figure.matrix);
   }
-  private inRobot(p: Vector3): Point {
-    const v = p.clone().applyMatrix4(this.toRobot);
-    return [v.x, -v.z, v.y];
+  private inFigure(p: Vector3): Point {
+    const v = p.clone().applyMatrix4(this.toFigure);
+    return [v.z, v.x, v.y];
   }
 
   /**
-   * A picture of the robot from the hips up with its hand, `width` robot metres wide, for a window
-   * of the given shape (width / height). Follows the robot if its place in the room changes.
+   * A picture of the figure from the hips up with its hand, `width` of its metres wide, for a window
+   * of the given shape (width / height). Follows the figure if its place in the room changes.
    */
   view(width: number, shape: number): View {
-    const { scale, position } = this.robot;
+    const { scale, position } = this.figure;
     const k = scale.x;
     const distance = 2.3 * k;
-    // the picture is planned where the robot stands; the engine wants it at the front of the room
+    // the picture is planned where the figure stands; the engine wants it at the front of the room
     const shrink = distance / (distance - position.z);
-    const [eye, low] = [0.95 * k, 0.5 * k];
+    const [eye, low] = [0.92 * k, 0.36 * k];
     const lift = Math.max(0, eye + (low - eye) * shrink);
     // not higher than the room; when that makes the picture narrow, the hand matters more than the
-    // robot's other shoulder
+    // other shoulder
     const across = Math.min(width * k * shrink, (this.ceiling - lift) * shape);
     const missing = Math.max(0, 1.2 - across / (k * shrink));
     return {
       width: across,
-      x: position.x + (0.03 - 0.3 * missing) * k,
+      x: position.x + (0.11 - 0.3 * missing) * k,
       lift,
       eye: [eye, distance],
     };
@@ -145,9 +165,12 @@ export class Handshake {
     this.stroke = 0;
   }
 
-  /** `pointer` is the visitor's finger in the room, on the palm's plane. */
-  update(t: number, dt: number, pointer: Vector3 | null): void {
-    const finger = pointer && !this.alone ? this.inRobot(pointer) : null;
+  /**
+   * `pointer` is the visitor's finger in the room, on the palm's plane; `welcome` is how far the
+   * left arm shows the way in, 0 to 1.
+   */
+  update(t: number, dt: number, pointer: Vector3 | null, welcome: number): void {
+    const finger = pointer && !this.alone ? this.inFigure(pointer) : null;
     const goal: Point = [...OFFER];
     goal[2] += Math.sin(t * 1.6) * 0.006;
     this.since += dt;
@@ -168,11 +191,12 @@ export class Handshake {
     mix(goal, SHOW, show);
     this.move(inBox(goal), this.held ? 22 : 9, dt);
 
-    // the robot stands at an angle, so that its palm can be seen; its chest turns to the visitor,
-    // because it has no neck
-    const aside = clamp(((finger?.[1] ?? OFFER[1]) - OFFER[1]) * 0.5, -0.1, 0.1);
-    const look = 0.16 + show * 0.12 + near * aside;
-    this.yaw = damp(this.yaw, look, 5, dt);
+    // the figure stands at an angle, so that its palm can be seen; its head turns to the visitor
+    const aside = near * clamp(((finger?.[1] ?? OFFER[1]) - OFFER[1]) * 0.5, -0.1, 0.1);
+    this.yaw = damp(this.yaw, show * 0.12 + aside + welcome * 0.1, 5, dt);
+    // a glance at the door, or at the hand that it holds
+    this.head.yaw = damp(this.head.yaw, lerp(0.42 + show * 0.15, 0.85, welcome) - this.yaw, 5, dt);
+    this.head.pitch = damp(this.head.pitch, this.held ? 0.16 : show * 0.12, 5, dt);
     this.bow = damp(
       this.bow,
       this.held ? 0.02 + clamp(-this.speed[2] * 0.12, -0.03, 0.05) : show * 0.05,
@@ -181,11 +205,11 @@ export class Handshake {
     );
     this.grip = damp(this.grip, this.held ? 1 : 0, this.held ? 16 : 11, dt);
     this.effort = Math.min(1, Math.hypot(...this.speed) / 0.6);
-    this.pose(show);
+    this.pose(show, welcome);
     this.count();
   }
 
-  /** The visitor leads; when they hold still, the robot does three strokes, once per grip. */
+  /** The visitor leads; when they hold still, the figure does three strokes, once per grip. */
   private shake(goal: Point, finger: Point | null, dt: number): void {
     if (finger) {
       if (distance(finger, this.last) > dt * 0.12 && this.stroke < 0) this.still = Math.min(this.still, 0);
@@ -218,19 +242,25 @@ export class Handshake {
       }
   }
 
-  private pose(show: number): void {
+  private pose(show: number, welcome: number): void {
     const q = [...this.rest];
+    const add = (joint: number, angle: number) => (q[joint] = (q[joint] ?? 0) + angle);
+    const { waist, bow, forearm, yaw, pitch } = this.joint;
     // the table knows a straight waist, so look the palm up as seen from the turned one
     const [c, s] = [Math.cos(this.yaw), Math.sin(this.yaw)];
     const [x, y, z] = this.at;
     const angles = arm([c * x + s * y, c * y - s * x, z]);
-    table.joints.forEach((address, j) => (q[address] = angles[j] ?? 0));
-    q[WAIST_YAW] = (q[WAIST_YAW] ?? 0) + this.yaw;
-    q[WAIST_PITCH] = (q[WAIST_PITCH] ?? 0) + this.bow;
+    this.table.forEach((joint, j) => (q[joint] = angles[j] ?? 0));
+    const turned = q[waist] ?? 0;
+    add(waist, this.yaw);
+    add(bow, this.bow);
     // palm up when it shows the way
-    q[WRIST_ROLL] = clamp((q[WRIST_ROLL] ?? 0) + show * 1.25, -1.9, 1.9);
-    OPEN.forEach((open, i) => (q[FIRST_FINGER + i] = lerp(open, CLOSED[i] ?? open, this.grip)));
-    this.robot.pose(q);
+    add(forearm, -show * 1.1);
+    add(yaw, this.head.yaw - turned);
+    add(pitch, this.head.pitch - this.bow);
+    for (const [joint, angle] of this.welcome) q[joint] = lerp(q[joint] ?? 0, angle, welcome);
+    for (const [joint, angle] of this.fingers) add(joint, angle * this.grip);
+    this.figure.pose(q);
     this.palm.copy(this.inRoom(this.at));
   }
 

@@ -1,10 +1,14 @@
 /**
- * A shot at the hoop. Pull the ball back and flick it, or tap it. Two motion sensors sit on the sleeve of
- * the arm: every throw goes through the arm and appears in both signals on the screen.
+ * A shot at the hoop. Pull the ball back and flick it, or tap it. Two motion sensors sit on the arm:
+ * every throw goes through the arm and appears in both signals on the screen.
+ *
+ * From outside, a wooden arm on a stand throws. Inside the room the owner's figure takes its place and
+ * wears the two sensors: his hands follow a ball that the visitor pulls, and it is thrown back to him.
  */
-import { Vector3 } from 'three';
+import { Matrix4, Vector3 } from 'three';
+import { between, blend, Player, SHOOT, wear } from '../player';
 import { Ball } from './ball';
-import { clamp, Clay, Hold, need, smoothstep, Spring, type MakeAct } from './shared';
+import { clamp, Clay, damp, Hold, need, smoothstep, Spring, type MakeAct } from './shared';
 
 /** Slower than on Earth: the eye has time for the arm, the ball and the screen. */
 const GRAVITY = 4.4;
@@ -18,8 +22,16 @@ const LAST = 0.84;
 const APART = 0.29;
 /** Rest between two shots when nobody plays. */
 const PAUSE = 6;
+/** The figure's ball, in metres of his own: before the chest, and above the forehead. */
+const CHEST = { forward: 0.3, up: 0.86 };
+const READY = { forward: 0.29, up: 1.3 };
+/** Seconds that a ball flies back to him. */
+const PASS = 0.8;
+/** Ends of the cable between his sensors, in the frames of the upper arm and the forearm. */
+const CABLE = [new Vector3(-0.1645, -0.1258, 0.005), new Vector3(-0.059, -0.0114, 0.006)] as const;
+const CABLE_LENGTH = 0.2;
 
-export const shot: MakeAct = ({ nodes, spec, sound, still }, at) => {
+export const shot: MakeAct = ({ nodes, robots, spec, sound, still }, at) => {
   const k = spec.scale;
   const part = (name: string) => need(nodes.get(name), name);
   const g = GRAVITY * k;
@@ -74,6 +86,36 @@ export const shot: MakeAct = ({ nodes, spec, sound, still }, at) => {
       out.x = x + (x * c - y * s - x) * w;
       out.y = y + (x * s + y * c - y) * w;
     });
+  };
+
+  // ---------------------------------------------------------------- the figure with the same sensors
+  const player = new Player(need(robots[0], 'figure'), part('under'), still);
+  const bones = [player.figure.body('right_shoulder_yaw'), player.figure.body('right_forearm')] as const;
+  wear(part('upper'), bones[0]);
+  wear(part('lower'), bones[1]);
+  const lead = part('lead');
+  const wooden = [part('stand'), fore, hand, part('cable')];
+  /** Where he holds the ball, or reaches for it. */
+  const grasp = { ...CHEST };
+  /** He raises the ball and throws. */
+  let winds = false;
+  /** 1 = the arms after a throw; and for how much longer. */
+  const thrown = new Spring(0, 17, 0.8);
+  let follows = 0;
+  const [end, down, basis] = [new Vector3(), new Vector3(), new Matrix4()];
+  const eyes = new Vector3();
+  const stretch = () => {
+    player.figure.updateMatrixWorld(true);
+    const start = bones[0].localToWorld(lead.position.copy(CABLE[0]));
+    const x = bones[1].localToWorld(end.copy(CABLE[1])).sub(start);
+    const length = x.length();
+    x.divideScalar(length);
+    // it hangs outwards and down
+    const y = down.set(0.1, 1, -0.7);
+    y.addScaledVector(x, -y.dot(x)).normalize();
+    basis.makeBasis(x, y, new Vector3().crossVectors(x, y));
+    lead.quaternion.setFromRotationMatrix(basis);
+    lead.scale.setScalar(length / CABLE_LENGTH);
   };
 
   // ---------------------------------------------------------------- the net
@@ -141,8 +183,11 @@ export const shot: MakeAct = ({ nodes, spec, sound, still }, at) => {
   coming = 0.9;
 
   // ---------------------------------------------------------------- the ball
-  /** 'hand': waits on the hand; 'air': flies, bounces, lies about; 'away': between floor and hand. */
-  let state: 'hand' | 'air' | 'away' = 'air';
+  /**
+   * 'hand': waits on the hand; 'air': flies, bounces, lies about; 'away': between floor and hand;
+   * 'pass': on its way back to the figure.
+   */
+  let state: 'hand' | 'air' | 'away' | 'pass' = 'air';
   let time = 0;
   let wait = 0;
   let wasAbove = true;
@@ -154,6 +199,24 @@ export const shot: MakeAct = ({ nodes, spec, sound, still }, at) => {
       .sub(p)
       .divideScalar(seconds)
       .add(new Vector3(0, (g * seconds) / 2, 0));
+  const own = new Vector3();
+  /** The ball is where his hands can be. */
+  const reaches = () => {
+    const { x, y, z } = player.toOwn(ball.p, own);
+    const inRange = (v: number, [from, to]: readonly number[]) =>
+      v > (from ?? 0) - 0.08 && v < (to ?? 0) + 0.08;
+    return Math.abs(x - SHOOT.side) < 0.16 && inRange(z, SHOOT.forward) && inRange(y, SHOOT.up);
+  };
+  /** Somebody throws the ball back to him. */
+  const pass = (then: boolean) => {
+    state = 'pass';
+    time = 0;
+    winds = then;
+    ball.gravity = g;
+    ball.v.copy(speedTo(ball.p, player.toRoom(SHOOT.side, CHEST.up, CHEST.forward, own), PASS));
+    ball.spin.set(0, 0, -5);
+    if (mine) sound('whoosh', 0.35);
+  };
   const leave = (v: Vector3) => {
     state = 'air';
     time = 0;
@@ -164,6 +227,9 @@ export const shot: MakeAct = ({ nodes, spec, sound, still }, at) => {
     // backspin
     ball.spin.set(0, 0, 9);
     ball.press(0.1, v);
+    winds = false;
+    // his arms follow only a ball that was in his hands
+    if (reaches()) follows = 1;
     ready = 0;
     cock.rate = 15;
     cock.ratio = 0.3;
@@ -193,6 +259,7 @@ export const shot: MakeAct = ({ nodes, spec, sound, still }, at) => {
 
   const n = new Vector3();
   const solid = (b: Ball) => {
+    if (time > 0.45 && !hold.on) player.block(b);
     const { p, r } = b;
     // the board
     const front = hoop.z - (2.475 - HOOP.y) * k;
@@ -237,6 +304,41 @@ export const shot: MakeAct = ({ nodes, spec, sound, still }, at) => {
     }
   };
 
+  const play = (dt: number, visitor: Vector3 | null) => {
+    let goal = CHEST;
+    if (state === 'hand' && winds) goal = READY;
+    else if (hold.on) {
+      player.toOwn(ball.p, own);
+      goal = { forward: clamp(own.z, 0.25, 0.4), up: clamp(own.y, 0.8, 1.33) };
+    }
+    const quick = still ? 99 : hold.on ? 22 : winds ? 11 : 6;
+    grasp.up = damp(grasp.up, goal.up, quick, dt);
+    grasp.forward = damp(grasp.forward, goal.forward, quick, dt);
+    follows -= dt;
+    const e = still ? 0 : thrown.step(dt, follows > 0 ? 1 : 0);
+    // his head stays a little towards the visitor, so that his face is seen
+    if (state === 'hand' && winds) eyes.copy(hoop).setZ(hoop.z + 1.1);
+    else if (state !== 'hand') eyes.copy(ball.p).setZ(ball.p.z + 0.9);
+    else if (visitor) eyes.copy(visitor);
+    else if (wait > 1.2 || clock % 6 < 3) eyes.set(0.4, 1.3, 2.5);
+    else eyes.copy(hoop).setZ(hoop.z + 1.1);
+    const fingers = {
+      right_fingers: 0.12 + 0.45 * Math.max(0, e),
+      right_tips: 0.15 + 0.2 * Math.max(0, e),
+      left_fingers: 0.1,
+      left_tips: 0.15,
+      right_thumb: -0.1,
+      left_thumb: -0.1,
+    };
+    player.pose(
+      between(SHOOT.stance, SHOOT.endStance, e),
+      { ...blend(SHOOT.hands(grasp.forward, grasp.up), SHOOT.end, e), ...fingers },
+      eyes,
+      dt,
+    );
+    stretch();
+  };
+
   return {
     handles: [
       {
@@ -266,6 +368,12 @@ export const shot: MakeAct = ({ nodes, spec, sound, still }, at) => {
         },
         tap: () => {
           mine = true;
+          if (player.there) {
+            // he throws it, once he has it
+            if (state === 'hand') winds = true;
+            else pass(true);
+            return;
+          }
           leave(speedTo(ball.p, hoop, ball.p.y > 1.2 * k ? 0.85 : FLIGHT));
         },
       },
@@ -281,13 +389,30 @@ export const shot: MakeAct = ({ nodes, spec, sound, still }, at) => {
         },
       },
     ],
-    update({ dt }) {
+    update({ dt, indoors, pointer }) {
       clock += still ? 0 : dt;
       hold.tick(dt);
       time += dt;
+      const was = player.there;
+      const comes = player.step(dt, !!indoors);
+      for (const thing of wooden) thing.visible = !player.figure.visible;
+      lead.visible = player.figure.visible;
+      if (comes || was !== player.there) {
+        // the ball changes hands
+        state = 'hand';
+        winds = false;
+        follows = 0;
+        thrown.jump(0);
+        Object.assign(grasp, CHEST);
+        ball.size = still ? 1 : 0;
+        ball.spin.set(0, 0, 0);
+        ready = 1;
+        wait = comes ? 1.1 : PAUSE;
+      }
       if (hold.on) {
         const goal = spot.copy(hold.to).sub(ball.p);
-        goal.z = 0;
+        // over the spot where his hands are; or straight on
+        goal.z = player.there ? (player.toRoom(SHOOT.side, 1, CHEST.forward, own).z - ball.p.z) * 0.5 : 0;
         ball.v.addScaledVector(goal, 460 * dt).multiplyScalar(Math.exp(-38 * dt));
         // the sensors feel the hand that holds the ball
         live = Math.max(live, clamp(ball.v.length() / 4, 0, 1));
@@ -299,8 +424,16 @@ export const shot: MakeAct = ({ nodes, spec, sound, still }, at) => {
       bend();
       if (state === 'hand') {
         ball.v.set(0, 0, 0);
-        ball.p.copy(onHand(spot));
-        if (!still && (wait -= dt) < 0 && ready === 1 && cock.x > 0.95) {
+        if (player.there) {
+          player.toRoom(SHOOT.side, grasp.up, grasp.forward, ball.p);
+          wait -= dt;
+          if (!still && wait < 0 && !winds) {
+            mine = false;
+            winds = true;
+          }
+          if (winds && grasp.up > READY.up - 0.025) leave(speedTo(ball.p, hoop, FLIGHT));
+        } else ball.p.copy(onHand(spot));
+        if (!player.there && !still && (wait -= dt) < 0 && ready === 1 && cock.x > 0.95) {
           mine = false;
           // it leaves the hand as the arm comes forward
           leave(speedTo(ball.p, hoop, FLIGHT));
@@ -310,7 +443,22 @@ export const shot: MakeAct = ({ nodes, spec, sound, still }, at) => {
         // with less motion the ball hangs in the air until somebody takes it
         if (!still || mine || hold.free !== Infinity) ball.step(dt, solid);
         // back to the hand when the bouncing is over
-        if (!hold.on && (!still || mine) && time > 3.4 && ball.v.length() < 1.1) state = 'away';
+        if (!hold.on && (!still || mine) && time > 3.4 && ball.v.length() < 1.1) {
+          if (player.there) pass(false);
+          else state = 'away';
+        }
+      } else if (state === 'pass') {
+        ball.step(dt);
+        if (time >= PASS) {
+          state = 'hand';
+          player.toOwn(ball.p, own);
+          grasp.up = own.y;
+          grasp.forward = own.z;
+          ball.press(0.08, ball.v);
+          ball.spin.set(0, 0, 0);
+          if (mine) sound('grab', 0.6);
+          wait = mine ? PAUSE : 1.6;
+        }
       }
       if (state === 'away') {
         ball.step(dt, solid);
@@ -326,6 +474,7 @@ export const shot: MakeAct = ({ nodes, spec, sound, still }, at) => {
           mine = false;
         }
       }
+      if (player.figure.visible) play(dt, pointer(-1.2));
       ball.show(dt);
       hang(dt);
 

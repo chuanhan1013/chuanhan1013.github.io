@@ -346,10 +346,10 @@
   .building__facade {
     /* Wide enough for the introduction in four lines, down to the narrowest laptops. */
     --who: clamp(250px, 34vw - 100px, 26.5 * var(--small));
-    /* As high as the screen allows, and leaving room for the guide (166px with its gaps) and the introduction. */
+    /* As high as the screen allows, and leaving room for the guide (176px with its gaps) and the introduction. */
     --sign-size: min(
       clamp(56px, 17svh - 44px, 148px),
-      (var(--building-width) - var(--rail) - var(--who) - 166px) / 6.8
+      (var(--building-width) - var(--rail) - var(--who) - 176px) / 6.8
     );
     --label: calc(2 * var(--small) * 1.32 + var(--medium) * 1.25 + 15px);
     --roof: calc(var(--dock-height) + var(--sign-size) * 0.76 + 28px);

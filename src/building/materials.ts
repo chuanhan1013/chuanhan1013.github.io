@@ -47,12 +47,18 @@ ShaderChunk.tonemapping_pars_fragment = ShaderChunk.tonemapping_pars_fragment
   );
 export const toneMapping = CustomToneMapping;
 
-/** Pictures shared by all rooms. */
-export interface SurfaceMaps {
+/** Colour, and relief with roughness, one layer per material. */
+interface Layers {
   paint: DataArrayTexture;
   relief: DataArrayTexture;
   /** Brightness of every layer of `paint`. */
   scales: number[];
+}
+
+/** Pictures shared by all rooms. */
+export interface SurfaceMaps extends Layers {
+  /** The figure's own: skin, shirt, trousers and shoes, hair. */
+  figure: Layers;
   day: Texture;
   lamp: Texture;
   envDay: Texture;
@@ -215,7 +221,13 @@ const FRAGMENT = /* glsl */ `
       vec3 B = ( py * ux.x - px * uy.x ) * sign( turn );
       float size = max( dot( T, T ), dot( B, B ) );
       vec3 face = N;
-      if ( layer > 0.5 && size > 0.0 ) N = normalize( N + ( T * bend.x + B * bend.y ) * inversesqrt( size ) );
+      #ifdef FIGURE
+        // very small, as on the roof, folds and seams would only flicker
+        bend *= 1.0 - smoothstep( 0.006, 0.014, max( length( ux ), length( uy ) ) );
+        if ( size > 0.0 ) N = normalize( N + ( T * bend.x + B * bend.y ) * inversesqrt( size ) );
+      #else
+        if ( layer > 0.5 && size > 0.0 ) N = normalize( N + ( T * bend.x + B * bend.y ) * inversesqrt( size ) );
+      #endif
     #endif
 
     // stored light
@@ -230,8 +242,8 @@ const FRAGMENT = /* glsl */ `
         day *= left;
         lamp *= left;
       #endif
-      #ifdef PLAIN
-        // robots know which of their points lie hidden in joints and seams
+      #ifdef WORN
+        // robots and figures know which of their points lie hidden in joints and seams
         float seen = 1.0 - 0.85 * vLight.x;
         day *= seen;
         lamp *= seen;
@@ -272,6 +284,10 @@ const FRAGMENT = /* glsl */ `
     vec2 ab = vec2( -1.04, 1.04 ) * ( min( r.x * r.x, exp2( -9.28 * NV ) ) * r.x + r.y ) + r.zw;
     vec3 middle = ( uProbeDay[ 2 ] + uProbeDay[ 4 ] ) * 0.5 * uDay + ( uProbeLamp[ 2 ] + uProbeLamp[ 4 ] ) * 0.5 * uLamp;
     float open = clamp( bright( soft ) / max( bright( middle ), 0.001 ) * 1.4, mix( 0.12, 0.8, metal ), 1.0 );
+    #if defined( FIGURE ) && defined( OUTSIDE )
+      // under the open sky black hair would turn grey
+      open *= 0.3;
+    #endif
     result += reflected( reflect( -V, N ), rough ) * ( shine * ab.x + ab.y ) * open;
 
     #if NUM_DIR_LIGHTS > 0
@@ -314,7 +330,7 @@ const FRAGMENT = /* glsl */ `
   }`;
 
 /** 'ground': a moving part on which other things stand, so they darken it like the fixed parts. */
-export type SurfaceKind = 'fixed' | 'moving' | 'ground' | 'robot' | 'ghost' | 'glass';
+export type SurfaceKind = 'fixed' | 'moving' | 'ground' | 'robot' | 'figure' | 'ghost' | 'glass';
 
 /** One material of a room. Fixed parts have stored light, everything else moves through the room. */
 export function surface(
@@ -323,13 +339,16 @@ export function surface(
   room: RoomLook,
   shared: RoomUniforms,
 ): ShaderMaterial {
+  const { paint, relief, scales } = kind === 'figure' ? maps.figure : maps;
   const defines: Record<string, string | number> = {
-    LAYERS: maps.scales.length,
+    LAYERS: scales.length,
     LEVELS,
     BALLS: kind === 'fixed' || kind === 'ground' ? room.balls : 0,
   };
   if (kind !== 'fixed') defines['MOVING'] = '';
   if (kind === 'robot' || kind === 'ghost') defines['PLAIN'] = '';
+  if (kind === 'robot' || kind === 'ghost' || kind === 'figure') defines['WORN'] = '';
+  if (kind === 'figure') defines['FIGURE'] = '';
   if (kind === 'ghost') defines['GHOST'] = '';
   if (kind === 'glass') defines['GLASS'] = '';
   if (room.outside) defines['OUTSIDE'] = '';
@@ -345,9 +364,9 @@ export function surface(
     uniforms: {
       ...UniformsUtils.clone(UniformsLib.lights),
       ...shared,
-      uPaint: { value: maps.paint },
-      uRelief: { value: maps.relief },
-      uScale: { value: maps.scales },
+      uPaint: { value: paint },
+      uRelief: { value: relief },
+      uScale: { value: scales },
       uDayMap: { value: maps.day },
       uLampMap: { value: maps.lamp },
       uEnvDay: { value: maps.envDay },

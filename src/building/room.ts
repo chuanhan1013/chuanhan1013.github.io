@@ -104,7 +104,6 @@ export class Room {
     const look = { ...spec, outside, balls };
     const fixed = surface('fixed', maps, look, this.uniforms);
     const moving = surface('moving', maps, look, this.uniforms);
-    const robotPaint = surface('robot', maps, look, this.uniforms);
     const add = (geometry: Mesh['geometry'], material: typeof fixed, parent: Object3D): Mesh => {
       const mesh = new Mesh(geometry, material);
       mesh.castShadow = !material.transparent;
@@ -140,7 +139,8 @@ export class Room {
     const robots = spec.robots.map((r) => {
       const model = assets.robots.get(r.model);
       if (!model) throw new Error(`No robot ${r.model}`);
-      const paint = r.ghost ? surface('ghost', maps, look, this.uniforms) : robotPaint;
+      const kind = r.ghost ? 'ghost' : model.whole ? 'figure' : 'robot';
+      const paint = surface(kind, maps, look, this.uniforms);
       if (r.ghost) (paint.uniforms['uTint']?.value as Color).set('#ff2a1a');
       const robot = new Robot(model, paint);
       robot.position.fromArray(r.t);

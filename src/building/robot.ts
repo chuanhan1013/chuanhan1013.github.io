@@ -1,4 +1,4 @@
-/** A robot as one skinned mesh with rigid parts: one bone per moving body, driven by joint angles. */
+/** A robot, or a figure, as one skinned mesh: one bone per moving body, driven by joint angles. */
 import { Bone, Group, Matrix4, Quaternion, Skeleton, SkinnedMesh, Vector3, type Material } from 'three';
 import type { RobotModel } from './assets';
 
@@ -23,8 +23,11 @@ export class Robot extends Group {
       const [name, axis, adr] = spec.j;
       this.joints.push({ bone, rest: bone.quaternion.clone(), axis: new Vector3(...axis), adr, name });
     });
-    // every part is stored in the frame of its own body, so no bind pose has to be undone
-    const inverses = this.bones.map(() => new Matrix4());
+    // a robot's parts are stored in the frames of their own bodies: no bind pose has to be undone
+    this.skin.updateMatrixWorld(true);
+    const inverses = this.bones.map((bone) =>
+      model.whole ? bone.matrixWorld.clone().invert() : new Matrix4(),
+    );
     this.skin.bind(new Skeleton(this.bones, inverses), new Matrix4());
     this.skin.frustumCulled = false;
     this.skin.castShadow = true;
