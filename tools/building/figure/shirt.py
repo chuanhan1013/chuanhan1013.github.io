@@ -67,7 +67,9 @@ def collar(shell):
         else:
             g = (w - .16) / .84; p = K + (R - K) * g; dist, i = tree.query(p, k=40); ww = np.exp(-(dist / .012) ** 2) + 1e-9; ww = (ww / ww.sum(1, keepdims=True))[..., None]; n = unit((N[i] * ww).sum(1)); q = (V[i] * ww).sum(1); q = p - ((p - q) * n).sum(1, keepdims=True) * n; above = .0042 + .0105 * (1 - g) ** 1.6 + .0014 * np.sin(np.pi * g); on = q + n * above; f = step(g, .05, .42); p = p * (1 - f) + on * f + np.array([0, .0075, 0]) * np.sin(np.pi * min(g * 1.6, 1)) * (1 - f)[..., None] if np.ndim(f) else p * (1 - f) + on * f + np.array([0, .0075 * math.sin(math.pi * min(g * 1.6, 1)) * (1 - f), 0])
         rows.append(p)
-    P = np.array(rows)
+    P = np.array(rows); from scipy.ndimage import gaussian_filter1d
+    even = lambda L, sg: L + (lambda D: gaussian_filter1d(np.concatenate([2 * D[:1] - D[60:0:-1], D, 2 * D[-1:] - D[-2:-62:-1]]), sg, axis=0)[60:-60] - D)(L - np.linspace(L[0], L[-1], len(L)))
+    P[-1] = even(P[-1], 9); P[8:, 0], P[8:, -1] = (gaussian_filter1d(P[8:, i], 3, axis=0, mode='nearest') + (P[8:, i][-1:] - gaussian_filter1d(P[8:, i], 3, axis=0, mode='nearest')[-1:]) * np.linspace(0, 1, len(P) - 8)[:, None] for i in (0, -1))
     for _ in range(14): P[1:-1, 1:-1] += .5 * ((P[2:, 1:-1] + P[:-2, 1:-1] + P[1:-1, 2:] + P[1:-1, :-2]) / 4 - P[1:-1, 1:-1])
     # finer, then stitches along the outer edge and at the points
     from scipy.ndimage import zoom
@@ -87,8 +89,28 @@ def tee(V, F, levels=2):
     V, F = dense(V, F, levels); N = normals(V, F); x, y, z = V.T; S = np.c_[x, y]; d = np.zeros(len(V)); on = step(N[:, 2], 0, .5)
     for a, b, w, h, g in (((-.045, .97), (.030, .915), .0085, .0024, .006), ((.050, .965), (-.020, .885), .0090, .0022, -.006), ((-.050, .86), (.035, .82), .0100, .0024, .005), ((.045, .80), (-.035, .755), .0095, .0026, -.006), ((-.04, .715), (.04, .690), .0085, .0026, .004), ((.02, .665), (-.045, .640), .0080, .0022, .003)): d += h * on * fold(S, a, b, w, g)
     d += .0010 * noise(V, .04, 21) + .0004 * noise(V, .015, 22); W = V + N * d[:, None]; return W, F, np.tile(WHITE, (len(V), 1)) * (1 + .03 * noise(V, .03, 23))[:, None], np.full(len(V), .86)
-def neckband(V, F, levels=3):
-    V, F = dense(V, F, levels); N = normals(V, F); th = np.arctan2(V[:, 0], V[:, 2]); d = .00055 * np.cos(th * 132) * step(np.abs(N[:, 1]), .98, .7); return V + N * (d + .0016)[:, None], F, np.tile(WHITE * .97, (len(V), 1)), np.full(len(V), .88)
+# ---- the round neck of the T-shirt: where it is cut, its ribbed band, and the skin inside
+def cut(x, z): return 1.053 - .23 * z + 1.7 * x * x
+def neckline(V, F, m=720):
+    """V, F: the closed shell that the figure came with -> the shell with a hole, points, outward and downward directions around the hole"""
+    N = normals(V, F); out = (N[:, 1] > -.2) & (V[:, 1] > .97); T = V[out]; ph = np.linspace(-np.pi, np.pi, m, endpoint=False); a = np.arctan2(T[:, 0], T[:, 2]); r = np.hypot(T[:, 0], T[:, 2]); rows = []
+    for p in ph:      # the cross-section of the shell in this direction, from the neck outwards
+        g = np.abs((a - p + np.pi) % (2 * np.pi) - np.pi) < .05; o = np.argsort(r[g]); rr, yy = r[g][o], T[g, 1][o]; q = np.linspace(.050, .125, 60); y = np.interp(q, rr, np.convolve(np.pad(yy, 4, mode='edge'), np.ones(9) / 9, 'valid')); x, z = q * np.sin(p), q * np.cos(p); f = y - cut(x, z); i = max(1, int(np.argmax(f < 0))); t = f[i - 1] / (f[i - 1] - f[i] + 1e-12); rows.append((q[i - 1] + (q[i] - q[i - 1]) * t, y[i - 1] + (y[i] - y[i - 1]) * t, (y[min(i + 5, 59)] - y[max(i - 5, 0)]) / (q[min(i + 5, 59)] - q[max(i - 5, 0)])))
+    from scipy.ndimage import gaussian_filter1d
+    R, H, G = (gaussian_filter1d(np.array(c), 14, mode='wrap') for c in zip(*rows)); e = np.stack([np.sin(ph), 0 * ph, np.cos(ph)], 1); up = np.array([0, 1., 0]); down = unit(e + up * G[:, None]); face = unit(-e * G[:, None] + up); return e * R[:, None] + up * H[:, None], face, down, e
+def ring(rows):
+    """A closed strip from rows of points that each go once around."""
+    P = np.array(rows); n, m = P.shape[:2]; i = np.arange(n - 1)[:, None] * m + np.arange(m); j = np.arange(n - 1)[:, None] * m + (np.arange(m) + 1) % m; F = np.concatenate([np.c_[i.ravel(), j.ravel(), (j + m).ravel()], np.c_[i.ravel(), (j + m).ravel(), (i + m).ravel()]]); return P.reshape(-1, 3), F
+def neck_parts(V, F):
+    P, face, down, e = neckline(V, F); m = len(P); run = np.cumsum(np.linalg.norm(np.roll(P, -1, 0) - P, axis=1)); count = round(run[-1] / .0026); wave = np.cos(run / run[-1] * count * 2 * np.pi)[:, None]
+    # the band: a flat tube, ribbed on its outside; its lower edge is sewn to the shirt
+    rows = []; w, t = .0068, .0024
+    for a in np.linspace(0, 2 * np.pi, 49): c, s = np.sign(np.cos(a)) * abs(np.cos(a)) ** .75, np.sign(np.sin(a)) * abs(np.sin(a)) ** .75; on = step(s, 0, .5) * step(abs(c), .97, .75); rows.append(P + down * c * w + face * (s * t + .0008 + .0011 * (1 - c) / 2 + .00045 * wave * on))
+    B, G = ring(rows); B, G = orient(B, G); band = (B, G, np.tile(WHITE * .95, (len(B), 1)), np.full(len(B), .90))
+    # the neck, and the skin between it and the band
+    rows = [e * r + np.array([0, h, 0]) for h, r in ((1.150, .0430), (1.135, .0436), (1.120, .0443), (1.105, .0452), (1.093, .0461))]; inner = e * .0470 + np.array([0, 1.082, 0])
+    for q in np.linspace(0, 1, 26): out = P - face * .0052 + down * .010; low = inner * [1, 0, 1] + np.array([0, 1, 0]) * (out[:, 1:2] + .003); rows.append((1 - q) ** 2 * inner + 2 * q * (1 - q) * low + q * q * out)
+    Y, G = ring(rows); yoke = (Y, G if (normals(Y, G) * e.repeat(1, 0)[np.tile(np.arange(m), 31)]).sum(1).mean() + normals(Y, G)[:, 1].mean() > 0 else G[:, ::-1]); return band, yoke
 def shirt():
     """-> {name: (V, F, colour, rough)}"""
     src = source(); out = {}; body = next((V, F) for p, m, V, F in src if p == 'Torso' and 'navy' in m and len(V) > 5000); out['shirt'] = torso(*body); out['collar'] = collar(body)
@@ -96,8 +118,9 @@ def shirt():
     for i, y in enumerate((.94, .823, .708)): b = fr[np.abs(V[fr, 1] - y) < .003]; edge_x = V[b, 0].max(); j = b[np.argmin(np.abs(V[b, 0] - edge_x + .0100))]; n = unit(N[b[np.abs(V[b, 0] - V[j, 0]) < .006]].mean(0)); out[f'button{i}'] = button(V[j] + n * .0016, n)
     for p, m, V, F in src:
         if p.startswith('Arm') and 'navy' in m: out['sleeve' + p[-1]] = sleeve(V, F, 1 if p[-1] == 'L' else -1)
-        if p == 'Torso' and 'Chalk' in m: out['tee' if len(V) > 1500 else 'neckband'] = (tee if len(V) > 1500 else neckband)(V, F)
+        if p == 'Torso' and 'Chalk' in m and len(V) > 1500:
+            W, G = dense(V, F, 2); out['neckband'], out['yoke'] = neck_parts(W, G); W, G, c, r = tee(V, F, 3); keep = (W[:, 1] < cut(W[:, 0], W[:, 2]) + .0015)[G].all(1); used = np.unique(G[keep]); mp = np.zeros(len(W), int); mp[used] = np.arange(len(used)); out['tee'] = (W[used], mp[G[keep]], c[used], r[used])
         if p == 'Torso' and 'Peach' in m: W, G = dense(V, F, 2); out['neck'] = (W, G, np.tile([.55, .345, .235], (len(W), 1)), np.full(len(W), .55))
     return out
 if __name__ == '__main__':
-    import time; t = time.time(); o = shirt(); print({k: len(v[0]) for k, v in o.items()}, round(time.time() - t, 1)); peek(list(o.values()), WORK + 's1.png', [(.35, .83, 1.5, .12, 0), (-.5, .95, .8, .15, 0), (3.5, .85, 1.5, .12, 0)], 640, 14); print(round(time.time() - t, 1))
+    import time; t = time.time(); o = shirt(); o['yoke'] = (*o['yoke'], np.tile([.50, .30, .19], (len(o['yoke'][0]), 1)), np.full(len(o['yoke'][0]), .5)); print({k: len(v[0]) for k, v in o.items()}, round(time.time() - t, 1)); peek(list(o.values()), WORK + 's1.png', [(0, 1.0, .75, .06, 0), (.6, 1.0, .75, .10, 0), (0, 1.0, .75, .45, 0)], 640, 14); print(round(time.time() - t, 1))

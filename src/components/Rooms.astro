@@ -22,6 +22,9 @@ const { rooms } = Astro.props;
 <dialog class="rooms" aria-label="Rooms" data-rooms>
   <div class="rooms__stage" data-stage-wide>
     <img src={`/assets/building/still/${rooms[0]?.key}.webp`} alt="" loading="lazy" data-still-wide hidden />
+    <p class="scene-tag" data-scene-tag>
+      Illustration
+    </p>
     <p class="hint" data-hint></p>
   </div>
   <div class="rooms__track" data-track>

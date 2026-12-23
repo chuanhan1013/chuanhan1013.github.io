@@ -31,7 +31,7 @@ const duties = job && cv.sections.flatMap((s) => s.entries).find((e) => e.title 
 const results = room.figures === false ? [] : (project?.results ?? []);
 /** "Team of 5 · control lead": who he worked with, and what he did. */
 const [team, ...parts] = project?.team?.split(' · ') ?? [];
-const part = parts.join(' · ');
+const part = parts.join(' · ') || project?.part;
 const place = room.floor?.where === 'Work & research' ? project?.context.split(' · ')[0] : room.floor?.where;
 const subtitle = [place, job?.when ?? project?.period, team].filter(Boolean).join(' · ');
 const tools = project?.stack?.map((tool) => tool.label).join(', ');
@@ -52,6 +52,7 @@ const id = `room-${room.key}`;
 >
   <div class="sheet__stage" data-stage>
     <Still room={room} data-still />
+    {(project || job) && <p class="scene-tag">Illustration</p>}
     {room.play && (
       <p class="hint" data-hint>
         {room.play}

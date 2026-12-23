@@ -70,6 +70,8 @@ export const projectSchema = z.object({
   context: z.string(),
   /** e.g. "Solo", "Team of 4 · control & simulation lead". */
   team: z.string().optional(),
+  /** What he did himself, where `team` does not say it. */
+  part: z.string().max(110).optional(),
   contextLogo: logoMarkSchema.optional(),
   /** Official site of the organisation named first in `context`; that name becomes a link. */
   contextUrl: z.url().optional(),

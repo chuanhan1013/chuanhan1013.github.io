@@ -502,7 +502,7 @@ def shot(S, M):
 def player(M, at, yaw):
     """The owner's figure, only there while a visitor stands in the room: it gives and takes no stored light, and three
     soft balls darken the floor under it. src/building/player.ts moves it (poses: playtable.py)."""
-    figure(M, figure_pose(), at, yaw, 1.2); M.nobake.add(M.node); k = 1.2; c, s = math.cos(yaw), math.sin(yaw); M.at('under', (at[0], at[1], 0), bake=False, shade=[(x * k * c + z * k * s, y * k, -x * k * s + z * k * c, r * k) for x, y, z, r in ((.1, .05, .02, .10), (-.1, .05, .02, .10), (0, .42, 0, .17))]); M.box((at[0], at[1], -.06), (.02, .02, .02), K1(), bevel=0)
+    figure(M, figure_pose(), at, yaw, 1.2, sport=True); M.nobake.add(M.node); k = 1.2; c, s = math.cos(yaw), math.sin(yaw); M.at('under', (at[0], at[1], 0), bake=False, shade=[(x * k * c + z * k * s, y * k, -x * k * s + z * k * c, r * k) for x, y, z, r in ((.1, .05, .02, .10), (-.1, .05, .02, .10), (0, .42, 0, .17))]); M.box((at[0], at[1], -.06), (.02, .02, .02), K1(), bevel=0)
 
 def court(S, M):
     ox = plaster('#6c1824'); shell(S, ox, court_floor(), skirt=oak(), strip=0); w = mat('#f4f2ec', .4)

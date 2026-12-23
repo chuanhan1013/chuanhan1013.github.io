@@ -22,7 +22,7 @@ def bones():
     return f, (t0, t1, t2)
 def field(P):
     Q = P - MID; f, th = bones()
-    arm = capsule(Q, (.10, 0, 0), (.27, 0, 0), .0345, .0335); arm = smin(arm, capsule(Q, (.27, 0, 0), (.372, 0, 0), .0330, .0225), .02)
+    arm = capsule(Q, (.10, 0, 0), (.27, 0, 0), .0345, .0335); arm = smin(arm, capsule(Q, (.27, 0, 0), (.372, 0, 0), .0330, .0225), .02); arm = smin(arm, capsule(Q, -MID, (.125, .001, 0), .0432, .0338), .012)      # the shoulder is a ball around its joint
     q = Q - np.array([.409, 0, .0005]); half = .031 + .0035 * np.clip(q[..., 0] / .03, -1, 1); palm = rbox(q * np.stack([np.ones_like(half), np.ones_like(half), .0345 / half], -1), (.036, .0148, .0345), .0135)
     d = smin(arm, palm, .016); d = smin(d, ellipsoid(Q, (.399, .0095, .017), (.022, .0125, .014)), .010); d = smin(d, ellipsoid(Q, (.402, .0085, -.017), (.025, .0105, .012)), .010)
     fingers = np.full(d.shape, 9.)
@@ -30,7 +30,7 @@ def field(P):
         one = capsule(Q, pts[0], pts[1], r * 1.03, r); one = smin(one, capsule(Q, pts[1], pts[2], r, r * .97), .003); one = smin(one, capsule(Q, pts[2], pts[3], r * .97, r * .84), .003); fingers = smin(fingers, one, .0016)
     d = smin(d, fingers, .0045); thumb = smin(capsule(Q, th[0], th[1], .0142, .0118), capsule(Q, th[1], th[2], .0116, .0096), .004); return smin(d, thumb, .0085)
 def hand():
-    V, F = solid(field, (.17, -.070, -.052), (.515, .040, .078), .00125); V = relax(V, F, 3, .4); Q = V - MID; N = normals(V, F); d = np.zeros(len(V)); col = np.tile(SKIN, (len(V), 1)); rough = np.full(len(V), .55); f, th = bones()
+    V, F = solid(field, (-.052, -.070, -.056), (.515, .064, .078), .0014); V = relax(V, F, 3, .4); Q = V - MID; N = normals(V, F); d = np.zeros(len(V)); col = np.tile(SKIN, (len(V), 1)); rough = np.full(len(V), .55); f, th = bones()
     warm = np.zeros(len(V))
     for pts, r in f + [(list(th), .0112)]:
         near = np.min([np.linalg.norm(Q - p - np.clip(((Q - p) @ (q - p)) / ((q - p) @ (q - p)), 0, 1)[:, None] * (q - p), axis=1) for p, q in zip(pts[:-1], pts[1:])], axis=0) < r * 1.5

@@ -209,7 +209,7 @@ export const floors: Floor[] = [
   },
   {
     id: 'ntu',
-    where: 'NTU',
+    where: 'NTU, Taiwan',
     degree: 'B.S. in Biomechatronics Engineering',
     when: '2022–2026',
     height: 2.12,

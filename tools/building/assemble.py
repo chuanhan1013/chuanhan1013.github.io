@@ -54,15 +54,15 @@ for size, tag, q in ((512, 'l', (68, 62)), (256, 's', (72, 66))):
         c, r, s = layer(n, size); scale.append(s); y, x = i // cols * size, i % cols * size; A[y:y + size, x:x + size] = c; B[y:y + size, x:x + size] = r
     for a, name, qq in ((A, 'paint', q[0]), (B, 'relief', q[1])): Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype('u1')).save(f'{OUT}{name}-{tag}.webp', quality=qq, method=5)
 print(len(layers), 'layers', layers, 'cut', cut, {k: round(v, 2) for k, v in metal.items() if v > .3})
-# the figure has four pictures of its own, twice as fine
+# the figure has five pictures of its own, twice as fine
 for size, tag in ((1024, 'l'), (512, 's')):
-    for name, q in (('paint', 84), ('relief', 84)): Image.fromarray(np.concatenate([np.asarray(Image.open(C + f'fig/{name}{i}.png').resize((size, size), Image.LANCZOS)) for i in range(4)], 1)).save(f'{OUT}figure-{name}-{tag}.webp', quality=q, method=5)
+    for name, q in (('paint', 84), ('relief', 84)): Image.fromarray(np.concatenate([np.asarray(Image.open(C + f'fig/{name}{i}.png').resize((size, size), Image.LANCZOS)) for i in range(5)], 1)).save(f'{OUT}figure-{name}-{tag}.webp', quality=q, method=5)
 # ---- meshes
 raw = open(C + 'raw.bin', 'wb'); man = []; pos = 0
 def put(a):
     global pos
     b = np.ascontiguousarray(a).tobytes(); raw.write(b); o = pos; pos += len(b); return [o, len(b)]
-def mesh(m, lit=False, tile=None, bones=None):
+def mesh(m, lit=False, tile=None, bones=None, sets=None):
     P, N_, T, L, Cc, mi, I = m['P'], m['N'], m['T'], m['L'].copy(), m['C'].copy(), m['m'], m['I']
     mats = m['mats']; lay = np.array([int(x['tex'][7:]) if x['tex'].startswith('figure/') else index.get(x['tex'], 0) for x in mats]); fl = np.array([(VLIT if lit else 0) | (CUT if x['tex'] in cut else 0) | (GLOW if lit and x['glow'] > 0 else 0) for x in mats])
     rg = np.array([x['rough'] for x in mats]); mt = np.array([metal.get(x['tex'], x['metal']) for x in mats])
@@ -78,6 +78,7 @@ def mesh(m, lit=False, tile=None, bones=None):
     info = np.stack([lay[mi], np.round(np.clip(rg[mi] / 2, 0, 1) * 255), np.round(np.clip(mt[mi], 0, 1) * 255), fl[mi]], 1).astype('u1')
     if bones is not None: info[:, 3] = bones
     s = dict(n=n, i=int(I.size), lo=[round(float(x), 5) for x in lo], size=round(size, 5), uv=round(uvs, 5), raw=[put(q), put(no), put(np.round(T / uvs * 32767).astype('<i2')), put(np.round(L * 65535).astype('<u2')), put(np.round(Cc * 255).astype('u1')), put(info), put(I.astype('<u4').ravel())])
+    if sets is not None: s['sets'] = put(sets.astype('u1'))
     man.append(s); return len(man) - 1
 import bpy; from mathutils import Matrix
 def trs(F):
@@ -96,7 +97,7 @@ for k, d in rooms.items():
     for n, v in d['nodes'].items():
         if not len(v['mesh']['I']): continue
         t, q, s = trs(v['frame']); nodes[n] = dict(mesh=mesh(v['mesh']), t=t, q=q, s=s, **{x: v[x] for x in ('r', 'glass', 'shade') if x in v})
-    robots = [dict(zip('tqs', trs(a['frame'])), model=a['model'], pose=a['q'], ghost=a['ghost']) for a in d['robots']]
+    robots = [dict(zip('tqs', trs(a['frame'])), model=a['model'], pose=a['q'], ghost=a['ghost'], **({'outfit': a['outfit']} if 'outfit' in a else {})) for a in d['robots']]
     meta['rooms'][k] = dict(w=d['w'], h=d['h'], scale=d['scale'], cell=i, parts=parts, nodes=nodes, robots=robots, probe={n: [[round(x, 3) for x in c] for c in v] for n, v in d['probe'].items()}, lampTint=[round(x, 3) for x in d.get('lampTint', [1, 1, 1])])
 # ---- robots: rigid bodies in one mesh each, vertices in the frame of their body
 g = open(C + 'robots.glb', 'rb').read(); jl = struct.unpack('<I', g[12:16])[0]; J = json.loads(g[20:20 + jl]); B = g[28 + jl:]
@@ -127,7 +128,7 @@ for r in J['scenes'][0]['nodes']:
 # ---- the figure: one skin over all joints, so a point can follow two bones; the second one and its share are packed into one number
 f = pickle.load(open(C + 'figure.pkl', 'rb')); two = f['b'] * 256 + np.round(f['w'] * 255)
 m = dict(P=f['P'], N=f['N'], T=f['T'], L=np.stack([1 - f['seen'], two / 65535], 1), C=np.concatenate([f['C'], np.zeros((len(f['P']), 1))], 1), m=f['m'], I=f['I'], mats=[dict(x, tex=x['tex']) for x in f['mats']])
-meta['robots']['figure'] = dict(mesh=mesh(m, bones=f['a']), bodies=f['bodies'], whole=True)
+meta['robots']['figure'] = dict(mesh=mesh(m, bones=f['a'], sets=f['set']), bodies=f['bodies'], whole=True)
 # ---- motions and the roof sign
 meta['motions'] = {}
 for n, Q in mot.items(): Q = np.array(Q); cols = np.where(np.ptp(Q, axis=0) > 1e-3)[0]; meta['motions'][n] = dict(rest=[round(float(x), 3) for x in Q[0]], cols=cols.tolist(), frames=[[round(float(x), 3) for x in f] for f in Q[:, cols]])

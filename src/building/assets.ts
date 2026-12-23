@@ -22,6 +22,8 @@ interface MeshSpec {
   size: number;
   uv: number;
   s: Stream[];
+  /** Clothes that change: how many indices belong to the first set only, to both, to the second only. */
+  sets?: [number, number, number];
 }
 interface Place {
   t: [number, number, number];
@@ -39,6 +41,7 @@ export interface RobotSpec extends Place {
   model: string;
   pose: number[];
   ghost: boolean;
+  outfit?: 'sport';
 }
 export interface RoomSpec {
   w: number;
@@ -61,6 +64,8 @@ export interface BodySpec {
 }
 export interface RobotModel {
   geometry: BufferGeometry;
+  /** The same points in his basketball kit. */
+  sport?: BufferGeometry;
   bodies: BodySpec[];
   /** One skin over all joints, stored as the whole figure stands; else every part in its body's frame. */
   whole?: boolean;
@@ -126,6 +131,15 @@ function decode(bin: Uint8Array, spec: MeshSpec): BufferGeometry {
     );
   geometry.setIndex(new BufferAttribute(n < 65536 ? new Uint16Array(index) : index, 1));
   return geometry;
+}
+/** The figure in its everyday clothes and in its kit: two parts of one list of triangles. */
+function outfits(geometry: BufferGeometry, [daily, both, kit]: [number, number, number]) {
+  const sport = new BufferGeometry();
+  for (const [name, attribute] of Object.entries(geometry.attributes)) sport.setAttribute(name, attribute);
+  sport.setIndex(geometry.index);
+  sport.setDrawRange(daily, both + kit);
+  geometry.setDrawRange(0, daily + both);
+  return { geometry, sport };
 }
 
 /**
@@ -212,8 +226,8 @@ export async function loadAssets(small: boolean): Promise<Assets> {
     return response;
   };
   const size = small ? 's' : 'l';
-  /** The figure's own four pictures. */
-  const FIGURE = 4;
+  /** The figure's own five pictures. */
+  const FIGURE = 5;
   const figure = Promise.all([
     layers(`figure-paint-${size}.webp`, FIGURE, FIGURE, true),
     layers(`figure-relief-${size}.webp`, FIGURE, FIGURE, false),
@@ -246,8 +260,11 @@ export async function loadAssets(small: boolean): Promise<Assets> {
     return geometry;
   };
   const robots = new Map<string, RobotModel>();
-  for (const [name, { mesh: index, ...model }] of Object.entries(meta.robots))
-    robots.set(name, { ...model, geometry: bones(mesh(index)) });
+  for (const [name, { mesh: index, ...model }] of Object.entries(meta.robots)) {
+    const geometry = bones(mesh(index));
+    const { sets } = meta.meshes[index] ?? {};
+    robots.set(name, { ...model, ...(sets ? outfits(geometry, sets) : { geometry }) });
+  }
   return {
     meta,
     mesh,

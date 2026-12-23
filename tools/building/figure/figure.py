@@ -1,4 +1,4 @@
-"""figure.pkl: the owner as a toy figure, one light skin over many joints, from the four pieces of pieces.py
+"""figure.pkl: the owner as a toy figure, one light skin over many joints, from the five pieces of pieces.py
 (run those first). glTF axes, metres; the figure stands on the floor and looks along +z."""
 import os, sys; sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')); from paths import WORK
 import sys, math, pickle
@@ -42,13 +42,16 @@ def weights(name, P):
     y = P[:, 1]
     if name.startswith('leg'):
         hip, knee, foot = (ID[f'{side}_{x}'] for x in ('hip_yaw', 'knee', 'ankle')); low = y < .20; return np.where(low, knee, hip), np.where(low, foot, knee), np.where(low, .5 * step(-y, -.16, -.07), step(-y, -.42, -.27))
+    if name.startswith('limb'):
+        hip, knee, foot = (ID[f'{side}_{x}'] for x in ('hip_yaw', 'knee', 'ankle')); low = y < .23; return np.where(low, knee, hip), np.where(low, foot, knee), np.where(low, step(-y, -.150, -.100), step(-y, -.385, -.305))
+    if name == 'shorts': return np.full(n, ID['base']), np.where(P[:, 0] > 0, ID['left_hip_yaw'], ID['right_hip_yaw']), step(-y, -.64, -.52) * step(np.abs(P[:, 0]), 0, .02)
     if name.startswith('shoe'): return one(f'{side}_ankle')
     # the shirt swings with the chest; its hem stays with the hips
     return np.full(n, ID['base']), np.full(n, ID['waist_pitch']), step(y, .62, .80)
 # ---- level, wide shoulders: the arms sit further out and higher, the cloth beside the neck lower
 def shoulders(k, V):
     if k.startswith(('arm', 'sleeve')): return V + OUT * [1 if k[-1] == 'L' else -1, 1, 1]
-    if not k.startswith(('shirt', 'collar', 'tee', 'neckband', 'button')): return V
+    if not k.startswith(('shirt', 'collar', 'tee', 'neckband', 'yoke', 'button')): return V
     x, y = np.abs(V[:, 0]), V[:, 1]; wide, low, up = dict(collar=(-.012, .015, 0), shirt=(.024, .021, .010), butt=(0, 0, 0)).get(k[:4] if k[:4] == 'butt' else k, (.006, .022, 0)); top = step(y, .97, 1.05); high = step(y, .70, .93); out = V.copy()
     out[:, 0] = np.sign(V[:, 0]) * (x + wide * high * step(x, .065, .145)); out[:, 1] = y - low * top * step(x, .015, .075) * (1 - step(x, .095, .16)) + up * step(y, .92, 1.02) * step(x, .11, .15)
     return out
@@ -56,28 +59,50 @@ def moved(k, V, F, N):
     """Points and their normals (one per corner) after `shoulders`."""
     e, c = 1e-4, V[F].reshape(-1, 3); G = np.stack([(shoulders(k, c + d) - shoulders(k, c - d)) / (2 * e) for d in np.eye(3) * e], 2); n = np.einsum('nij,nj->ni', np.linalg.inv(G).transpose(0, 2, 1), N.reshape(-1, 3)); return shoulders(k, V), F, unit(n).reshape(N.shape)
 # ---- the pieces: (name, picture, points, triangles, places in the picture, normals); some are the mirror of their twin
-light = [pickle.load(open(C + f'fig/{i}.pkl', 'rb')) for i in range(4)]; parts = []
+light = [pickle.load(open(C + f'fig/{i}.pkl', 'rb')) for i in range(5)]; parts = []
 for i, d in enumerate(light):
     for k, (V, F, U, N) in d.items():
-        twin = k in ('ear', 'arm', 'sleeveL', 'shoeL'); k = k.rstrip('L') + 'L' if twin else k; parts.append((k, i, V, F, U, N))
+        twin = k in ('ear', 'arm', 'sleeveL', 'shoeL', 'limb'); k = k.rstrip('L') + 'L' if twin else k; parts.append((k, i, V, F, U, N))
         if twin: parts.append((k[:-1] + 'R', i, V * [-1, 1, 1], F[:, ::-1], U[:, ::-1], N[:, ::-1] * [-1, 1, 1]))
+flat = {k: (V, F) for k, i, V, F, U, N in parts if k in ('shirt', 'collar')}
 parts = [(k, i, *moved(k, V, F, N)[:2], U, moved(k, V, F, N)[2]) for k, i, V, F, U, N in parts]
-# ---- how much each point is hidden behind others
-bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.samples = 48; sc.render.threads_mode = 'FIXED'; sc.render.threads = 4; sc.render.bake.target = 'VERTEX_COLORS'; sc.world = bpy.data.worlds.new('w'); sc.world.light_settings.distance = .16
-cnt = np.cumsum([0] + [len(p[2]) for p in parts]); me = to_mesh(np.concatenate([p[2] for p in parts]), np.concatenate([p[3] + b for p, b in zip(parts, cnt)]), 'all'); o = bpy.data.objects.new('all', me); sc.collection.objects.link(o); me.shade_smooth(); me.color_attributes.active_color = me.color_attributes.new('hid', 'FLOAT_COLOR', 'POINT'); o.select_set(True); bpy.context.view_layer.objects.active = o; bpy.ops.object.bake(type='AO'); c = np.empty(cnt[-1] * 4, 'f4'); me.color_attributes['hid'].data.foreach_get('color', c); hid = np.clip(c.reshape(-1, 4)[:, 0], 0, 1)
+# the collar keeps its height above the shirt; the T-shirt stays under it
+def above(V, F, P, near=24):
+    """-> height of the points P over a cloth, its normal there, distance to it"""
+    N = normals(V, F); dist, i = cKDTree(V).query(P, k=near); out = (N[i] * unit(P)[:, None]).sum(2) > -.2; w = np.exp(-(dist / .014) ** 2) * out + 1e-9; w = (w / w.sum(1, keepdims=True))[..., None]; n = unit((N[i] * w).sum(1)); return ((P - (V[i] * w).sum(1)) * n).sum(1), n, dist[:, 0]
+now = {k: (V, F) for k, i, V, F, U, N in parts if k in ('shirt', 'collar')}; h0, _, d0 = above(*flat['shirt'], flat['collar'][0]); h1, n1, _ = above(*now['shirt'], now['collar'][0]); lies = step(d0, .030, .016) * step(h0, -.001, .002)
+gain = np.clip(h0 + .0012 - h1, 0, .014) * lies; near, i = cKDTree(now['collar'][0]).query(now['collar'][0], k=160); w = np.exp(-(near / .011) ** 2); lift = ((n1 * gain[:, None])[i] * w[..., None]).sum(1) / w.sum(1, keepdims=True); most = (gain[i] * (near < .012)).max(1); lift = unit(lift) * np.minimum(1.35 * np.linalg.norm(lift, axis=1), most)[:, None]
+def fitted(k, V):
+    if k == 'collar': return V + lift
+    if k == 'tee': x = np.abs(V[:, 0]); side = np.maximum(step(x, .058, .080), step(-V[:, 2], -.05, -.02)) * step(-V[:, 1], -1.045, -1.015); return V - unit(V * [1, 0, 1]) * (.009 * side)[:, None]
+    return V
+parts = [(k, i, fitted(k, V), F, U, N) for k, i, V, F, U, N in parts]; print('collar lifted by', np.linalg.norm(lift, axis=1).max().round(4))
+# ---- two sets of clothes: 0 only everyday, 1 always, 2 only for basketball
+DAILY, SPORT = ('shirt', 'collar', 'sleeve', 'button', 'leg', 'tee', 'neckband', 'yoke'), ('jersey', 'shorts', 'limb', 'bust')
+def outfit(k, V, F):
+    """One number per triangle; what a sleeve hides of the arm belongs to the jersey."""
+    if k.startswith('arm'): return np.where(((V - SH * [1 if k[-1] == 'L' else -1, 1, 1]) @ u(1 if k[-1] == 'L' else -1) < .165)[F].all(1), 2, 1)
+    return np.full(len(F), 0 if k.startswith(DAILY) else 2 if k.startswith(SPORT) else 1)
+# ---- how much each point is hidden behind others, in either set
+cnt = np.cumsum([0] + [len(p[2]) for p in parts]); hid = np.ones(cnt[-1])
+for other in (2, 0):
+    bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.samples = 48; sc.render.threads_mode = 'FIXED'; sc.render.threads = 4; sc.render.bake.target = 'VERTEX_COLORS'; sc.world = bpy.data.worlds.new('w'); sc.world.light_settings.distance = .16
+    tri = np.concatenate([(p[3] + b)[outfit(p[0], p[2], p[3]) != other] for p, b in zip(parts, cnt)]); used = np.unique(tri); mp = np.zeros(cnt[-1], int); mp[used] = np.arange(len(used)); me = to_mesh(np.concatenate([p[2] for p in parts])[used], mp[tri], 'all'); o = bpy.data.objects.new('all', me); sc.collection.objects.link(o); me.shade_smooth(); me.color_attributes.active_color = me.color_attributes.new('hid', 'FLOAT_COLOR', 'POINT'); o.select_set(True); bpy.context.view_layer.objects.active = o; bpy.ops.object.bake(type='AO')
+    c = np.empty(len(used) * 4, 'f4'); me.color_attributes['hid'].data.foreach_get('color', c); c = np.clip(c.reshape(-1, 4)[:, 0], 0, 1); new = used if other == 2 else used[np.isin(used, np.unique(np.concatenate([(p[3] + b)[(outfit(p[0], p[2], p[3]) == 2) | p[0].startswith('shoe')] for p, b in zip(parts, cnt)])))]; hid[new] = c[np.isin(used, new)]
 # ---- arrays
 from PIL import Image
-paint = [np.asarray(Image.open(C + f'fig/paint{i}.png').convert('RGB').resize((128, 128), Image.BOX), float) / 255 for i in range(4)]; linear = lambda c: np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4)
-out = {k: [] for k in ('P', 'N', 'T', 'C', 'K', 'm', 'seen', 'a', 'b', 'w')}; I = []; n = 0
+paint = [np.asarray(Image.open(C + f'fig/paint{i}.png').convert('RGB').resize((128, 128), Image.BOX), float) / 255 for i in range(5)]; linear = lambda c: np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4)
+out = {k: [] for k in ('P', 'N', 'T', 'C', 'K', 'm', 'seen', 'a', 'b', 'w', 'set')}; I = []; n = 0
 for (k, i, V, F, U, N), base in zip(parts, cnt):
     seen = hid[base:base + len(V)]
     if i == 3: seen = seen * .6                         # the sky on black hair makes it grey
+    if k in ('neck', 'yoke', 'bust'): seen = np.maximum(seen, .72)      # parts that run into each other
     if k == 'skin': seen = 1 - (1 - seen) * .5          # a little shade under the fringe is enough
-    if i in (0, 1) and k != 'skin': seen = 1 - (1 - seen) * .55     # arms move: what is dark when they hang is not when they are raised
+    if i in (0, 1, 4) and k != 'skin': seen = 1 - (1 - seen) * .55     # arms move: what is dark when they hang is not when they are raised
     a, b, w = weights(k, V); li = F.ravel(); uv = U.reshape(-1, 2); at = np.clip((np.c_[1 - uv[:, 1], uv[:, 0]] * 128).astype(int), 0, 127); L = len(li)
-    for key, x in zip(out, (V[li], N.reshape(-1, 3), uv, np.ones((L, 3)), linear(paint[i][at[:, 0], at[:, 1]]), np.full(L, i), seen[li], a[li], b[li], w[li])): out[key].append(x)
+    for key, x in zip(out, (V[li], N.reshape(-1, 3), uv, np.ones((L, 3)), linear(paint[i][at[:, 0], at[:, 1]]), np.full(L, i), seen[li], a[li], b[li], w[li], np.repeat(outfit(k, V, F), 3))): out[key].append(x)
     I.append(np.arange(L).reshape(-1, 3) + n); n += L
 out = {k: np.concatenate(x) for k, x in out.items()}; I = np.concatenate(I)
-key = np.concatenate([np.round(out['P'], 5), np.round(out['N'], 2), np.round(out['T'], 4), out['m'][:, None]], 1); _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); I = inv.ravel()[I].reshape(-1, 3); I = I[(I[:, 0] != I[:, 1]) & (I[:, 1] != I[:, 2]) & (I[:, 0] != I[:, 2])]; out = {k: x[first] for k, x in out.items()}
-mats = [dict(tex=f'figure/{i}', rough=1., metal=0., glow=0.) for i in range(4)]; bodies = [dict(p=-1 if a[1] is None else ID[a[1]], t=np.round(POS[a[0]] - (POS[a[1]] if a[1] else 0), 5).tolist(), q=[0, 0, 0, 1], **({'j': [a[0], np.round(a[3], 5).tolist(), 6 + i]} if a[3] else {})) for i, a in enumerate(J)]
+key = np.concatenate([np.round(out['P'], 5), np.round(out['N'], 2), np.round(out['T'], 4), out['m'][:, None], out['set'][:, None]], 1); _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); I = inv.ravel()[I].reshape(-1, 3); I = I[(I[:, 0] != I[:, 1]) & (I[:, 1] != I[:, 2]) & (I[:, 0] != I[:, 2])]; out = {k: x[first] for k, x in out.items()}
+mats = [dict(tex=f'figure/{i}', rough=1., metal=0., glow=0.) for i in range(5)]; bodies = [dict(p=-1 if a[1] is None else ID[a[1]], t=np.round(POS[a[0]] - (POS[a[1]] if a[1] else 0), 5).tolist(), q=[0, 0, 0, 1], **({'j': [a[0], np.round(a[3], 5).tolist(), 6 + i]} if a[3] else {})) for i, a in enumerate(J)]
 pickle.dump(dict(out, I=I, mats=mats, bodies=bodies), open(C + 'figure.pkl', 'wb')); print('points', len(out['P']), 'triangles', len(I), 'bones', len(J), 'height', out['P'][:, 1].max().round(3))

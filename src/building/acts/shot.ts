@@ -28,7 +28,7 @@ const READY = { forward: 0.29, up: 1.3 };
 /** Seconds that a ball flies back to him. */
 const PASS = 0.8;
 /** Ends of the cable between his sensors, in the frames of the upper arm and the forearm. */
-const CABLE = [new Vector3(-0.1645, -0.1258, 0.005), new Vector3(-0.059, -0.0114, 0.006)] as const;
+const CABLE = [new Vector3(-0.1317, -0.1426, 0.005), new Vector3(-0.059, -0.0114, 0.006)] as const;
 const CABLE_LENGTH = 0.2;
 
 export const shot: MakeAct = ({ nodes, robots, spec, sound, still }, at) => {

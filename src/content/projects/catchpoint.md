@@ -4,7 +4,7 @@ shortTitle: CatchPoint
 blurb: A walker safety layer that lets patients recover with their own step and catches only when needed.
 glance:
   what: Safety controller for a walking aid
-  value: '54.6% vs 9.6%'
+  value: '9.6% → 54.6%'
   note: 'recovery, sim'
 headlineLabel: recovered without a harness catch, vs a threshold-lock baseline (simulation)
 kind: project

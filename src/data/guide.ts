@@ -13,7 +13,6 @@ export interface Question {
   links: { room: string; text: string }[];
 }
 
-/** Neutral while a robot stands in for the owner's own figure; with that one it can say its name. */
 export const greeting = 'Hi. Pick a room to look inside, or ask me something.';
 /** The answers are his, whoever sits on the roof. */
 export const title = `Questions for ${person.name.split(' ')[0]}`;
@@ -36,7 +35,7 @@ export const questions: Question[] = [
   },
   {
     q: 'Which project should I see first?',
-    a: 'It depends on whom you are looking for. These three show different sides of my work.',
+    a: 'It depends on what you are looking for. These three show different sides of my work.',
     links: [
       { room: 'astar', text: 'Robot arms: A*STAR' },
       { room: 'sata', text: 'Learned control: Quadruped Locomotion' },

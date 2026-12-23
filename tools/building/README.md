@@ -62,22 +62,22 @@ Sizes, texts, order and which part of a room a narrow window shows are in `src/d
 ## The figure
 
 A toy figure of the site's owner sits on the roof ("Ask me"), opens the door in "Get in touch", dribbles in the NTU basketball room and
-throws, with the two sensors on his arm, in the shot sensing room. In those two rooms he is there only while a visitor is inside
-(`src/building/player.ts`), so that the building never shows him twice.
+throws, with the two sensors on his arm, in the shot sensing room. In the two basketball rooms he wears a kit, and is there only while a
+visitor is inside (`src/building/player.ts`), so that the building never shows him twice.
 
 He starts from `figure.glb` in the work folder. That file is private: it is **not** in this repository, and only somebody who has it can
 remake him. Everything that the site needs is in `public/assets/building/`.
 
-| File                                                   | What it does                                                                                           |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
-| `face.py`, `head.py`, `hand.py`, `shirt.py`, `legs.py` | The fine model, millions of triangles: strands of hair, five fingers, seams, folds, laces              |
-| `pieces.py`                                            | A light model of each part (55,000 triangles together); what it lacks goes into four pictures          |
-| `figure.py`                                            | Joins the parts and gives them 35 joints. Width and height of the shoulders: `OUT` and `shoulders()`   |
-| `sitpose.py`, `shaketable.py`, `playtable.py`          | Solve his poses: sitting, shaking hands, dribbling and throwing (`limbs.py` knows where his hands are) |
+| File                                                               | What it does                                                                                                                |
+| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| `face.py`, `head.py`, `hand.py`, `shirt.py`, `legs.py`, `sport.py` | The fine model, millions of triangles: strands of hair, five fingers, seams, folds, laces                                   |
+| `pieces.py`                                                        | A light model of each part (75,000 triangles together, 57,000 of them in one outfit); what it lacks goes into five pictures |
+| `figure.py`                                                        | Joins the parts and gives them 35 joints. Width and height of the shoulders: `OUT` and `shoulders()`                        |
+| `sitpose.py`, `shaketable.py`, `playtable.py`                      | Solve his poses: sitting, shaking hands, dribbling and throwing (`limbs.py` knows where his hands are)                      |
 
 ```sh
 cd tools/building
-for i in 0 1 2 3; do py figure/pieces.py $i & done; wait   # 2 minutes
+for i in 0 1 2 3 4; do py figure/pieces.py $i & done; wait   # 3 minutes
 py figure/figure.py
 py figure/shaketable.py && py figure/playtable.py          # only when his arms or shoulders changed
 cp ../../../building-work/handshake.json ../../../building-work/play.json ../../src/building/

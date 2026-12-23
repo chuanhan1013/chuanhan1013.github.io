@@ -83,6 +83,18 @@ html:not(.is-live) .rooms {
   line-height: 18px;
   pointer-events: none;
 }
+/* The scenes are not his real robots at work: those are in the photo and the clip beside the text. */
+.scene-tag {
+  position: absolute;
+  top: 12px;
+  left: 24px;
+  padding: 4px 8px;
+  background: rgb(18 18 16 / 0.82);
+  color: #fff;
+  font-size: 12px;
+  line-height: 16px;
+  pointer-events: none;
+}
 /* A picture does not answer to a touch, only the 3D room does. */
 .sheet:not(.is-live) .hint,
 .hint:empty {
@@ -272,12 +284,17 @@ html:not(.is-live) .rooms {
   opacity: 0.35;
   cursor: default;
 }
+/* One width for "CV" and "Full write-up": the arrows stay under the finger from room to room. */
 .rooms__dock .solid {
+  flex: none;
+  min-width: 124px;
   margin-left: 6px;
+  text-align: center;
 }
 
-/* ---- Wide screens: the room on the left, its sheet on the right ---- */
-@media (min-width: 840px) {
+/* ---- Wide screens: the room on the left, its sheet on the right. An upright tablet keeps the room above
+   the sheet, because a room in a narrow column would lose its sides. ---- */
+@media (min-width: 840px) and (min-aspect-ratio: 1/1) {
   .rooms {
     --panel: clamp(400px, 34vw, 560px);
   }
@@ -356,7 +373,7 @@ html:not(.is-live) .rooms {
 }
 
 /* Room enough for the whole hall at once: the title in a column of its own, the text beside it. */
-@media (min-width: 840px) and (min-height: 481px) {
+@media (min-width: 840px) and (min-height: 481px) and (min-aspect-ratio: 1/1) {
   .sheet--hall .hall {
     --frame: 32px 48px 84px;
     display: grid;

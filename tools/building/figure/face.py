@@ -1,11 +1,11 @@
 """The face of the figure, cut out of the picture that it was made from, without the hair that was painted on it."""
 import os, sys; sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')); from paths import WORK
-import json, struct, numpy as np
+import io, json, struct, numpy as np
 from PIL import Image, ImageFilter
 C = WORK
 # ---- the picture on the face: a square cut out of the picture that the figure was made from
 raw = open(C + 'figure.glb', 'rb').read(); n = struct.unpack('<I', raw[12:16])[0]; j = json.loads(raw[20:20 + n]); v = j['bufferViews'][j['images'][0]['bufferView']]; at = 28 + n + v.get('byteOffset', 0)
-open(C + 'figure_all.png', 'wb').write(raw[at:at + v['byteLength']]); im = Image.open(C + 'figure_all.png').convert('RGB'); W, H = im.size
+im = Image.open(io.BytesIO(raw[at:at + v['byteLength']])).convert('RGB'); W, H = im.size
 CROP = (276, 120, 472)
 def bare(im):
     """The picture shows the hair too, and its shadow. The hair is a thing of its own here, so skin takes its place."""

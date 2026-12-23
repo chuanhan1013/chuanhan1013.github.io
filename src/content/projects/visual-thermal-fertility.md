@@ -14,6 +14,7 @@ period: 2024–2025
 context: Lab of Machine Learning and Machine Vision, NTU · Advisor Prof. Yan-Fu Kuo
 contextLogo: { src: /assets/icons/mlmv-lab.png, shape: square, small: true }
 contextUrl: https://www.mlmvlab.bime.ntu.edu.tw/?lang=en
+part: Imaging setup, detection and classification pipeline, sensor fusion
 summary: >-
   Built a controlled visible + thermal imaging setup for duck eggs and a two-stage pipeline: YOLOv8n
   finds each egg, and ResNet18 classifies every crop. The 4,290 eggs were labelled by hand by

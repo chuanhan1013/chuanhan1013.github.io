@@ -264,6 +264,8 @@ export class Rooms {
       hint.innerHTML = own?.innerHTML ?? '';
       hint.hidden = !own || !live; // nothing happens when somebody touches a picture
     }
+    const tag = wide?.querySelector<HTMLElement>('[data-scene-tag]');
+    if (tag) tag.hidden = !sheet.querySelector('.scene-tag');
     const still = wide?.querySelector<HTMLImageElement>('[data-still-wide]');
     const room = this.sheets[this.walls[index] ? this.shown : index];
     if (still && room) {

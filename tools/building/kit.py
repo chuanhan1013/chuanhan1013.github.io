@@ -174,10 +174,10 @@ def figure_pose(angles=None, base=(0, 0, .64)):
     q = np.zeros(6 + len(_figure['bodies'])); q[:3] = base; q[3] = 1; adr = {b['j'][0]: b['j'][2] for b in _figure['bodies'] if 'j' in b}
     for k, v in (angles or {}).items(): q[adr[k]] = v
     return q
-def figure(G, q, at=(0, 0, 0), yaw=0., scale=1.):
-    """Stands like a robot in the set; looks at the window when `yaw` is 0."""
-    G.node = f'robot{len(G.robots)}'; G.robots.append(dict(model='figure', q=[round(float(v), 4) for v in q], at=list(at), yaw=yaw, scale=scale, ghost=False))
-    f = _figure; now, then = [], []
+def figure(G, q, at=(0, 0, 0), yaw=0., scale=1., sport=False):
+    """Stands like a robot in the set; looks at the window when `yaw` is 0. `sport`: in his basketball kit."""
+    G.node = f'robot{len(G.robots)}'; G.robots.append(dict(model='figure', q=[round(float(v), 4) for v in q], at=list(at), yaw=yaw, scale=scale, ghost=False, **({'outfit': 'sport'} if sport else {})))
+    f = _figure; now, then = [], []; tris = f['I'][f['set'][f['I'][:, 0]] != (0 if sport else 2)]
     for i, b in enumerate(f['bodies']):
         T = Matrix.Translation(b['t']); rest = T.copy()
         if i == 0: T = Matrix.Translation((q[0], q[2], -q[1])) @ Quaternion((q[3], q[4], q[6], -q[5])).to_matrix().to_4x4()
@@ -186,22 +186,22 @@ def figure(G, q, at=(0, 0, 0), yaw=0., scale=1.):
     M = np.array([np.array(a @ b.inverted()) for a, b in zip(now, then)]); P = np.c_[f['P'], np.ones(len(f['P']))]
     move = lambda bone: np.einsum('nij,nj->ni', M[bone], P)[:, :3]; v = move(f['a']) * (1 - f['w'][:, None]) + move(f['b']) * f['w'][:, None]; v = np.c_[v[:, 0], -v[:, 2], v[:, 1]]
     base = Matrix.Translation(at) @ Matrix.Rotation(yaw, 4, 'Z') @ Matrix.Scale(scale, 4); out = []
-    first = f['I'][:, 0]; col = np.round(f['K'] * 8) / 8 + .02
+    first = tris[:, 0]; col = np.round(f['K'] * 8) / 8 + .02
     for c in np.unique(np.round(col[first], 3), axis=0):
-        tri = f['I'][(np.round(col[first], 3) == c).all(1)]; used = np.unique(tri); mp = np.zeros(len(P), int); mp[used] = np.arange(len(used))
+        tri = tris[(np.round(col[first], 3) == c).all(1)]; used = np.unique(tri); mp = np.zeros(len(P), int); mp[used] = np.arange(len(used))
         me = bpy.data.meshes.new('figure'); me.from_pydata(v[used].tolist(), [], mp[tri].tolist()); me.update(); out.append(G.add(me, mat(tuple(c), .6), base, smooth=180))
     return out
 
 def worn(G, joint, along, half, board=(.074, .042)):
     """A motion sensor on a strap around the figure's right arm, `along` metres down from the shoulder, in the frame of
-    the bone that `joint` turns; the page hangs it on that bone. The strap follows the sleeve or the skin."""
+    the bone that `joint` turns; the page hangs it on that bone. The strap follows the skin."""
     from scipy.spatial import ConvexHull
     f = _figure; name = {b['j'][0]: i for i, b in enumerate(f['bodies']) if 'j' in b}; place = np.zeros(3); i = name[joint]
     while i >= 0: place = place + np.array(f['bodies'][i]['t'], float); i = f['bodies'][i]['p']
     sh = np.zeros(3); i = name['right_shoulder_yaw']
     while i >= 0: sh = sh + np.array(f['bodies'][i]['t'], float); i = f['bodies'][i]['p']
     lean = math.atan2(.212, .414); u, out, front = np.array([-math.sin(lean), -math.cos(lean), 0]), np.array([-math.cos(lean), math.sin(lean), 0]), np.array([0, 0, 1.]); P = f['P'] - sh; t = P @ u; right = np.isin(f['a'], [name['right_shoulder_yaw'], name['right_forearm']])
-    g = right & (np.abs(t - along) < half + .006) & (f['m'] == (1 if along < .28 else 0)); Q = np.c_[P[g] @ out, P[g] @ front]; h = Q[ConvexHull(Q).vertices]; c = h.mean(0); h = np.concatenate([np.linspace(a, b, 6, endpoint=False) for a, b in zip(h, np.roll(h, -1, 0))]); ang = np.arctan2(*(h - c).T[::-1]); rad = np.linalg.norm(h - c, axis=1); a = np.linspace(-math.pi, math.pi, 40, endpoint=False); o = np.argsort(ang); rad = np.interp(a, ang[o], rad[o], period=2 * math.pi)
+    g = right & (np.abs(t - along) < half + .006) & (f['m'] == 0) & (f['set'] > 0); Q = np.c_[P[g] @ out, P[g] @ front]; h = Q[ConvexHull(Q).vertices]; c = h.mean(0); h = np.concatenate([np.linspace(a, b, 6, endpoint=False) for a, b in zip(h, np.roll(h, -1, 0))]); ang = np.arctan2(*(h - c).T[::-1]); rad = np.linalg.norm(h - c, axis=1); a = np.linspace(-math.pi, math.pi, 40, endpoint=False); o = np.argsort(ang); rad = np.interp(a, ang[o], rad[o], period=2 * math.pi)
     at = lambda p: (p[0], -p[2], p[1]); w3 = lambda k, r, s: sh - place + u * s + out * (c[0] + r * math.cos(a[k % 40])) + front * (c[1] + r * math.sin(a[k % 40])); V, F = [], []
     for k in range(40):
         for r, s in ((rad[k] - .004, along - half), (rad[k] + .003, along - half), (rad[k] + .003, along + half), (rad[k] - .004, along + half)): V.append(at(w3(k, r, s)))

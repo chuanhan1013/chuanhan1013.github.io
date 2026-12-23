@@ -1,4 +1,4 @@
-"""usage: pieces.py <0..3>. One of the figure's four pictures: skin, shirt, trousers and shoes, hair. The fine model is
+"""usage: pieces.py <0..4>. One of the figure's five pictures: skin, shirt, trousers and shoes, hair, basketball kit. The fine model is
 made, a light one is derived from it, laid flat, and everything that the light one lacks goes into its picture.
 -> fig/<n>.pkl (light meshes), fig/paint<n>.png, fig/relief<n>.png"""
 import os, sys; sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')); from paths import WORK
@@ -9,12 +9,14 @@ C = WORK; n = int(sys.argv[1]); SIZE = 1024; t0 = time.time(); os.makedirs(C + '
 if n == 0:
     from head import head; from hand import arms; from shirt import shirt; from face import on_face, FACE, PLAIN, tone, linear, srgb
     fine = head(on_face, FACE, PLAIN, tone, linear, which=('skin',)); V, F = fine['ear1'][:2]; ears = [k for k in fine if k.startswith('ear')]; left = next(k for k in ears if fine[k][0][:, 0].mean() > 0); fine = {'skin': fine['skin'], 'ear': fine[left]}; bpy.ops.wm.read_factory_settings(use_empty=True); fine['arm'] = arms()[0]
-    from shirt import source; V, F = next((V, F) for p, m, V, F in source() if p == 'Torso' and 'Peach' in m); V, F = dense(V, F, 2); fine['neck'] = (V, F, np.tile(tone(linear(PLAIN)), (len(V), 1)), np.full(len(V), .52)); WANT = dict(skin=6800, ear=560, arm=4200, neck=240); SHARE = dict(skin=1.5, ear=1.2, arm=1.0, neck=.6)
+    V, F = shirt()['yoke']; fine['yoke'] = (V, F, np.tile(tone(linear(PLAIN)), (len(V), 1)), np.full(len(V), .52)); WANT = dict(skin=6800, ear=560, arm=5000, yoke=1100); SHARE = dict(skin=1.5, ear=1.2, arm=1.0, yoke=.7)
     k = tone(linear(PLAIN)) / np.array([.55, .345, .235]); fine['arm'] = (*fine['arm'][:2], np.clip(fine['arm'][2] * k, 0, 1), fine['arm'][3])
 elif n == 1:
     from shirt import shirt; fine = {k: v for k, v in shirt().items() if k in ('shirt', 'collar', 'sleeveL', 'button0', 'button1', 'button2')}; WANT = dict(shirt=7600, collar=2600, sleeveL=2300, button0=130, button1=130, button2=130); SHARE = dict(button0=1.3, button1=1.3, button2=1.3)
 elif n == 2:
-    from legs import legs; from shirt import shirt; o = shirt(); fine = dict({k: v for k, v in legs().items() if k != 'shoeR'}, tee=o['tee'], neckband=o['neckband']); WANT = dict(legL=3000, legR=3000, shoeL=4200, tee=1000, neckband=560); SHARE = dict(shoeL=1.35, tee=.8)
+    from legs import legs; from shirt import shirt; o = shirt(); fine = dict({k: v for k, v in legs().items() if k != 'shoeR'}, tee=o['tee'], neckband=o['neckband']); WANT = dict(legL=3000, legR=3000, shoeL=4200, tee=1100, neckband=2600); SHARE = dict(shoeL=1.35, tee=.8)
+elif n == 4:
+    from sport import kit; from face import PLAIN, tone, linear; fine = kit(tone(linear(PLAIN))); WANT = dict(jersey=5600, shorts=4200, limb=1900, bust=1500); SHARE = dict(jersey=1.25, limb=.8, bust=.6)
 else:
     from head import head, lock_low, deeper, FRONT; from shirt import source; from face import on_face, FACE, PLAIN, tone, linear
     fine = head(on_face, FACE, PLAIN, tone, linear, which=('hair',)); WANT = dict(cap=3600); SHARE = dict(cap=.75)
@@ -73,7 +75,7 @@ for k, (V, F, U) in light.items():
         U = flat(V, F, k) if U is None else U.copy(); ids = islands(F, U); A3 = np.linalg.norm(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]), axis=1) / 2; A2 = area2(U); N = unit(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])); mid = V[F].mean(1)
         for i in np.unique(ids):
             g = ids == i; s = 1. if k.startswith('lock') else math.sqrt(A3[g].sum() / max(A2[g].sum(), 1e-12)); s *= math.sqrt(SHARE.get(k, 1.))
-            if k in ('shirt', 'sleeveL', 'legL', 'legR'):      # the inside of the cloth is hardly seen
+            if k in ('shirt', 'sleeveL', 'legL', 'legR', 'jersey'):      # the inside of the cloth is hardly seen
                 c = V.mean(0) * [1, 0, 1] if k != 'sleeveL' else None; r = mid[g] - c * [1, 0, 1] if c is not None else mid[g] - np.array([.111, .951, 0]) - ((mid[g] - np.array([.111, .951, 0])) @ np.array([.456, -.890, 0]))[:, None] * np.array([.456, -.890, 0]); r = r * [1, 0, 1] if c is not None else r
                 if (A3[g] * (unit(r) * N[g]).sum(1)).sum() / A3[g].sum() < -.25: s *= .4
             U[g] *= s

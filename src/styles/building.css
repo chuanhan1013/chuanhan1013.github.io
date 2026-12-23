@@ -162,7 +162,7 @@
   color: var(--muted);
 }
 .floor__slab span + span::before {
-  content: '· ';
+  content: ' · ';
 }
 .floor__bays {
   display: grid;

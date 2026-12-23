@@ -63,8 +63,10 @@ const tallest = floors.reduce((sum, floor) => sum + floor.height, 0);
           >
             <h2 class="floor__slab" id={`floor-${floor.id}`}>
               <b>{floor.where}</b>
-              {floor.degree && <span>{floor.degree}</span>}
-              <span class="floor__when">{floor.when}</span>
+              <span class="floor__study">
+                {floor.degree && <span>{floor.degree}</span>}
+                <span class="floor__when">{floor.when}</span>
+              </span>
             </h2>
             <ul class="floor__bays">
               {rooms

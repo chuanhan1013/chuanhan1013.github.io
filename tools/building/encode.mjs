@@ -24,6 +24,16 @@ for (const m of meta.meshes) {
   const slice = ([o, l]) => new Uint8Array(raw.buffer.slice(raw.byteOffset + o, raw.byteOffset + o + l));
   const index = new Uint32Array(slice(m.raw[6]).buffer);
   const [remap, unique] = E.reorderMesh(index, true, true);
+  if (m.sets) {
+    // clothes that change: first what only the first set has, then what both have, then the rest
+    const old = slice(m.sets);
+    const of = new Uint8Array(unique);
+    remap.forEach((to, from) => to !== 0xffffffff && (of[to] = old[from]));
+    const triangles = [[], [], []];
+    for (let t = 0; t < index.length; t += 3) triangles[of[index[t]]].push(...index.subarray(t, t + 3));
+    index.set(triangles.flat());
+    m.sets = triangles.map((list) => list.length);
+  }
   const s = [];
   for (let k = 0; k < 6; k++) {
     const src = slice(m.raw[k]),

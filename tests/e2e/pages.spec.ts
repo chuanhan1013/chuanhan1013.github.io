@@ -31,7 +31,7 @@ test('a project page leads back into its room and on to its neighbour', async ({
   await page.goto('/projects/catchpoint.html');
   await page.getByRole('link', { name: /Next room/ }).click();
   await expect(page).toHaveURL(/\/projects\/g1-safe-pipeline\.html$/);
-  await page.getByRole('link', { name: 'Building' }).click();
+  await page.getByRole('link', { name: 'Room', exact: true }).click();
   await expect(page).toHaveURL(/#safe$/);
   await expect(page.getByRole('dialog').getByRole('heading', { name: 'G1 Safe Pipeline' })).toBeVisible();
 });

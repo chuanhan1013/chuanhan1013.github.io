@@ -142,7 +142,7 @@ export class Room {
       const kind = r.ghost ? 'ghost' : model.whole ? 'figure' : 'robot';
       const paint = surface(kind, maps, look, this.uniforms);
       if (r.ghost) (paint.uniforms['uTint']?.value as Color).set('#ff2a1a');
-      const robot = new Robot(model, paint);
+      const robot = new Robot(model, paint, r.outfit);
       robot.position.fromArray(r.t);
       robot.quaternion.fromArray(r.q);
       robot.scale.setScalar(r.s);

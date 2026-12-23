@@ -10,10 +10,10 @@ export class Robot extends Group {
   /** Current pose: MuJoCo's joint vector (free joint first, if any). */
   q: number[] = [];
 
-  constructor(model: RobotModel, material: Material) {
+  constructor(model: RobotModel, material: Material, outfit?: 'sport') {
     super();
     this.bones = model.bodies.map(() => new Bone());
-    this.skin = new SkinnedMesh(model.geometry, material);
+    this.skin = new SkinnedMesh((outfit && model[outfit]) ?? model.geometry, material);
     model.bodies.forEach((spec, i) => {
       const bone = this.bones[i] as Bone;
       bone.position.fromArray(spec.t);

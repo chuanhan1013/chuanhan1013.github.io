@@ -28,7 +28,7 @@ const home = room === undefined;
     {!home ? (
       <a class="dock__home" href={`/#${room || 'projects'}`}>
         <House at={room} />
-        <b>Building</b>
+        <b>{room ? 'Room' : 'Building'}</b>
       </a>
     ) : (
       <a class="dock__home" href="#projects" data-open="directory">
