@@ -67,9 +67,6 @@ class Knob {
     element.style.cssText = `${styles.button};cursor:${cursor};touch-action:${action}`;
     dot.style.cssText = styles.dot;
     ring.style.cssText = styles.ring;
-    const [right, down] = handle.dot ?? [0, 0];
-    dot.style.left = `${50 + right * 50}%`;
-    dot.style.top = `${50 + down * 50}%`;
     element.append(dot, ring);
 
     // on tablets the stage itself listens for swipes
@@ -211,6 +208,9 @@ class Knob {
         ? String(far === 0 ? 0.95 : 0.6 * (1 - far / NEAR) + 0.12)
         : '0';
     ring.style.scale = this.finger ? '0.9' : near ? '1' : '0.7';
+    const [right, down] = handle.dot ?? [0, 0];
+    dot.style.left = `${50 + right * 50}%`;
+    dot.style.top = `${50 + down * 50}%`;
     const lit = hint && !near && !this.finger && !handle.extra;
     dot.style.opacity = lit ? '0.95' : '0';
     dot.style.scale = lit ? '1' : '0.3';

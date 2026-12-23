@@ -467,7 +467,7 @@ def shot(S, M):
     for k in range(16):
         a = 2 * math.pi * k / 16
         for s in (-1, 1): b = a + s * .5; M.at('net', (hx, 2.17, 1.39), bake=False); P = [(hx + (.225 - .095 * t) * math.cos(a + s * .5 * t), 2.17 + (.225 - .095 * t) * math.sin(a + s * .5 * t), 1.39 - .35 * t) for t in (0, .33, .66, 1)]; M.tube(P, .0055, red, 4)
-    M.at('ball', (-.12, 1.74, 2.02), bake=False, shade=[(0, 0, 0, .18)]); ball(M, (-.12, 1.74, 2.02), .13, 28)
+    M.at('ball', (-.12, 1.74, 1.93), bake=False, shade=[(0, 0, 0, .18)]); ball(M, (-.12, 1.74, 1.93), .13, 28)
     # a jointed mannequin arm holds the follow-through; two motion sensors sit on its black sleeve
     wood = oak(); slv = tmat('cotton_jersey', .3, '#26272a', rough=1.); s, e, w = Vector((-1.42, 1.5, 1.0)), Vector((-1.04, 1.45, 1.14)), Vector((-.94, 1.42, 1.6))
     M.at('stand', (-1.42, 1.5, 0), bake=False, shade=[(0, .02, 0, .19)])
@@ -485,24 +485,36 @@ def shot(S, M):
     a, b = s.lerp(e, .62) + Vector((0, -.09, .01)), e.lerp(w, .4) + Vector((0, -.09, 0)); M.at('cable', tuple(e), bake=False)
     for k, c in enumerate(('#d6352a', '#f0b92a', '#f4f2ec')): M.tube([tuple(a.lerp(b, t) + Vector((-.02 * k, -.03 - .02 * k, 0)) + Vector((.07 + .025 * k, 0, -.08)) * math.sin(math.pi * t)) for t in [i / 12 for i in range(13)]], .005, mat(c, .5), 6)
     # inside the room the figure stands in for the stand: it wears the two sensors (src/building/acts/shot.ts)
-    player(M, (-1.2, 1.62, 0), 1.1, ((.11, .03), (-.11, -.03))); M.at('upper', bake=False); worn(M, 'right_shoulder_yaw', .150, .011); M.at('lower', bake=False); worn(M, 'right_forearm', .318, .009, (.062, .034))
+    player(M, (-1.22, 1.92, 0), 1.2, ((.115, .02), (-.115, .055)), 1.1); M.at('upper', bake=False); worn(M, 'right_shoulder_yaw', .150, .011); M.at('lower', bake=False); worn(M, 'right_forearm', .318, .009, (.062, .034))
     M.at('lead', bake=False)
     for k, c in enumerate(('#d6352a', '#f0b92a', '#f4f2ec')): M.tube([(.2 * t, .004 * (k - 1), -(.030 + .008 * k) * math.sin(math.pi * t)) for t in [i / 12 for i in range(13)]], .0028, mat(c, .5), 6)
-    # dashboard: two sensors, every shot cut out of the signal
-    dx, dw = -.28, .98; S.box((dx, 2.55, 1.28), (dw, .05, .74), K1())
-    for t in (.26, .55, .84): S.box((dx - dw / 2 + dw * t, 2.522, 1.28), (.17, .004, .6), mat('#3b4a42', .6, emit=.25), bevel=0)
-    # flat lines here: src/building/acts/shot.ts draws the signals
-    M.at('signal', (dx, 2.515, 1.28), bake=False)
-    for c, z in (('#ffb02e', 1.43), ('#7be0a3', 1.12)): M.tube([(dx - dw / 2 + .05 + (dw - .1) * i / 110, 2.515, z) for i in range(111)], .007, mat(c, emit=2.6), 4)
+    # the dashboard, as in the project: both sensors live above, below it the arm and the last three shots, cut out of the signal.
+    # What moves on it lies flat here and is drawn by src/building/acts/dashboard.ts, which finds every point by its resting place.
+    dx, dz = -.25, 1.31; S.box((dx, 2.555, dz), (1.10, .05, .86), K1(), bevel=.012); S.box((dx, 2.528, dz), (1.06, .006, .82), mat('#0d1620', .4, emit=.12), bevel=0); pane, line = mat('#16222e', .5, emit=.16), mat('#2c4052', .6, emit=.35)
+    for u, v, w, h in ((0, .287, 1.01, .186), (0, .083, 1.01, .186), (-.365, -.205, .28, .35), *[(-.103 + k * .241, -.205, .223, .35) for k in range(3)]): S.box((dx + u, 2.524, dz + v), (w, .004, h), pane, bevel=0)
+    for v in (.287, .083):
+        S.box((dx, 2.5215, dz + v), (.99, .001, .002), line, bevel=0)
+        for k in range(5): S.box((dx - .4 + k * .2, 2.5215, dz + v), (.002, .001, .17), line, bevel=0)
+    for t, v in (('Upper arm', .350), ('Forearm', .146)): label(S, t, .034, mat('#b9c9d6', emit=.6), (dx - .49, 2.520, dz + v), align='LEFT')
+    S.cyl((dx - .405, 2.5205, dz - .10), .033, .002, mat('#6d879a', emit=.4), rot=(math.pi / 2, 0, 0), seg=28); S.box((dx - .405, 2.5205, dz - .23), (.03, .001, .17), mat('#6d879a', emit=.4), bevel=0)
+    rgb = ('#ff4a3d', '#2fd67a', '#3a9bff')
+    def flat(n, m, quads):
+        M.at(n, (dx, 2.516, dz), bake=False)
+        for P, c in quads: M._bm(lambda bm: [bm.faces.new([bm.verts.new((x, 0, y)) for x, y in q]) for q in P], c, Matrix.Translation((dx, 2.516, dz)))
+    strip = lambda k, n: [[(i, 2 * k - .5), (i + 1, 2 * k - .5), (i + 1, 2 * k + .5), (i, 2 * k + .5)] for i in range(n)]
+    flat('traces', 0, [(strip(k, 120), mat(rgb[k % 3], emit=.95)) for k in range(6)])       # lines: x = which point, y = 2 x which line, +-.5 = its edges
+    flat('cuts', 0, [(strip(k, 36), mat(rgb[k % 3], emit=.95)) for k in range(9)])
+    ok = mat('#c9f76a', emit=1.); flat('marks', 0, [([[(e, 2 * k - .5), (e + 1, 2 * k - .5), (e + 1, 2 * k + .5), (e, 2 * k + .5)] for e in (0, 2, 4, 6)], ok) for k in range(3)])
+    flat('stick', 0, [(strip(k, 1), mat('#e8eef2', emit=.8)) for k in range(3)] + [([[(0, 2 * k - .5), (1, 2 * k - .5), (1, 2 * k + .5), (0, 2 * k + .5)]], ok) for k in (3, 4)])
     S.box((-.25, 2.3, .4), (1.1, .3, .05), oak(), bevel=.01)
     for x in (-.7, .2): S.box((x, 2.3, .19), (.05, .26, .38), K1())
     ball(S, (.08, 2.28, .55), .125, 24); gr = mat('#2f6b4f', .35)
     for x in (-.55, .8): dome(S, x, 1.0, 2.0, .2, gr, 45)
 
-def player(M, at, yaw, feet):
+def player(M, at, yaw, feet, k=1.2):
     """The owner's figure, only there while a visitor stands in the room: it gives and takes no stored light, and
     soft balls darken the floor under its two `feet` (sideways, forward) and its body. src/building/player.ts moves it (poses: playtable.py)."""
-    figure(M, figure_pose(), at, yaw, 1.2, sport=True); M.nobake.add(M.node); k = 1.2; c, s = math.cos(yaw), math.sin(yaw); M.at('under', (at[0], at[1], 0), bake=False, shade=[(x * k * c + z * k * s, y * k, -x * k * s + z * k * c, r * k) for x, y, z, r in [(x, .045, z + d, .14) for x, z in feet for d in (-.015, .075)] + [(0, .42, 0, .36)]]); M.box((at[0], at[1], -.06), (.02, .02, .02), K1(), bevel=0)
+    figure(M, figure_pose(), at, yaw, k, sport=True); M.nobake.add(M.node); c, s = math.cos(yaw), math.sin(yaw); M.at('under', (at[0], at[1], 0), bake=False, shade=[(x * k * c + z * k * s, y * k, -x * k * s + z * k * c, r * k) for x, y, z, r in [(x, .045, z + d, .14) for x, z in feet for d in (-.015, .075)] + [(0, .42, 0, .36)]]); M.box((at[0], at[1], -.06), (.02, .02, .02), K1(), bevel=0)
 
 def court(S, M):
     ox = plaster('#6c1824'); shell(S, ox, court_floor(), skirt=oak(), strip=0); w = mat('#f4f2ec', .4)
@@ -522,9 +534,9 @@ def court(S, M):
         for y in (1.2, 1.44): S.rod((.98, y, z), (1.84, y, z), .012, CH())
         for k in range(3): ball(S, (1.13 + k * .28, 1.32, z + .1), .125, 18)
     for x in (.98, 1.84): S.rod((x, 1.32, 0), (x, 1.32, .9), .016, CH())
-    M.at('ball', (.1, 1.0, .5), bake=False, shade=[(0, 0, 0, .2)]); ball(M, (.1, 1.0, .5), .15, 30)
+    M.at('ball', (.106, 1.084, .5), bake=False, shade=[(0, 0, 0, .18)]); ball(M, (.106, 1.084, .5), .125, 30)
     dome(S, .75, 1.15, 1.98, .24, BR(), 40, mat('#fff4e0', .5)); dome(S, -1.3, 1.15, 1.98, .24, BR(), 40, mat('#fff4e0', .5))
-    player(M, (.406, 1.33, 0), 0, ((.13, .055), (-.125, -.065)))
+    player(M, (.406, 1.33, 0), 0, ((.185, .135), (-.185, -.115)))
 
 def clean(S, M):
     tl = tmat('factory_brick', .95, '#f4f1e8', rough=.4, bump=.7); shell(S, plaster('#a8d5c8'), tmat('floor_tiles_06', 1.7, '#dcd8cc', rough=.45), strip=0)

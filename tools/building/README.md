@@ -68,19 +68,22 @@ visitor is inside (`src/building/player.ts`), so that the building never shows h
 He starts from `figure.glb` in the work folder. That file is private: it is **not** in this repository, and only somebody who has it can
 remake him. Everything that the site needs is in `public/assets/building/`.
 
-| File                                                               | What it does                                                                                                                                                       |
-| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `face.py`, `head.py`, `hand.py`, `shirt.py`, `legs.py`, `sport.py` | The fine model, millions of triangles: strands of hair, five fingers, seams, folds, laces                                                                          |
-| `pieces.py`                                                        | A light model of each part (75,000 triangles together, 57,000 of them in one outfit); what it lacks goes into five pictures                                        |
-| `figure.py`                                                        | Joins the parts and gives them 35 joints. Width and height of the shoulders: `OUT` and `shoulders()`                                                               |
-| `sitpose.py`, `shaketable.py`, `welcometable.py`, `playtable.py`   | Solve his poses: sitting, shaking hands, showing the way in, dribbling and throwing (`limbs.py` knows where his hands are, `feet.py` keeps his soles on the floor) |
+| File                                                               | What it does                                                                                                                                                                    |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `face.py`, `head.py`, `hand.py`, `shirt.py`, `legs.py`, `sport.py` | The fine model, millions of triangles: strands of hair, five fingers, seams, folds, laces                                                                                       |
+| `pieces.py`                                                        | A light model of each part (75,000 triangles together, 57,000 of them in one outfit); what it lacks goes into five pictures                                                     |
+| `figure.py`                                                        | Joins the parts and gives them 36 joints. Width and height of the shoulders: `OUT` and `shoulders()`                                                                            |
+| `sitpose.py`, `shaketable.py`, `welcometable.py`, `playtable.py`   | Solve his poses: sitting, shaking hands, showing the way in, holding a ball that a visitor moves (`limbs.py` knows where his hands are, `feet.py` keeps his soles on the floor) |
+| `dribbletable.py`, `shottable.py`                                  | Solve whole movements, sixty poses a second: the dribbling tricks and the jump shot, each from a short timetable of the ball and the body (`moves.py` has the solver)           |
+| `movejson.py`                                                      | Packs these movements into `moves.json`, which `src/building/moves.ts` plays                                                                                                    |
 
 ```sh
 cd tools/building
 for i in 0 1 2 3 4; do py figure/pieces.py $i & done; wait   # 3 minutes
 py figure/figure.py
 py figure/shaketable.py && py figure/playtable.py          # only when his arms or shoulders changed
-cp ../../../building-work/handshake.json ../../../building-work/play.json ../../src/building/
+py figure/dribbletable.py && py figure/shottable.py && py figure/movejson.py   # his tricks and his shot
+cp ../../../building-work/{handshake,play,moves}.json ../../src/building/
 ```
 
 Then bake `guide` and `open`, where he is part of the light, and assemble as above.

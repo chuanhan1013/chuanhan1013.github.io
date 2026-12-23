@@ -279,7 +279,7 @@ export const floors: Floor[] = [
         what: 'Representative player',
         value: '2024–2025',
         href: '#education',
-        play: 'Dribble the ball, or throw it',
+        play: 'Tap for a trick, or throw the ball',
       },
     ],
   },

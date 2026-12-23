@@ -15,6 +15,7 @@ for side, s in (('left', 1), ('right', -1)):
     S = SH * [s, 1, 1]; bend = np.cross(u(s), [0, 0, 1.])
     add(f'{side}_shoulder_pitch', 'waist_pitch', S, (1, 0, 0)); add(f'{side}_shoulder_roll', f'{side}_shoulder_pitch', S, (0, 0, 1)); add(f'{side}_shoulder_yaw', f'{side}_shoulder_roll', S, u(s))
     add(f'{side}_elbow', f'{side}_shoulder_yaw', S + u(s) * ELBOW, bend); add(f'{side}_forearm', f'{side}_elbow', S + u(s) * ELBOW, u(s)); add(f'{side}_wrist', f'{side}_forearm', S + u(s) * WRIST, bend)
+    add(f'{side}_flex', f'{side}_wrist', S + u(s) * WRIST, np.cross(u(s), [-s * math.cos(LEAN), -math.sin(LEAN), 0]))     # the hand towards the palm
 for side, s in (('left', 1), ('right', -1)):
     k = [s, 1, 1]
     add(f'{side}_hip_pitch', 'base', HIP * k, (1, 0, 0)); add(f'{side}_hip_roll', f'{side}_hip_pitch', HIP * k, (0, 0, 1)); add(f'{side}_hip_yaw', f'{side}_hip_roll', HIP * k, (0, 1, 0))
@@ -22,17 +23,17 @@ for side, s in (('left', 1), ('right', -1)):
 # fingers: all four together at the knuckles and at their middle joints, and the thumb
 IN, FRONT = lambda s: np.array([-s * math.cos(LEAN), -math.sin(LEAN), 0]), np.array([0, 0, 1.]); fingers, thumb = hh.bones()
 def of_hand(q, s): q = np.asarray(q) + hh.MID; return SH * [s, 1, 1] + u(s) * q[0] + IN(s) * q[1] + FRONT * q[2]
-turn = lambda q, s: s * np.cross(u(s) * q[0] + IN(s) * q[1] + FRONT * q[2], IN(s))      # curls towards the palm
+turn = lambda q, s: np.cross(u(s) * q[0] + IN(s) * q[1] + FRONT * q[2], IN(s))      # curls towards the palm
 for side, s in (('left', 1), ('right', -1)):
-    add(f'{side}_fingers', f'{side}_wrist', of_hand((hh.KNUCKLE + .001, .001, 0), s), turn((1, 0, 0), s)); add(f'{side}_tips', f'{side}_fingers', of_hand((hh.KNUCKLE + .028, .004, 0), s), turn((1, 0, 0), s))
-    d = unit(thumb[1] - thumb[0]); to = np.array([.15, .85, -.5]); to = unit(to - (to @ d) * d); ax = np.cross(u(s) * d[0] + IN(s) * d[1] + FRONT * d[2], u(s) * to[0] + IN(s) * to[1] + FRONT * to[2]); add(f'{side}_thumb', f'{side}_wrist', of_hand(thumb[0], s), ax)
+    add(f'{side}_fingers', f'{side}_flex', of_hand((hh.KNUCKLE + .001, .001, 0), s), turn((1, 0, 0), s)); add(f'{side}_tips', f'{side}_fingers', of_hand((hh.KNUCKLE + .028, .004, 0), s), turn((1, 0, 0), s))
+    d = unit(thumb[1] - thumb[0]); to = np.array([.15, .85, -.5]); to = unit(to - (to @ d) * d); ax = np.cross(u(s) * d[0] + IN(s) * d[1] + FRONT * d[2], u(s) * to[0] + IN(s) * to[1] + FRONT * to[2]); add(f'{side}_thumb', f'{side}_flex', of_hand(thumb[0], s), ax)
 ID = {a[0]: i for i, a in enumerate(J)}; POS = {a[0]: np.array(a[2]) for a in J}
 def weights(name, P):
     """-> first bone, second bone, share of the second"""
     n = len(P); one = lambda b: (np.full(n, ID[b]), np.zeros(n, int), np.zeros(n)); side = 'left' if name[-1] == 'L' else 'right'; s = 1 if name[-1] == 'L' else -1
     if name in ('skin', 'earL', 'earR', 'cap') or name.startswith('lock'): return one('neck_pitch')
     if name.startswith(('arm', 'sleeve')):
-        t = (P - SH * [s, 1, 1]) @ u(s); up, fore, hand = (ID[f'{side}_{x}'] for x in ('shoulder_yaw', 'forearm', 'wrist'))
+        t = (P - SH * [s, 1, 1]) @ u(s); up, fore, hand = (ID[f'{side}_{x}'] for x in ('shoulder_yaw', 'forearm', 'flex'))
         if name.startswith('sleeve'): near = t < .10; return np.where(near, ID['waist_pitch'], up), np.where(near, up, fore), np.where(near, step(t, -.02, .06), .55 * step(t, .16, .29))     # sewn to the shirt
         far = t > .325; first, second, w = np.where(far, fore, up), np.where(far, hand, fore), np.where(far, step(t, .345, .40), step(t, .20, .30))
         Q = np.stack([t, (P - SH * [s, 1, 1]) @ IN(s), P[:, 2]], 1) - hh.MID; dist = lambda pts: np.min([np.linalg.norm(Q - p - np.clip(((Q - p) @ (q - p)) / ((q - p) @ (q - p)), 0, 1)[:, None] * (q - p), axis=1) for p, q in zip(pts[:-1], pts[1:])], axis=0)
@@ -104,5 +105,5 @@ for (k, i, V, F, U, N), base in zip(parts, cnt):
     I.append(np.arange(L).reshape(-1, 3) + n); n += L
 out = {k: np.concatenate(x) for k, x in out.items()}; I = np.concatenate(I)
 key = np.concatenate([np.round(out['P'], 5), np.round(out['N'], 2), np.round(out['T'], 4), out['m'][:, None], out['set'][:, None]], 1); _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); I = inv.ravel()[I].reshape(-1, 3); I = I[(I[:, 0] != I[:, 1]) & (I[:, 1] != I[:, 2]) & (I[:, 0] != I[:, 2])]; out = {k: x[first] for k, x in out.items()}
-mats = [dict(tex=f'figure/{i}', rough=1., metal=0., glow=0.) for i in range(5)]; bodies = [dict(p=-1 if a[1] is None else ID[a[1]], t=np.round(POS[a[0]] - (POS[a[1]] if a[1] else 0), 5).tolist(), q=[0, 0, 0, 1], **({'j': [a[0], np.round(a[3], 5).tolist(), 6 + i]} if a[3] else {})) for i, a in enumerate(J)]
+mats = [dict(tex=f'figure/{i}', rough=1., metal=0., glow=0.) for i in range(5)]; HINGES = sorted((a[0] for a in J if a[3]), key=lambda k: k.endswith('_flex')); bodies = [dict(p=-1 if a[1] is None else ID[a[1]], t=np.round(POS[a[0]] - (POS[a[1]] if a[1] else 0), 5).tolist(), q=[0, 0, 0, 1], **({'j': [a[0], np.round(a[3], 5).tolist(), 7 + HINGES.index(a[0])]} if a[3] else {})) for i, a in enumerate(J)]
 pickle.dump(dict(out, I=I, mats=mats, bodies=bodies), open(C + 'figure.pkl', 'wb')); print('points', len(out['P']), 'triangles', len(I), 'bones', len(J), 'height', out['P'][:, 1].max().round(3))
