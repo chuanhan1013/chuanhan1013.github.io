@@ -24,7 +24,13 @@ export default defineConfig({
     { name: 'unit', testDir: './tests/unit' },
     { name: 'desktop', testDir: './tests/e2e', use: { ...devices['Desktop Chrome'], ...without3d } },
     { name: 'mobile', testDir: './tests/e2e', use: { ...devices['Pixel 7'], ...without3d } },
-    { name: '3d', testDir: './tests/3d', use: devices['Desktop Chrome'] },
+    // drawn in software, which takes every core there is: one at a time, and recorded only when it is repeated
+    {
+      name: '3d',
+      testDir: './tests/3d',
+      workers: 1,
+      use: { ...devices['Desktop Chrome'], trace: 'on-first-retry' },
+    },
   ],
   webServer: {
     command: `npx astro preview --port ${PORT} --ignore-lock`,

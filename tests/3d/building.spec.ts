@@ -22,7 +22,8 @@ for (const [name, width, height] of [
   ['laptop', 1280, 720],
 ] as const) {
   test(`the rooms come alive on a ${name} and still open`, async ({ page, pageErrors }) => {
-    test.setTimeout(60_000);
+    // fifteen rooms on a machine with two cores and no graphics card
+    test.setTimeout(120_000);
     await page.setViewportSize({ width, height });
     await force3d(page);
     await page.goto('/');
