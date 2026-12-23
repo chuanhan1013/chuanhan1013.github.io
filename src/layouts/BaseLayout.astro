@@ -11,7 +11,7 @@ interface Props {
 
 const { title, description, og, themeColor } = Astro.props;
 
-/** Social preview (LinkedIn, Slack, X…): 1200×630, regenerated from docs/og/og-image.html. */
+/** Social preview (LinkedIn, Slack, X…): 1200×630, taken from the page by tools/building/card.mjs. */
 const ogImage = new URL('/assets/og-image.jpg', Astro.site).href;
 ---
 
@@ -33,7 +33,7 @@ const ogImage = new URL('/assets/og-image.jpg', Astro.site).href;
         <meta property="og:image:height" content="630" />
         <meta
           property="og:image:alt"
-          content="Chuan-Han Li — Robotics & Embodied AI, with four pieces of work: an arm avoiding an obstacle, a humanoid, a balance-assistance walker and a mobile robot"
+          content="Chuan-Han Li, as a sign on the roof of a building; every room below shows a project with a robot arm, a humanoid or a mobile robot"
         />
         <meta name="twitter:card" content="summary_large_image" />
       </>

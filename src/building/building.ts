@@ -118,6 +118,8 @@ export interface BuildingOptions {
   small: boolean;
   /** A room's lamp has just gone on. */
   onLamp?: (key: string) => void;
+  /** The 3D view is over: this machine is too slow for it, or the browser took its graphics memory away. */
+  onEnd?: (reason: 'slow' | 'lost') => void;
 }
 
 export class Building {
@@ -174,6 +176,7 @@ export class Building {
   private running = false;
   private last = 0;
   private slow = 0;
+  private stuck = 0;
   private clock = 0;
   private turn = 0;
 
@@ -227,15 +230,24 @@ export class Building {
     this.sunLight.shadow.radius = 2;
     this.scene.add(this.sunLight, this.sunLight.target, this.frame);
     options.section.prepend(this.canvas);
-    // when the browser takes the graphics memory away, the still pictures come back
-    this.canvas.addEventListener('webglcontextlost', (event) => {
-      event.preventDefault();
-      this.show(false);
-    });
-    this.canvas.addEventListener('webglcontextrestored', () => {
-      this.lit = false;
-    });
+    this.canvas.addEventListener('webglcontextlost', () => this.end('lost'));
   }
+  /** Gives the page back to the still pictures, for good. */
+  private end(reason: 'slow' | 'lost'): void {
+    if (this.ended) return;
+    this.ended = true;
+    this.stop();
+    const { done } = this.entry;
+    this.approach(null, 0);
+    this.show(false);
+    this.canvas.remove();
+    this.renderer.dispose();
+    if (reason === 'slow') this.renderer.forceContextLoss();
+    this.options.onEnd?.(reason);
+    // somebody may be waiting for a flight to finish
+    done?.();
+  }
+  private ended = false;
   /** Fades the still pictures out or in. */
   private show(live: boolean): void {
     this.lit = live;
@@ -768,7 +780,7 @@ export class Building {
   // ---------------------------------------------------------------- loop
 
   start(): void {
-    if (this.running) return;
+    if (this.running || this.ended) return;
     this.running = true;
     this.last = 0;
     this.renderer.setAnimationLoop((now) => this.tick(now));
@@ -780,21 +792,29 @@ export class Building {
   private tick(now: number): void {
     const raw = this.last ? (now - this.last) / 1000 : 1 / 60;
     this.last = now;
-    // step down the resolution on slow machines, once it is clear that they are slow
-    this.slow = raw > 1 / 34 ? this.slow + 1 : max(0, this.slow - 2);
-    if (this.slow > 45 && this.ratio > 1) {
+    // seconds of jerky motion and of a slide show so far; better ones make up for them, and one long
+    // frame says little. A phone that saves power draws 30 frames a second: jerky, but good enough.
+    const count = (sum: number, limit: number) => (raw > limit ? sum + min(raw, 0.4) : max(0, sum - raw * 2));
+    this.slow = count(this.slow, 1 / 34);
+    this.stuck = count(this.stuck, 1 / 16);
+    if (this.slow > 1.5 && this.ratio > 1) {
+      // first fewer pixels
       this.ratio = max(1, this.ratio - 0.5);
       this.renderer.setPixelRatio(this.ratio);
-      this.slow = 0;
+      this.slow = this.stuck = 0;
+    } else if (this.stuck > 3 && !document.documentElement.dataset['force3d']) {
+      // still a slide show: the pictures are better
+      this.end('slow');
+      return;
     }
-    this.draw(min(raw, 0.05));
+    this.draw(min(raw, 0.05), min(raw, 0.3));
   }
 
-  /** Renders one frame `dt` seconds after the last one. */
-  draw(dt: number): void {
+  /** Renders one frame `dt` seconds after the last one. Flights go by the `real` time, so a slow machine is not kept waiting. */
+  draw(dt: number, real = dt): void {
     this.clock += dt;
     this.turn++;
-    this.advance(dt);
+    this.advance(real);
     const k = 1 - exp(-5 * dt);
     this.look.x += (this.look.tx - this.look.x) * k;
     this.look.y += (this.look.ty - this.look.y) * k;

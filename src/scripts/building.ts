@@ -14,9 +14,20 @@ import type { Sound } from './sound';
 const root = document.documentElement;
 type Connection = { saveData?: boolean; effectiveType?: string };
 
+/** Remembered until the tab is closed, so that the next page does not try again. */
+const SLOW = 'slow';
+function tooSlow(): boolean {
+  try {
+    return sessionStorage.getItem(SLOW) === '1';
+  } catch {
+    return false;
+  }
+}
+
 function canRender(): boolean {
   const { connection } = navigator as { connection?: Connection };
   if (connection?.saveData || /2g|3g/.test(connection?.effectiveType ?? '')) return false;
+  if (tooSlow()) return false;
   const gl = document
     .createElement('canvas')
     .getContext('webgl2', { failIfMajorPerformanceCaveat: !root.dataset['force3d'] });
@@ -154,6 +165,19 @@ export function initBuilding(): void {
       reducedMotion: reducedMotion(),
       small: root.clientWidth < 840,
       onLamp: (key) => sound?.lamp(key),
+      onEnd: (reason) => {
+        root.classList.remove('is-live');
+        building = null;
+        shake?.unmount();
+        shake = null;
+        if (rooms) rooms.building = null;
+        if (reason !== 'slow') return;
+        try {
+          sessionStorage.setItem(SLOW, '1');
+        } catch {
+          // private mode: the next page finds out for itself
+        }
+      },
     });
     building = scene;
     scene.setNight(root.classList.contains('is-night'), true);

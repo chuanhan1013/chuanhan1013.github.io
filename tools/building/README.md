@@ -21,6 +21,7 @@ motions.py ────────▶ motions.json ─────────�
 | `robots.py`, `motions.py`                                     | Robot models with their joints, and joint paths solved with MuJoCo                                                              |
 | `assemble.py`, `encode.mjs`                                   | Packs all rooms, textures and light into a few small files                                                                      |
 | `stills.mjs`                                                  | Takes the still pictures from the real page                                                                                     |
+| `card.mjs`                                                    | Takes the picture for shared links (LinkedIn, Slack) from the real page                                                         |
 
 ## Once
 
@@ -40,6 +41,7 @@ py bake.py astar 48 4                                     # samples, processor t
 py assemble.py ../../public/assets/building
 cd ../.. && npm run dev                                   # and in a second terminal:
 node tools/building/stills.mjs http://localhost:4321 astar
+node tools/building/card.mjs http://localhost:4321     # the picture for shared links
 ```
 
 Sizes, texts, order and which part of a room a narrow window shows are in `src/data/building.ts`. Texts never need this folder.
