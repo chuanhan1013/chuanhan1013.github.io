@@ -1,6 +1,6 @@
 ---
 /** Greeting and answers of the guide (components/Guide.astro). They lie above the page, not in the roof. */
-import { greeting, questions } from '@/data/guide';
+import { greeting, questions, title } from '@/data/guide';
 import type { Room } from '@/lib/rooms';
 
 interface Props {
@@ -19,7 +19,7 @@ const hrefOf = (key: string) => {
   {greeting}
 </button>
 <section class="answers" id="guide" popover aria-labelledby="guide-title" data-answers>
-  <h2 id="guide-title">Ask me</h2>
+  <h2 id="guide-title">{title}</h2>
   {questions.map((question) => (
     <details name="guide">
       <summary>{question.q}</summary>

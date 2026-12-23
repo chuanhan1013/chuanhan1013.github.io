@@ -14,7 +14,8 @@
   padding: 16px 16px 20px;
   border-width: var(--frame);
   border-style: solid;
-  border-image: var(--room) 69 105 88 105 fill;
+  border-image: var(--room) 49 75 63 75 fill;
+  background: var(--paint); /* the wall until its picture is there, so the text can always be read */
   color: var(--text);
 }
 .hall h2 {
@@ -30,18 +31,22 @@
 }
 .hall--experience {
   --room: url('/assets/building/hall/exp.webp');
+  --paint: #feccc0;
 }
 .hall--education {
   --room: url('/assets/building/hall/edu.webp');
+  --paint: #bde3cb;
 }
 .hall--skills {
   --room: url('/assets/building/hall/ski.webp');
+  --paint: #2e3137;
   --ink: #f4f2ed;
   --text: #d4d3cd;
   --rule: rgb(244 241 234 / 0.26);
 }
 .hall--contact {
   --room: url('/assets/building/hall/con.webp');
+  --paint: #c33720;
   --ink: #fff;
   --text: #fff;
 }
@@ -50,17 +55,21 @@
 }
 .is-night .hall--experience {
   --room: url('/assets/building/hall/exp-night.webp');
+  --paint: #6e423a;
   --text: #eeeae1;
 }
 .is-night .hall--education {
   --room: url('/assets/building/hall/edu-night.webp');
+  --paint: #305544;
   --text: #eeeae1;
 }
 .is-night .hall--skills {
   --room: url('/assets/building/hall/ski-night.webp');
+  --paint: #232428;
 }
 .is-night .hall--contact {
   --room: url('/assets/building/hall/con-night.webp');
+  --paint: #822313;
 }
 
 /* ---- Entries on the wall ---- */
@@ -87,6 +96,16 @@
   text-decoration-color: var(--rule);
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
+}
+@media (pointer: coarse) {
+  .rows h3 a {
+    position: relative;
+  }
+  .rows h3 a::after {
+    content: '';
+    position: absolute;
+    inset: -14px 0; /* a finger's height, without moving the text */
+  }
 }
 .rows h3 a:hover {
   text-decoration-color: currentColor;

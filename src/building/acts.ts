@@ -308,10 +308,9 @@ const acts: Record<string, MakeAct> = {
     const elbow = adr('right_elbow');
     const rest = [...robot.q];
     const set = (joint: number, angle: number) => (rest[joint] = angle);
-    // hands a little apart and thumbs folded, clear of the thighs
-    set(adr('left_shoulder_roll'), (rest[adr('left_shoulder_roll')] ?? 0) + 0.16);
-    set(adr('right_shoulder_roll'), (rest[adr('right_shoulder_roll')] ?? 0) - 0.16);
-    set(adr('left_hand_thumb_2'), 0.9);
+    // hands a little apart and the thumb folded, clear of the thighs (the left hand is one rigid part)
+    set(adr('left_shoulder_roll'), (rest[adr('left_shoulder_roll')] ?? 0) + 0.2);
+    set(adr('right_shoulder_roll'), (rest[adr('right_shoulder_roll')] ?? 0) - 0.2);
     set(adr('right_hand_thumb_2'), -0.9);
     /** The raised arm: joint and angle. The fingers follow the wrist in the joint vector. */
     const fingers = adr('right_hand_thumb_0');
@@ -624,7 +623,6 @@ const acts: Record<string, MakeAct> = {
     const fan = nodes.get('fan');
     const path: [number, number, number][] = [
       // x, height, pitch
-      [-1.45, 0.17, -0.58],
       [-1.05, 0.44, -0.58],
       [-0.8, 0.5, -0.1],
       [0.05, 0.5, 0],
@@ -632,7 +630,7 @@ const acts: Record<string, MakeAct> = {
       [0.62, 0.34, 0.12],
       [0.98, 0.33, 0],
     ];
-    let clock = 0;
+    let clock = 0.4; // on the bridge at first, where every window shows it
     const tilted = new Quaternion();
     const axis = new Vector3(0, 0, 1);
     return {

@@ -19,7 +19,7 @@
   --line: #c9c8c1;
   --signal: #d9361d; /* marks and focus, not text */
   --on-signal: #fff;
-  --dock: rgb(250 250 247 / 0.86);
+  --dock: rgb(250 250 247 / 0.93);
   --edge: rgb(20 20 18 / 0.14); /* outline of floating plates */
   --sign: var(--ink);
   --sign-glow: none;
@@ -53,8 +53,10 @@
   --line: #4c4841;
   --signal: #ff6a4d;
   --on-signal: #141412;
-  --dock: rgb(34 32 29 / 0.88);
+  --dock: rgb(34 32 29 / 0.94);
   --edge: rgb(244 241 234 / 0.16);
   --sign: #fff1dc;
   --sign-glow: 0 0 24px rgb(255 190 110 / 0.45);
+  /* The still pictures are taken by day. */
+  --night-picture: brightness(0.62) contrast(1.15) saturate(1.15) sepia(0.12);
 }

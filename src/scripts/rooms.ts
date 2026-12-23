@@ -80,6 +80,7 @@ export class Rooms {
     this.dialog.classList.toggle('is-jump', jump || reducedMotion());
     root.classList.add('is-inside');
     this.dialog.showModal();
+    if (this.wide?.offsetWidth) this.hideFooter();
     this.arrive(i);
     this.scrollTo(i, 'instant');
     this.sheets[i]?.scrollTo(0, 0);
@@ -233,6 +234,12 @@ export class Rooms {
     if (!view) return;
     const { top, bottom } = view.getBoundingClientRect();
     if (top < 0 || bottom > window.innerHeight) view.scrollIntoView({ block: 'center', behavior: 'instant' });
+  }
+
+  /** The 3D view ends with the building: on a full-height stage the page below it would show. */
+  private hideFooter(): void {
+    const end = document.querySelector('[data-building]')?.getBoundingClientRect().bottom ?? Infinity;
+    if (end < window.innerHeight) window.scrollBy({ top: end - window.innerHeight, behavior: 'instant' });
   }
 
   /** The free part of the viewport where the room is drawn. */

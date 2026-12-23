@@ -61,7 +61,7 @@ export const profile = {
   ] satisfies (Link & { icon: IconName; text: string })[],
 };
 
-export const contactTitle = 'Get in touch';
+export const contactTitle = 'Contact';
 
 export const footer = {
   credits:

@@ -1,47 +1,59 @@
 /*
- * The guide. On phones the figure stands on the letters of the name, beside the availability line; on
- * laptops on the roof, between the name and the introduction. Its slot is reserved, so nothing moves
- * when the figure appears. Until then a speech bubble comes from the name itself.
+ * The guide: "Ask me", and a figure that sits on the name on phones, and on the parapet beside it on
+ * wider screens. The figure's place is reserved, so nothing moves when it appears; until then the
+ * words stand there as a speech bubble of the name itself.
  */
 .guide__button {
-  display: grid;
+  display: block;
   position: relative;
-  align-content: start;
-  justify-items: end;
   width: 64px;
-  height: 64px;
+  height: 70px;
 }
-.guide__button span {
-  position: relative;
-  padding: 6px 8px;
+.guide__figure {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 40px;
+  height: 48px;
+}
+.guide__words {
+  position: absolute;
+  top: 0;
+  right: 0;
+  padding: 2px 8px;
   background: var(--slab);
   color: var(--ink);
   font-size: 13px;
   font-weight: 680;
   line-height: 18px;
   white-space: nowrap;
+  transition: translate 0.35s var(--ease-out);
 }
-.guide__button span::after {
+.guide:not(.is-live) .guide__words {
+  translate: 0 12px;
+}
+.guide__words::after {
   content: '';
   position: absolute;
   top: 100%;
-  right: 12px;
-  border: 6px solid transparent;
+  right: 28px;
+  border: 5px solid transparent;
   border-top-color: var(--slab);
   border-right-color: var(--slab);
 }
-.guide__button:hover span {
+.guide__button:hover .guide__words {
   text-decoration: underline;
   text-decoration-color: var(--signal);
   text-decoration-thickness: 2px;
   text-underline-offset: 3px;
 }
-/* The figure is there: it is the button now, and the word stays for screen readers. */
-.guide.is-live .guide__button span {
-  opacity: 0;
-}
-.guide.is-live .guide__button:focus-visible span {
-  opacity: 1;
+@media (min-width: 600px) {
+  .guide__button {
+    height: 86px;
+  }
+  .guide__figure {
+    height: 64px;
+  }
 }
 
 /* ---- Greeting and answers: above the dock on phones, under the roof on laptops ---- */
@@ -105,14 +117,19 @@
 }
 
 @media (min-width: 840px) and (min-height: 481px) {
+  /* Words beside the figure's head: above it there is no room under the header. */
   .guide__button {
-    align-content: end;
-    justify-items: start;
-    width: 72px;
-    height: 88px;
-    padding-bottom: 44px;
+    width: 112px;
+    height: 64px;
   }
-  .guide__button span::after {
+  .guide__figure {
+    right: auto;
+    left: 0;
+  }
+  .guide:not(.is-live) .guide__words {
+    translate: -44px 0;
+  }
+  .guide__words::after {
     right: auto;
     left: 0;
     border-color: var(--slab) transparent transparent var(--slab);
@@ -125,5 +142,16 @@
   }
   .answers {
     max-height: calc(83svh - var(--dock-height) - 24px);
+  }
+  /* Under the figure or its bubble, where the browser can do that; at the right end otherwise. */
+  @supports (left: anchor(left)) {
+    .guide__button {
+      anchor-name: --guide;
+    }
+    .greeting,
+    .answers {
+      right: auto;
+      left: min(anchor(--guide left), 100vw - 424px);
+    }
   }
 }

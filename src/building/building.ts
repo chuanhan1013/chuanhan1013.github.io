@@ -659,7 +659,8 @@ export class Building {
     const { entry, pass } = this;
     if (entry.p < 1) {
       entry.p = entry.time > 0 ? min(1, entry.p + dt / entry.time) : 1;
-      entry.value = mix(entry.from, entry.to, entry.ease(entry.p));
+      // exactly at the goal in the end, or the facade would go on being drawn
+      entry.value = entry.p >= 1 ? entry.to : mix(entry.from, entry.to, entry.ease(entry.p));
       this.applyFacade();
       if (entry.p >= 1) {
         const { done } = entry;
@@ -670,7 +671,7 @@ export class Building {
     }
     if (pass) {
       pass.p = pass.time > 0 ? min(1, pass.p + dt / pass.time) : 1;
-      this.shift = mix(pass.from, pass.to, EASE_STEP(pass.p));
+      this.shift = pass.p >= 1 ? pass.to : mix(pass.from, pass.to, EASE_STEP(pass.p));
       if (pass.p >= 1) this.arrive();
     }
   }
@@ -858,7 +859,9 @@ export class Building {
           room.act.update({
             t: this.clock,
             dt: this.options.reducedMotion ? 0 : dt,
-            hover: slot.matches(':hover, :focus-visible') || slot.closest('.is-greeting') !== null,
+            hover:
+              (slot.closest('button')?.matches(':hover, :focus-visible') ?? false) ||
+              slot.closest('.is-greeting') !== null,
             inside: false,
             pointer: () => (this.pointer ? room.into(this.pointer, -1) : null),
           });

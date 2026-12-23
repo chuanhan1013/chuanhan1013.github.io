@@ -65,11 +65,12 @@
   padding-right: 8px;
   font-size: 14px;
   line-height: 18px;
+  text-wrap: pretty;
 }
 .roof .guide {
   grid-column: 3 / -1;
   align-self: end;
-  margin: 8px 0 -16px;
+  margin-bottom: -16px;
 }
 /* The name stands on short posts, as the 3D letters do. */
 .sign {
@@ -273,10 +274,12 @@
   .bay--narrow .label__result i {
     display: none;
   }
-  /* A third of the width: everything on lines of its own, in narrower letters. */
+  .bay:not(.bay--full) .label {
+    font-stretch: 90%;
+  }
+  /* A third of the width: everything on lines of its own. */
   .bay--narrow .label {
     padding-inline: 2px 0;
-    font-stretch: 90%;
   }
   .bay--narrow .label__name {
     font-size: 14.5px;
@@ -293,8 +296,18 @@
   .roof {
     padding: 16px 24px 0;
   }
+  /* The name ends before the right edge, and the guide has the place beside it. */
+  .roof__open {
+    grid-column: 1 / -1;
+  }
   .sign {
-    font-size: min(12vw, 96px);
+    grid-row: 3;
+    grid-column: 1 / 3;
+    font-size: min(12vw, 96px, 17svh);
+  }
+  .roof .guide {
+    grid-row: 3;
+    margin: -16px 0 0;
   }
   .bay {
     grid-column: span var(--columns-tablet);
@@ -318,7 +331,13 @@
     --medium: clamp(15px, 1.06vw, 19px);
   }
   .building__facade {
-    --sign-size: clamp(56px, 17svh - 44px, 148px);
+    /* Wide enough for the introduction in four lines, down to the narrowest laptops. */
+    --who: clamp(250px, 34vw - 100px, 26.5 * var(--small));
+    /* As high as the screen allows, and leaving room for the guide (166px with its gaps) and the introduction. */
+    --sign-size: min(
+      clamp(56px, 17svh - 44px, 148px),
+      (var(--building-width) - var(--rail) - var(--who) - 166px) / 6.8
+    );
     --label: calc(3 * var(--small) * 1.32 + var(--medium) * 0.12 + 14px);
     --roof: calc(var(--dock-height) + var(--sign-size) * 0.76 + 28px);
     --av: calc(100svh - var(--roof) - 3 * var(--label) - 10px);
@@ -336,9 +355,10 @@
   }
   .roof__who {
     display: block;
-    width: min(400px, 26vw);
+    flex: none;
+    width: var(--who);
     margin-left: auto;
-    padding-bottom: 6px;
+    padding-bottom: 12px;
   }
   .roof .guide {
     align-self: end;

@@ -11,18 +11,19 @@ motions.py ────────▶ motions.json ─────────�
                                               public/assets/building/still/*.webp ◀─ stills.mjs
 ```
 
-| File | What it does |
-|---|---|
-| `sets.py` | The rooms. One Python function each: furniture, materials, lamps, where the robot stands. **The file to edit.** |
-| `kit.py`, `tex.py`, `decal.py`, `look.py`, `arr.py`, `glb.py` | Helpers: shapes, scanned materials, pictures on walls, camera, arrays |
-| `preview.py` | A quick picture of a room, close to what the site shows |
-| `bake.py` | Works out how light falls in a room (Blender Cycles): daylight and lamps separately, plus reflections |
-| `paths.py` | Where the work folder is (`BUILDING_WORK` changes it). It stays outside the repository: the dev server watches everything in it |
-| `robots.py`, `motions.py` | Robot models with their joints, and joint paths solved with MuJoCo |
-| `assemble.py`, `encode.mjs` | Packs all rooms, textures and light into a few small files |
-| `stills.mjs` | Takes the still pictures from the real page |
+| File                                                          | What it does                                                                                                                    |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `sets.py`                                                     | The rooms. One Python function each: furniture, materials, lamps, where the robot stands. **The file to edit.**                 |
+| `kit.py`, `tex.py`, `decal.py`, `look.py`, `arr.py`, `glb.py` | Helpers: shapes, scanned materials, pictures on walls, camera, arrays                                                           |
+| `preview.py`                                                  | A quick picture of a room, close to what the site shows                                                                         |
+| `bake.py`                                                     | Works out how light falls in a room (Blender Cycles): daylight and lamps separately, plus reflections                           |
+| `paths.py`                                                    | Where the work folder is (`BUILDING_WORK` changes it). It stays outside the repository: the dev server watches everything in it |
+| `robots.py`, `motions.py`                                     | Robot models with their joints, and joint paths solved with MuJoCo                                                              |
+| `assemble.py`, `encode.mjs`                                   | Packs all rooms, textures and light into a few small files                                                                      |
+| `stills.mjs`                                                  | Takes the still pictures from the real page                                                                                     |
 
 ## Once
+
 ```sh
 sudo apt-get install -y fonts-wqy-zenhei   # Chinese letters in one room
 npm ci
@@ -30,6 +31,7 @@ tools/building/setup.sh                    # about 600 MB into ../building-work,
 ```
 
 ## Change a room
+
 ```sh
 cd tools/building
 alias py=../../../building-work/venv/bin/python
@@ -39,9 +41,11 @@ py assemble.py ../../public/assets/building
 cd ../.. && npm run dev                                   # and in a second terminal:
 node tools/building/stills.mjs http://localhost:4321 astar
 ```
+
 Sizes, texts, order and which part of a room a narrow window shows are in `src/data/building.ts`. Texts never need this folder.
 
 ## Add a room
+
 1. `src/data/building.ts`: add the entry. The page is complete with that; without a 3D set the window shows a still picture
    (`public/assets/building/still/<key>.webp`, any photo or render with the room's proportions).
 2. For 3D: write `def myroom(S, M)` in `sets.py` and add it to `FLOORS`, `SIZE` and `FN`. `S` holds what never moves, `M` what moves
@@ -51,6 +55,7 @@ Sizes, texts, order and which part of a room a narrow window shows are in `src/d
 4. If something should move or react, add a function with the same key in `src/building/acts.ts`.
 
 ## Credits and licences
+
 - Furniture and materials: [Poly Haven](https://polyhaven.com), CC0.
 - Robots: [MuJoCo Menagerie](https://github.com/google-deepmind/mujoco_menagerie). Unitree G1 and Go2, Universal Robots UR5e: BSD-3-Clause.
   Franka FR3: Apache-2.0. Texts in `licences/`; `public/assets/building/LICENCES.txt` is published with the models.

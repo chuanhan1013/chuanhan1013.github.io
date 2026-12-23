@@ -14,7 +14,10 @@ export interface Question {
   link: string;
 }
 
-export const greeting = 'Hi, I’m Chuan-Han. Pick a room to look inside, or ask me something.';
+/** Neutral while a robot stands in for the owner's own figure; with that one it can say its name. */
+export const greeting = 'Hi. Pick a room to look inside, or ask me something.';
+/** The answers are his, whoever sits on the roof. */
+export const title = `Questions for ${person.name.split(' ')[0]}`;
 
 export const questions: Question[] = [
   {

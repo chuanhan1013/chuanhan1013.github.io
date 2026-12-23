@@ -64,9 +64,9 @@ test('project titles are unique and every project has a write-up', () => {
 test('profile, timeline, education and award assets exist', () => {
   const srcs = [
     profile.avatar.src,
-    ...experience.flatMap((e) => (e.logo ? [e.logo.src] : [])),
-    ...education.flatMap((e) => [e.brand.src, e.research.logo.src]),
-    ...awards.map((a) => a.icon.src),
-  ].filter((src) => src.startsWith('/'));
+    ...experience.map((job) => job.logo.src),
+    ...education.map((degree) => degree.logo.src),
+    ...awards.map((award) => award.logo.src),
+  ];
   expect(srcs.filter((src) => !inPublic(src))).toEqual([]);
 });

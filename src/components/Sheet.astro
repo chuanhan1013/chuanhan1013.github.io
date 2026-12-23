@@ -67,25 +67,14 @@ const id = `room-${room.key}`;
       </div>
       {cover && (
         <button type="button" class="footage" data-enlarge aria-expanded="false" aria-label={cover.alt}>
-          {isVideo(cover) ? (
-            <video
-              data-src={cover.src}
-              poster={cover.poster}
-              muted
-              loop
-              playsinline
-              preload="none"
-              data-play
-            />
-          ) : (
-            <img
-              src={stillOf(cover)}
-              alt=""
-              loading="lazy"
-              decoding="async"
-              style={cover.fit === 'diagram' ? 'object-fit:contain' : undefined}
-            />
-          )}
+          <img
+            src={stillOf(cover)}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            style={cover.fit === 'diagram' ? 'object-fit:contain' : undefined}
+          />
+          {isVideo(cover) && <video data-src={cover.src} muted loop playsinline preload="none" data-play />}
         </button>
       )}
       {picture && (

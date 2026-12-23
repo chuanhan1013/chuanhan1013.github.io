@@ -46,6 +46,7 @@ header p a:hover {
   text-decoration: underline;
 }
 .summary {
+  text-wrap: balance;
   margin: 16px 0;
   font-size: 12.5px;
   text-align: center;
@@ -172,11 +173,22 @@ li {
   }
 }
 
+/* The sheet keeps print sizes, enlarged as a whole on wide screens; phones get readable ones. */
+@media screen and (min-width: 600px) {
+  .page {
+    zoom: 1.15;
+  }
+  .actions {
+    width: min(1035px, calc(100% - 32px));
+  }
+}
 @media screen and (max-width: 599px) {
   .page {
     padding: 28px 20px;
   }
-  /* The sheet keeps print sizes; phones get readable ones. */
+  header p {
+    line-height: 32px; /* room for a finger on each link */
+  }
   .summary,
   .entry-head strong,
   .entry-sub,

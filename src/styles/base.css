@@ -4,6 +4,10 @@
 *::after {
   box-sizing: border-box;
 }
+/* `hidden` wins over any display value set below. */
+[hidden] {
+  display: none !important;
+}
 html {
   scroll-behavior: smooth;
   scroll-padding: 16px 0 88px;

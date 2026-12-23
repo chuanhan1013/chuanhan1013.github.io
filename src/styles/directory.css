@@ -55,10 +55,11 @@
 .directory .directory__halls {
   margin-top: 16px;
 }
-.directory__halls :is(a, button) {
-  width: 100%;
+.directory .directory__halls :is(a, button) {
   display: flex;
+  width: 100%;
   padding: 0 12px;
+  text-align: left;
   background: var(--slab);
 }
 .directory :is(a, button):hover {

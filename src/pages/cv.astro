@@ -10,12 +10,12 @@ const short = (url: string) => url.replace(/^https?:\/\//, '');
 ---
 
 <BaseLayout title={cv.title} description={`${cv.summary} ${availability.short}`}>
-  <div class="actions">
+  <nav class="actions" aria-label="CV">
     <a href="/">← Portfolio</a>
     <a class="actions__pdf" href={cvLinks.pdf} download>
       Download PDF
     </a>
-  </div>
+  </nav>
   <main class="page">
     <header>
       <h1>{person.name}</h1>

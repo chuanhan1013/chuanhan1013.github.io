@@ -41,11 +41,6 @@ const { rooms } = Astro.props;
     </>
   ))}
   <ul class="directory__halls">
-    <li>
-      <button type="button" popovertarget="guide" data-close>
-        Ask me a question
-      </button>
-    </li>
     {nav.map((item) => (
       <li>
         <a href={item.href} data-close>
@@ -53,5 +48,10 @@ const { rooms } = Astro.props;
         </a>
       </li>
     ))}
+    <li>
+      <button type="button" popovertarget="guide" data-close>
+        Ask me a question
+      </button>
+    </li>
   </ul>
 </dialog>

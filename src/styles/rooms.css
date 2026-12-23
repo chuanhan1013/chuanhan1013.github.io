@@ -59,7 +59,7 @@ html:not(.is-live) .rooms {
 .sheet {
   flex: 0 0 100%;
   overflow-y: auto;
-  overscroll-behavior: contain;
+  overscroll-behavior-y: contain; /* only y: a sideways swipe has to reach the track */
   scroll-snap-align: start;
   scroll-snap-stop: always;
 }
@@ -143,6 +143,7 @@ html:not(.is-live) .rooms {
   gap: 8px;
 }
 .footage {
+  display: grid;
   align-self: start;
   width: 120px;
   height: 80px;
@@ -151,8 +152,11 @@ html:not(.is-live) .rooms {
   box-shadow: 0 0 0 1px var(--line);
   cursor: zoom-in;
 }
+/* A clip lies on its first picture, which unlike a poster is only loaded when the room is opened. */
 .footage > * {
+  grid-area: 1 / 1;
   width: 100%;
+  min-height: 0;
   height: 100%;
   object-fit: cover;
 }
@@ -248,6 +252,9 @@ html:not(.is-live) .rooms {
     height: 100%;
     object-fit: cover;
     object-position: 50% 100%;
+  }
+  .is-night .rooms__stage img {
+    filter: var(--night-picture);
   }
   .rooms__stage .hint {
     bottom: 24px;

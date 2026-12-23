@@ -16,6 +16,9 @@ interface Props {
 }
 
 const { room, inWindow = false, eager = false, ...rest } = Astro.props;
+/** Windows on laptops have nearly the shape of the room, so there only little is cut off at the top. */
+const LAPTOP_CUT = 0.35;
+
 const [w, h] = room.size;
 /** Middle and width of a range, as custom properties with a suffix per layout. */
 const frame = ([a, b]: Range, suffix = '') =>
@@ -25,6 +28,7 @@ const frames = inWindow
       frame(rangeFor(room, windowShape(room.phone))),
       frame(rangeFor(room, windowShape(room.tablet)), '-tablet'),
       frame(room.wide ?? room.keep, '-laptop'),
+      `--top-laptop:${(room.cut * LAPTOP_CUT).toFixed(3)}`,
     ]
   : [frame(room.keep)];
 ---
@@ -35,7 +39,7 @@ const frames = inWindow
   alt=""
   width={Math.round(w * 160)}
   height={Math.round(h * 160)}
-  style={[`--w:${w};--h:${h};--cut:${room.cut}`, ...frames].join(';')}
+  style={[`--w:${w};--h:${h};--top:${room.cut}`, ...frames].join(';')}
   loading={eager ? 'eager' : 'lazy'}
   decoding="async"
   {...rest}
