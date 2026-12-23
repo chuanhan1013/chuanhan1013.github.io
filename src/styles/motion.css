@@ -21,6 +21,10 @@
   .rooms.is-leaving :is(.sheet__card, .rooms__corner, .rooms__dock) {
     animation: leave 0.18s ease-in both;
   }
+  .rooms.is-leaving .sheet--hall {
+    opacity: 0; /* the same hall is behind it */
+    transition: opacity 0.18s;
+  }
   @keyframes arrive {
     from {
       transform: translateY(100%);

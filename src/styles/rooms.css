@@ -75,6 +75,7 @@ html:not(.is-live) .rooms {
   position: absolute;
   bottom: 12px;
   left: 24px;
+  max-width: calc(100% - 48px);
   padding: 8px 12px;
   background: rgb(18 18 16 / 0.82);
   color: #fff;
@@ -87,15 +88,22 @@ html:not(.is-live) .rooms {
 .hint:empty {
   display: none;
 }
-@media (pointer: coarse) {
-  .hint__click {
-    display: none;
-  }
+/*
+ * ---- A hall: the text of the ground floor, over the whole screen ----
+ * The room stands still and its text scrolls between ceiling and floor.
+ */
+.sheet--hall {
+  overflow: hidden;
 }
-@media not (pointer: coarse) {
-  .hint__tap {
-    display: none;
-  }
+.sheet--hall .hall {
+  height: 100%;
+  padding: 16px 16px 48px;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+.sheet--hall h2 {
+  min-height: 44px; /* beside the two buttons in the corner */
+  margin: 0 96px 12px 0;
 }
 /* The card is the floor slab under the window, grown taller. */
 .sheet__card {
@@ -233,7 +241,7 @@ html:not(.is-live) .rooms {
   border-top: 1px solid var(--line);
 }
 .facts dt {
-  color: var(--ink);
+  color: var(--figure);
   font-size: 18px;
   font-variant-numeric: tabular-nums;
   font-weight: 700;
@@ -328,6 +336,15 @@ html:not(.is-live) .rooms {
   .footage .footage__mark {
     display: none;
   }
+  /* The wall of a hall covers stage and panel; it moves with the track, --off is its distance to go. */
+  .sheet--hall .hall {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    translate: calc(var(--off, 1) * (100% + 14px));
+    box-shadow: 0 0 0 14px var(--concrete); /* the cut wall between two rooms, as in the 3D view */
+  }
   .rooms__corner {
     right: 16px;
   }
@@ -335,5 +352,42 @@ html:not(.is-live) .rooms {
     right: 16px;
     left: auto;
     width: calc(var(--panel) - 32px);
+  }
+}
+
+/* Room enough for the whole hall at once: the title in a column of its own, the text beside it. */
+@media (min-width: 840px) and (min-height: 481px) {
+  .sheet--hall .hall {
+    --frame: 32px 48px 84px;
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 9fr);
+    column-gap: 32px;
+    align-content: center;
+    padding: 32px max(24px, 50vw - 640px);
+    --head: clamp(17px, min(1.4vw, 2.7svh), 24px);
+    --body: clamp(14px, min(1.12vw, 2.3svh), 18px);
+  }
+  .sheet--hall :is(.rows h3, .rows dt) {
+    font-size: var(--head);
+    line-height: 1.25;
+  }
+  .sheet--hall :is(.rows__role, .rows__text, .rows__beside, .rows dd) {
+    font-size: var(--body);
+    line-height: 1.45;
+  }
+  .sheet--hall .rows__when {
+    font-size: calc(var(--body) - 1px);
+    line-height: 1.5;
+  }
+  .sheet--hall .rows--dated > * {
+    grid-template-columns: clamp(128px, 11vw, 176px) minmax(0, 1fr) 84px;
+  }
+  .sheet--hall .rows--terms > * {
+    grid-template-columns: clamp(184px, 17vw, 264px) minmax(0, 1fr);
+  }
+  .sheet--hall h2 {
+    margin: 0;
+    font-size: clamp(32px, 3.4vw, 52px);
+    line-height: 1.05;
   }
 }

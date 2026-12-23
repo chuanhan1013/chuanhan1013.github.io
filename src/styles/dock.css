@@ -72,7 +72,7 @@
 }
 .site-dock__me,
 .site-dock__sections,
-.site-dock .site-dock__sun {
+.site-dock .site-dock__switch {
   display: none;
 }
 
@@ -170,7 +170,7 @@
     min-height: 40px;
     margin: 0 8px;
   }
-  .site-dock .site-dock__sun {
+  .site-dock .site-dock__switch {
     display: grid;
   }
 }

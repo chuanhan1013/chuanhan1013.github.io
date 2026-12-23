@@ -1,8 +1,8 @@
 /** The building: what a visitor sees first, and every way in and out of its rooms. */
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { questions } from '../../src/data/guide';
 import { availability, person, profile } from '../../src/data/site';
-import { expect, roomKeys, scrollThrough, test } from './fixtures';
+import { expect, hallKeys, roomKeys, scrollThrough, stopKeys, test } from './fixtures';
 
 /** The window of a room on the page, and the open room. */
 const bay = (page: Page, key: string) => page.locator(`[data-room="${key}"] [data-enter]`);
@@ -14,6 +14,15 @@ async function expectInside(page: Page, key: string) {
   await expect(sheet, key).not.toHaveAttribute('inert');
   await expect(sheet.getByRole('heading', { level: 2 }), key).toBeInViewport();
   await expect(page, key).toHaveURL(new RegExp(`#${key}$`));
+}
+/** One swipe over the text of the open room: 1 goes on to the next one. */
+async function swipe(page: Page, by: 1 | -1) {
+  const touch = await page.context().newCDPSession(page);
+  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', x?: number) =>
+    touch.send('Input.dispatchTouchEvent', { type, touchPoints: x === undefined ? [] : [{ x, y: 560 }] });
+  await send('touchStart', 200 + by * 140);
+  for (let x = 120; x >= -140; x -= 20) await send('touchMove', 200 + by * x);
+  await send('touchEnd');
 }
 async function expectOutside(page: Page) {
   await expect(rooms(page)).toBeHidden();
@@ -70,7 +79,7 @@ test.describe('rooms', () => {
   });
 
   test('each has its own address', async ({ page }) => {
-    for (const key of roomKeys) {
+    for (const key of stopKeys) {
       await page.goto('about:blank');
       await page.goto(`/#${key}`);
       await expectInside(page, key);
@@ -82,6 +91,13 @@ test.describe('rooms', () => {
       .first()
       .click();
     await expectOutside(page);
+  });
+
+  test('opened by address, listen to the keyboard at once', async ({ page }) => {
+    await page.goto('/#court');
+    await expect(page.locator('[data-sheet="court"] h2')).toBeFocused();
+    await page.keyboard.press('ArrowLeft');
+    await expectInside(page, stopKeys[stopKeys.indexOf('court') - 1] ?? '');
   });
 
   test('open and close with the keyboard, and focus comes back', async ({ page }) => {
@@ -97,21 +113,21 @@ test.describe('rooms', () => {
   });
 
   test('lead from one to the next, up to both ends', async ({ page }) => {
-    await page.goto(`/#${roomKeys[0]}`);
-    await expectInside(page, roomKeys[0] ?? '');
+    await page.goto(`/#${stopKeys[0]}`);
+    await expectInside(page, stopKeys[0] ?? '');
     const previous = rooms(page).getByRole('button', { name: 'Previous room' });
     const next = rooms(page).getByRole('button', { name: 'Next room' });
     await expect(previous).toBeDisabled();
     await next.click();
-    await expectInside(page, roomKeys[1] ?? '');
+    await expectInside(page, stopKeys[1] ?? '');
     await page.keyboard.press('ArrowRight');
-    await expectInside(page, roomKeys[2] ?? '');
+    await expectInside(page, stopKeys[2] ?? '');
     await previous.click();
-    await expectInside(page, roomKeys[1] ?? '');
+    await expectInside(page, stopKeys[1] ?? '');
 
     await page.goto('about:blank');
-    await page.goto(`/#${roomKeys.at(-1)}`);
-    await expectInside(page, roomKeys.at(-1) ?? '');
+    await page.goto(`/#${stopKeys.at(-1)}`);
+    await expectInside(page, stopKeys.at(-1) ?? '');
     await expect(next).toBeDisabled();
   });
 
@@ -119,13 +135,7 @@ test.describe('rooms', () => {
     test.skip(!isMobile, 'touch only');
     await page.goto('/#drl');
     await expectInside(page, 'drl');
-    const touch = await page.context().newCDPSession(page);
-    const y = 560;
-    const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', x?: number) =>
-      touch.send('Input.dispatchTouchEvent', { type, touchPoints: x === undefined ? [] : [{ x, y }] });
-    await send('touchStart', 340);
-    for (let x = 320; x >= 60; x -= 20) await send('touchMove', x);
-    await send('touchEnd');
+    await swipe(page, 1);
     await expectInside(page, 'han');
   });
 
@@ -148,6 +158,107 @@ test.describe('rooms', () => {
       const sheet = page.locator(`[data-sheet="${key}"]`);
       await expect(sheet.locator(`a[href="mailto:${person.email}"]`)).toBeVisible();
       await expect(sheet.getByRole('link', { name: 'CV', exact: true })).toBeVisible();
+    }
+  });
+});
+
+test.describe('after the last project the way leads on through the rest of the CV', () => {
+  /** From the last project to the street door. */
+  const way = stopKeys.slice(-hallKeys.length - 2);
+
+  test('the stops have the order and the text of the page', async ({ page }) => {
+    await page.goto('/');
+    const onPage = await page
+      .locator('[data-room], [data-hall]')
+      .evaluateAll((all) => all.map((one) => one.dataset['room'] ?? one.dataset['hall']));
+    // on the page the street door stands beside the title of its hall, Contact
+    expect(onPage).toEqual(stopKeys);
+    const words = (locator: Locator) =>
+      locator.evaluate((one) => one.textContent.replace(/\s+/g, ' ').trim());
+    for (const key of hallKeys)
+      expect(await words(page.locator(`[data-sheet="${key}"]`))).toBe(
+        await words(page.locator(`[data-hall="${key}"]`)),
+      );
+  });
+
+  for (const by of ['keys', 'arrows', 'swipes'] as const)
+    test(`there and back with ${by}`, async ({ page, isMobile, pageErrors }) => {
+      test.skip(by === 'swipes' && !isMobile, 'touch only');
+      const go = (side: 1 | -1) =>
+        by === 'keys'
+          ? page.keyboard.press(side === 1 ? 'ArrowRight' : 'ArrowLeft')
+          : by === 'swipes'
+            ? swipe(page, side)
+            : rooms(page)
+                .getByRole('button', { name: side === 1 ? 'Next room' : 'Previous room' })
+                .click();
+      await page.goto('/');
+      await bay(page, way[0] ?? '').click();
+      await expectInside(page, way[0] ?? '');
+      const lit = rooms(page).locator('[data-cell][aria-current]');
+      for (const side of [1, -1] as const)
+        for (const key of side === 1 ? way.slice(1) : way.toReversed().slice(1)) {
+          await go(side);
+          await expectInside(page, key);
+          await expect(lit).toHaveCount(1);
+          await expect(lit).toHaveAttribute('data-cell', key);
+          if (hallKeys.includes(key)) {
+            const cv = rooms(page).locator('[data-room-action]');
+            await expect(cv).toHaveText('CV');
+            await expect(cv).toHaveAttribute('href', '/cv.html');
+          }
+          // whoever moves with the keyboard is told where he is
+          if (by === 'keys') await expect(page.locator(`[data-sheet="${key}"] h2`)).toBeFocused();
+        }
+      expect(pageErrors).toEqual([]);
+    });
+
+  test('Back and Escape lead to the hall on the page', async ({ page }) => {
+    await page.goto('/');
+    for (const [i, key] of hallKeys.entries()) {
+      await bay(page, way[0] ?? '').click();
+      await expectInside(page, way[0] ?? '');
+      for (const next of hallKeys.slice(0, i + 1)) {
+        await page.keyboard.press('ArrowRight');
+        await expectInside(page, next);
+      }
+      if (i === 0) await page.goBack();
+      else await page.keyboard.press('Escape');
+      await expectOutside(page);
+      const title = page.locator(`[data-hall="${key}"] h2`);
+      await expect(title).toBeInViewport();
+      // and not under the header line
+      const covered = await title.evaluate((h2) => {
+        const { x, y } = h2.getBoundingClientRect();
+        return document.elementFromPoint(x + 8, y + 8) !== h2;
+      });
+      expect(covered, key).toBe(false);
+      await expect(title).toBeFocused();
+    }
+    await page.goForward();
+    await expectInside(page, hallKeys.at(-1) ?? '');
+  });
+
+  test('nothing in a hall is out of reach', async ({ page }) => {
+    for (const [width, height] of [
+      [320, 568],
+      [844, 390],
+      [1366, 650],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      for (const key of hallKeys) {
+        await page.goto('about:blank');
+        await page.goto(`/#${key}`);
+        await expectInside(page, key);
+        const last = page.locator(`[data-sheet="${key}"] .rows > :last-child > :last-child`);
+        await last.scrollIntoViewIfNeeded();
+        const text = await last.boundingBox();
+        const dock = await rooms(page).locator('.rooms__dock').boundingBox();
+        if (!text || !dock) throw new Error(`${key}: no text or no dock`);
+        const under = text.x < dock.x + dock.width && text.x + text.width > dock.x;
+        expect(text.x + text.width, `${key} ${width}×${height}`).toBeLessThanOrEqual(width);
+        if (under) expect(text.y + text.height, `${key} ${width}×${height}`).toBeLessThanOrEqual(dock.y);
+      }
     }
   });
 });
@@ -210,20 +321,31 @@ test('night stays on: after a reload and on other pages', async ({ page }) => {
   expect(await sky()).toBe(day);
 });
 
-test('sound is off until somebody switches it on', async ({ page }) => {
+test('sound is off until somebody switches it on, on the page or in a room', async ({ page }) => {
   const samples: string[] = [];
   page.on('request', (request) => {
     if (request.url().includes('/assets/sound/')) samples.push(request.url());
   });
-  await page.goto('/#shot');
+  await page.goto('/');
+  const onPage = page.getByRole('button', { name: 'Music and sound' }).filter({ visible: true }).first();
+  const inRoom = rooms(page).getByRole('button', { name: 'Music and sound' });
+  // it is on the first screen, as large as a finger
+  await expect(onPage).toBeInViewport({ ratio: 1 });
+  const box = await onPage.boundingBox();
+  expect(Math.min(box?.width ?? 0, box?.height ?? 0)).toBeGreaterThanOrEqual(44);
+  await expect(onPage).toHaveAttribute('aria-pressed', 'false');
+
+  await bay(page, 'shot').click();
   await expectInside(page, 'shot');
-  const sound = rooms(page).getByRole('button', { name: 'Sound' });
-  await expect(sound).toHaveAttribute('aria-pressed', 'false');
+  await expect(inRoom).toHaveAttribute('aria-pressed', 'false');
   expect(samples).toEqual([]);
-  await sound.click();
-  await expect(sound).toHaveAttribute('aria-pressed', 'true');
-  await sound.click();
-  await expect(sound).toHaveAttribute('aria-pressed', 'false');
+  await inRoom.click();
+  await expect(inRoom).toHaveAttribute('aria-pressed', 'true');
+  await page.goBack();
+  await expectOutside(page);
+  await expect(onPage).toHaveAttribute('aria-pressed', 'true');
+  await onPage.click();
+  await expect(onPage).toHaveAttribute('aria-pressed', 'false');
 });
 
 test.describe('without JavaScript', () => {

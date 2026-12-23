@@ -1,11 +1,21 @@
 ---
-/** Sound is off until a visitor turns it on (scripts/sound.ts). */
+/** Music and sound are off until a visitor turns them on (scripts/sound.ts). All these buttons keep in step. */
+interface Props {
+  class?: string;
+}
 ---
 
-<button type="button" class="sound" data-sound aria-pressed="false" aria-label="Sound">
-  <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-    <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"></path>
-    <path class="sound__on" d="M15 9a4.2 4.2 0 0 1 0 6M17.6 6.4a8 8 0 0 1 0 11.2"></path>
-    <path class="sound__off" d="m15.5 9.5 5 5m0-5-5 5"></path>
+<button
+  type="button"
+  class:list={['sound', Astro.props.class]}
+  data-sound
+  aria-pressed="false"
+  aria-label="Music and sound"
+  title="Music and sound"
+>
+  <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+    <path d="M3 9v6h4l5 4.5v-15L7 9z" fill="currentColor"></path>
+    <path class="sound__on" d="M15 8.6a4.8 4.8 0 0 1 0 6.8M17.8 5.8a8.8 8.8 0 0 1 0 12.4"></path>
+    <path class="sound__off" d="m15.5 9 6 6m0-6-6 6"></path>
   </svg>
 </button>

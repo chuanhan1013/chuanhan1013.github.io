@@ -3,12 +3,22 @@
 interface Props {
   id: string;
   title: string;
+  /** Key of the same hall in the room view, which leads back here. */
+  stop?: string;
 }
 
-const { id, title } = Astro.props;
+const { id, title, stop } = Astro.props;
 ---
 
-<section class={`hall hall--${id}`} id={id} aria-labelledby={`${id}-title`} data-place={title}>
-  <h2 id={`${id}-title`}>{title}</h2>
+<section
+  class={`hall hall--${id}`}
+  id={id}
+  aria-labelledby={`${id}-title`}
+  data-place={title}
+  data-hall={stop}
+>
+  <h2 id={`${id}-title`} tabindex={stop && '-1'}>
+    {title}
+  </h2>
   <slot />
 </section>

@@ -10,6 +10,14 @@ const short = (url: string) => url.replace(/^https?:\/\//, '');
 ---
 
 <BaseLayout title={cv.title} description={`${cv.summary} ${availability.short}`}>
+  <script is:inline slot="head">
+    // the same night as on the other pages (SiteLayout.astro); the paper stays paper
+    try {
+      if (localStorage.getItem('night') === '1') document.documentElement.classList.add('is-night');
+    } catch {
+      // storage can be blocked; it is day then
+    }
+  </script>
   <nav class="actions" aria-label="CV">
     <a href="/">← Portfolio</a>
     <a class="actions__pdf" href={cvLinks.pdf} download>

@@ -1,10 +1,10 @@
 ---
 /** Experience, education, skills and the street door: the rest of the résumé, as rooms of the same house. */
-import { awards, education, skills } from '@/data/education';
-import { experience } from '@/data/experience';
+import { hallKey, halls } from '@/data/building';
 import { availability, contactTitle, cvLinks, profile } from '@/data/site';
 import type { Room } from '@/lib/rooms';
 import Hall from './Hall.astro';
+import HallText from './HallText.astro';
 import Still from './Still.astro';
 
 interface Props {
@@ -20,67 +20,11 @@ const bells = [
 ---
 
 <div class="ground">
-  <Hall id="experience" title="Experience">
-    <ol class="rows rows--dated">
-      {experience.map((job) => (
-        <li>
-          <p class="rows__when">
-            {job.when.split(' · ').map((period) => (
-              <span>{period}</span>
-            ))}
-          </p>
-          <h3>
-            <a href={job.url} target="_blank" rel="noreferrer">
-              {job.title}
-            </a>
-          </h3>
-          <p class="rows__role">{job.role}</p>
-          <span class="plate">
-            <img src={job.logo.src} alt="" loading="lazy" decoding="async" />
-          </span>
-          <p class="rows__text">{job.text}</p>
-        </li>
-      ))}
-    </ol>
-  </Hall>
-
-  <Hall id="education" title="Education & awards">
-    <ul class="rows">
-      {education.map((degree) => (
-        <li>
-          <p class="rows__when">{degree.period}</p>
-          <h3>{degree.school}</h3>
-          <p class="rows__role">{degree.degree}</p>
-          <span class="plate">
-            <img src={degree.logo.src} alt="" loading="lazy" decoding="async" />
-          </span>
-          {degree.details.map((detail) => (
-            <p class="rows__text">{detail}</p>
-          ))}
-        </li>
-      ))}
-      {awards.map((award) => (
-        <li>
-          <h3>{award.title}</h3>
-          <span class="plate plate--small">
-            <img src={award.logo.src} alt="" loading="lazy" decoding="async" />
-          </span>
-          <p class="rows__beside">{award.text}</p>
-        </li>
-      ))}
-    </ul>
-  </Hall>
-
-  <Hall id="skills" title="Skills">
-    <dl class="rows rows--terms">
-      {skills.map((group) => (
-        <div>
-          <dt>{group.title}</dt>
-          <dd>{group.items.join(', ')}</dd>
-        </div>
-      ))}
-    </dl>
-  </Hall>
+  {halls.map((hall) => (
+    <Hall id={hall.id} title={hall.title} stop={hallKey(hall)}>
+      <HallText hall={hall} />
+    </Hall>
+  ))}
 
   <div
     class="bay bay--door"
@@ -108,7 +52,8 @@ const bells = [
             {...('external' in bell && bell.external && { target: '_blank', rel: 'noreferrer' })}
           >
             <b>{bell.label}</b>
-            <span>{bell.text}</span>
+            {/* addresses may break after @ and / only */}
+            <span set:html={bell.text.replace(/[@/]/g, '$&<wbr>')} />
           </a>
         </li>
       ))}

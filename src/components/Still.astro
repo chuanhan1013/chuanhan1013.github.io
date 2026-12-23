@@ -27,7 +27,7 @@ const frames = inWindow
   ? [
       frame(rangeFor(room, windowShape(room.phone))),
       frame(rangeFor(room, windowShape(room.tablet)), '-tablet'),
-      frame(room.wide ?? room.keep, '-laptop'),
+      frame(room.laptop ?? room.wide ?? room.keep, '-laptop'),
       `--top-laptop:${(room.cut * LAPTOP_CUT).toFixed(3)}`,
     ]
   : [frame(room.keep)];

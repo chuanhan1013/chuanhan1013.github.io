@@ -9,6 +9,9 @@
   padding: 0 0 12px;
 }
 .hall {
+  /* The ranks of tokens.css, mixed with the paint of the wall. */
+  --text: color-mix(in srgb, var(--ink) 93%, var(--paint));
+  --muted: color-mix(in srgb, var(--ink) 86%, var(--paint));
   --rule: rgb(20 20 18 / 0.28);
   --frame: 12px 10px 32px;
   padding: 16px 16px 20px;
@@ -24,11 +27,6 @@
   line-height: 28px;
   letter-spacing: -0.03em;
 }
-/* Wall colours are fixed by the pictures, so the text on them is too. */
-.hall--experience,
-.hall--education {
-  --text: #232320;
-}
 .hall--experience {
   --room: url('/assets/building/hall/exp.webp');
   --paint: #feccc0;
@@ -42,6 +40,7 @@
   --paint: #2e3137;
   --ink: #f4f2ed;
   --text: #d4d3cd;
+  --muted: #b4b3ad;
   --rule: rgb(244 241 234 / 0.26);
 }
 .hall--contact {
@@ -51,25 +50,26 @@
   --text: #fff;
 }
 .is-night .hall {
-  --rule: rgb(244 241 234 / 0.26);
+  --ink: #fff8ec;
+  --text: color-mix(in srgb, var(--ink) 87%, var(--paint));
+  --muted: color-mix(in srgb, var(--ink) 66%, var(--paint));
+  --rule: rgb(244 241 234 / 0.24);
 }
 .is-night .hall--experience {
   --room: url('/assets/building/hall/exp-night.webp');
-  --paint: #6e423a;
-  --text: #eeeae1;
+  --paint: #4d2f28;
 }
 .is-night .hall--education {
   --room: url('/assets/building/hall/edu-night.webp');
-  --paint: #305544;
-  --text: #eeeae1;
+  --paint: #243f32;
 }
 .is-night .hall--skills {
   --room: url('/assets/building/hall/ski-night.webp');
-  --paint: #232428;
+  --paint: #26272d;
 }
 .is-night .hall--contact {
   --room: url('/assets/building/hall/con-night.webp');
-  --paint: #822313;
+  --paint: #621a0e;
 }
 
 /* ---- Entries on the wall ---- */
@@ -88,9 +88,9 @@
 .rows dt {
   color: var(--ink);
   font-size: 16px;
-  font-weight: 680;
+  font-weight: 700;
   line-height: 20px;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.014em;
 }
 .rows h3 a {
   text-decoration-color: var(--rule);
@@ -111,9 +111,8 @@
   text-decoration-color: currentColor;
 }
 .rows__when {
-  color: var(--ink);
+  color: var(--muted);
   font-size: 13px;
-  font-weight: 600;
   line-height: 18px;
 }
 .rows__when span {
@@ -124,7 +123,7 @@
 }
 .rows__role {
   color: var(--ink);
-  font-weight: 600;
+  font-weight: 580;
 }
 .rows__role,
 .rows__text,
@@ -162,22 +161,36 @@
   display: block;
   height: 100%;
 }
+/* A plate of brushed metal; at night a dark one with lit buttons. */
 .bells {
+  --plate: #d8d7d1;
+  --groove: #b5b4ad;
+  --name: #141412;
+  --button: radial-gradient(circle at 40% 32%, #fff, #b9b8b1 70%);
+  --rim: 0 0 0 3px #a3a29b, 0 1px 3px 3px rgb(0 0 0 / 0.25);
   margin-top: 16px;
   padding: 8px;
-  background: #d8d7d1;
+  background: var(--plate);
   color: #45453f;
 }
+.is-night .bells {
+  --plate: #25211d;
+  --groove: #453f37;
+  --name: #fff8ec;
+  --button: radial-gradient(circle at 45% 40%, #fff1d2, #f0a94a 75%);
+  --rim: 0 0 0 3px #57503f, 0 0 12px 2px rgb(255 176 80 / 0.35);
+  color: #cbc4b7;
+}
 .bells li + li {
-  border-top: 1px solid #b5b4ad;
+  border-top: 1px solid var(--groove);
 }
 .bells a {
   display: grid;
   grid-template-columns: 28px minmax(0, 1fr);
-  column-gap: 16px;
+  column-gap: 12px;
   align-content: center;
   min-height: 56px;
-  padding: 0 12px;
+  padding: 0 6px;
   font-size: 13px;
   line-height: 17px;
   text-decoration: none;
@@ -189,21 +202,19 @@
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  background: radial-gradient(circle at 40% 32%, #fff, #b9b8b1 70%);
-  box-shadow:
-    0 0 0 3px #a3a29b,
-    0 1px 3px 3px rgb(0 0 0 / 0.25);
+  background: var(--button);
+  box-shadow: var(--rim);
 }
 .bells a:active::before {
-  background: radial-gradient(circle at 40% 32%, #e9e8e3, #a3a29b 70%);
+  filter: brightness(0.85);
 }
 .bells b {
-  color: #141412;
-  font-size: 15px;
-  line-height: 19px;
+  color: var(--name);
+  font-size: 16px;
+  line-height: 20px;
 }
 .bells span {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .bells a:hover b {
   text-decoration: underline;
@@ -253,10 +264,10 @@
     grid-column: span 10;
   }
   .hall.hall--skills {
-    grid-column: span 11;
+    grid-column: span 10;
   }
   .bay--door {
-    grid-column: span 6;
+    grid-column: span 7;
     padding: 0;
   }
   .hall--contact {
@@ -301,7 +312,8 @@
     grid-row: 1 / 4;
     grid-column: 3;
   }
+  /* The skills under their names: beside them, the row would get too tall for the door next to it. */
   .rows--terms > * {
-    grid-template-columns: 168px minmax(0, 1fr);
+    display: block;
   }
 }

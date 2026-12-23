@@ -1,5 +1,5 @@
 import { test as base, expect, type Page } from '@playwright/test';
-import { door, floors } from '../../src/data/building';
+import { door, floors, hallKey, halls } from '../../src/data/building';
 
 /** Third-party hosts are blocked so tests are hermetic and never flaky on the network. */
 const isLocal = (url: string) => /^(https?:\/\/localhost[:/]|data:|blob:)/.test(url);
@@ -20,8 +20,12 @@ export const test = base.extend<{ pageErrors: string[] }>({
 
 export { expect };
 
-/** Keys of all rooms in walking order, the street door last. */
+/** Keys of all rooms with a window on the page, the street door last. */
 export const roomKeys = [...floors.flatMap((floor) => floor.rooms), door].map((room) => room.key);
+
+/** Keys of all stops of the room view, in the order of the page: the halls lie before the street door. */
+export const hallKeys = halls.map(hallKey);
+export const stopKeys = [...roomKeys.slice(0, -1), ...hallKeys, door.key];
 
 /** Every page a visitor can reach on this site. */
 export async function allPages(page: Page): Promise<string[]> {

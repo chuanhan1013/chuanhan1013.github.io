@@ -3,7 +3,12 @@
  *
  * Neutral concrete and one signal colour; all other colour belongs to the rooms. Night (`.is-night` on
  * <html>, switched by the sun) uses the same names with a warm black palette, so components only ever
- * use the tokens. Every text colour meets WCAG AA on --sky, --concrete, --slab and --dock.
+ * use the tokens.
+ *
+ * Text has four ranks, each with its own size and brightness: names and titles (--ink), results
+ * (--figure), reading text (--text), and place, date and unit (--muted). Contrast on --concrete is at
+ * least 12, 9, 7 and 4.5 to 1, checked in tests/e2e/contrast.spec.ts. Use --text, not --muted, on
+ * --slab and --dock.
  */
 :root {
   color-scheme: light;
@@ -14,6 +19,7 @@
   --pave: #b6b7b2; /* not for --muted text */
 
   --ink: #141412;
+  --figure: var(--ink);
   --text: #2f302d;
   --muted: #4f504b;
   --line: #c9c8c1;
@@ -27,6 +33,8 @@
 
   /* Archivo has a width axis: wide on the roof, normal in text, narrow in small bays. */
   --font: 'Archivo Variable', 'Helvetica Neue', Arial, ui-sans-serif, system-ui, sans-serif;
+  --weight: 400;
+  --tracking: 0em;
 
   /*
    * Spacing sits on a 4px grid (1, 2, 6 and 10px allowed inside small controls), and the layout changes
@@ -42,21 +50,25 @@
 
 .is-night {
   color-scheme: dark;
-  --sky-top: #0b0a09;
-  --sky: #1b1916;
-  --concrete: #2a2825;
-  --slab: #36332f;
-  --pave: #1f1d1a;
-  --ink: #f4f1ea;
-  --text: #d3cfc6;
-  --muted: #aca79d;
-  --line: #4c4841;
+  --sky-top: #050403;
+  --sky: #0f0d0b;
+  --concrete: #211e1a;
+  --slab: #342f29;
+  --pave: #0d0b09;
+  --ink: #fff8ec;
+  --figure: #ffbd59; /* the light of the lamps */
+  --text: #cbc4b7;
+  --muted: #9a9185;
+  --line: #4a443b;
   --signal: #ff6a4d;
   --on-signal: #141412;
-  --dock: rgb(34 32 29 / 0.94);
-  --edge: rgb(244 241 234 / 0.16);
+  --dock: rgb(52 47 41 / 0.94);
+  --edge: rgb(244 241 234 / 0.2);
   --sign: #fff1dc;
   --sign-glow: 0 0 24px rgb(255 190 110 / 0.45);
+  /* Light text on a dark ground looks thinner than dark text on a light one. */
+  --weight: 440;
+  --tracking: 0.006em;
   /* The still pictures are taken by day. */
   --night-picture: brightness(0.62) contrast(1.15) saturate(1.15) sepia(0.12);
 }

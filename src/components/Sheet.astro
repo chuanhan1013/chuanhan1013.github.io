@@ -54,8 +54,7 @@ const id = `room-${room.key}`;
     <Still room={room} data-still />
     {room.play && (
       <p class="hint" data-hint>
-        <span class="hint__tap">Tap</span>
-        <span class="hint__click">Click</span> {room.play}
+        {room.play}
       </p>
     )}
   </div>

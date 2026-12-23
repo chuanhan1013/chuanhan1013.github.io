@@ -22,6 +22,10 @@
   pointer-events: none;
   transition: opacity 0.35s;
 }
+/* Most clips and diagrams are white; at night they would outshine the text. */
+.is-night .gallery__slide {
+  filter: brightness(0.84);
+}
 .gallery__slide.is-active {
   opacity: 1;
   pointer-events: auto;

@@ -14,12 +14,20 @@ html {
   background: var(--pave);
   -webkit-text-size-adjust: 100%;
 }
+/* There the dock is the header line. */
+@media (min-width: 840px) and (min-height: 481px) {
+  html {
+    scroll-padding: calc(var(--dock-height) + 8px) 0 16px;
+  }
+}
 body {
   margin: 0;
   color: var(--text);
   font-family: var(--font);
   font-size: 15px;
+  font-weight: var(--weight);
   line-height: 1.45;
+  letter-spacing: var(--tracking);
   -webkit-font-smoothing: antialiased;
 }
 h1,
@@ -175,7 +183,7 @@ h2:focus {
 .sound path[class] {
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.8;
+  stroke-width: 2;
   stroke-linecap: round;
 }
 .sound[aria-pressed='true'] .sound__off,
@@ -207,6 +215,10 @@ h2:focus {
   height: 44px;
   padding: 4px;
   background: var(--paper);
+}
+/* By day a plate is as bright as the wall; at night it would outshine every word. */
+.is-night :is(.plate, .footage--plate) {
+  filter: brightness(0.8);
 }
 .plate img {
   width: 100%;

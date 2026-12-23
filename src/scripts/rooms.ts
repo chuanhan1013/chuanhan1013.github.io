@@ -3,9 +3,14 @@
  * momentum and direction lock are the browser's; the 3D camera only follows the track's position.
  *
  * It works the same without 3D (`building` is null): then the still pictures stay in the stage.
+ *
+ * The halls of the ground floor (experience, education, skills) are stops in the same track, but have
+ * no room in the stage: their wall covers it. The project next to them stays behind the wall, and is
+ * pushed aside by it.
  */
 import type { Building, Stage } from '../building/building';
 import { hydrate, playClip } from './lazy-media';
+import { onSwipe } from './swipe';
 
 const root = document.documentElement;
 export const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -14,6 +19,7 @@ export const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)'
 const WALL = 14;
 /** The card and the dock leave first, then the camera. */
 const LEAVE_MS = 180;
+const clamp = (x: number, low: number, high: number) => Math.min(Math.max(x, low), high);
 
 export interface RoomsEvents {
   enter?: (key: string) => void;
@@ -26,8 +32,12 @@ export interface RoomsEvents {
 export class Rooms {
   readonly order: string[];
   private readonly sheets: HTMLElement[];
+  /** The wall of every sheet that is a hall. */
+  private readonly walls: (HTMLElement | null)[];
   private readonly wide: HTMLElement | null;
   private index = -1;
+  /** The room in the stage: the open one, or the last one before a hall. */
+  private shown = 0;
   /** Where a running step is heading, so quick key presses add up. */
   private goal = -1;
   private pushed = false;
@@ -41,6 +51,7 @@ export class Rooms {
   ) {
     this.sheets = [...track.querySelectorAll<HTMLElement>('[data-sheet]')];
     this.order = this.sheets.map((sheet) => sheet.dataset['sheet'] ?? '');
+    this.walls = this.sheets.map((sheet) => sheet.querySelector<HTMLElement>('[data-wall-text]'));
     this.wide = dialog.querySelector('[data-stage-wide]');
     for (const sheet of this.sheets) sheet.inert = true;
     this.listen();
@@ -60,8 +71,11 @@ export class Rooms {
     this.sheets.forEach((sheet, i) =>
       sheet.classList.toggle('is-live', !!building?.has(this.order[i] ?? '')),
     );
-    if (this.current && building?.has(this.current)) building.approach(this.current, 1, this.stage());
-    if (this.current) this.dress();
+    if (!this.current) return;
+    const room = this.order[this.shown] ?? '';
+    if (building?.has(room)) building.approach(room, 1, this.stage());
+    this.dress();
+    this.follow();
   }
 
   // ---------------------------------------------------------------- open, move, leave
@@ -83,13 +97,20 @@ export class Rooms {
     root.classList.add('is-inside');
     this.dialog.showModal();
     if (this.wide?.offsetWidth) this.hideFooter();
+    // a hall has nothing to fly into; the last room before it waits behind its wall
+    this.shown = i;
+    while (this.shown > 0 && this.walls[this.shown]) this.shown--;
     this.arrive(i);
     this.scrollTo(i, 'instant');
-    this.sheets[i]?.scrollTo(0, 0);
+    this.toTop(i);
     this.focus();
-    if (jump) this.live?.approach(key, 1, this.stage());
+    // while the page loads, the browser still goes to the address itself: to the window behind the dialog
+    if (document.readyState !== 'complete')
+      window.addEventListener('load', () => requestAnimationFrame(this.refocus), { once: true });
+    if (jump || this.shown !== i) this.live?.approach(this.order[this.shown] ?? null, 1, this.stage());
     else if (this.live?.has(key)) this.live.enter(key, this.stage());
     this.live?.point(null);
+    this.follow();
     this.pushed = push;
     if (push) {
       // coming back must not undo `reveal` in leave()
@@ -131,7 +152,7 @@ export class Rooms {
 
   /** The next room (1) or the one before (−1). */
   step(by: 1 | -1): void {
-    this.go(Math.min(Math.max((this.goal < 0 ? this.index : this.goal) + by, 0), this.order.length - 1));
+    this.go(clamp((this.goal < 0 ? this.index : this.goal) + by, 0, this.order.length - 1));
   }
   private go(i: number): void {
     if (i === this.index && this.goal < 0) return;
@@ -144,21 +165,42 @@ export class Rooms {
     this.track.scrollTo({ left: i * this.track.clientWidth, behavior });
   }
 
-  /** Follows the track: which room is in the middle, and how far it has moved. */
+  /** Follows the track: which sheet is in the middle, and how far it has moved. */
   private readonly follow = (): void => {
-    if (this.index < 0 || !this.track.clientWidth) return;
-    const at = this.track.scrollLeft / this.track.clientWidth;
-    const i = Math.min(Math.max(Math.round(at), 0), this.order.length - 1);
+    // not clientWidth: that is a whole number, and the error would add up from sheet to sheet
+    const { width } = this.track.getBoundingClientRect();
+    if (this.index < 0 || !width) return;
+    let at = this.track.scrollLeft / width;
+    if (Math.abs(at - Math.round(at)) < 0.004) at = Math.round(at);
+    const i = clamp(Math.round(at), 0, this.order.length - 1);
     if (i !== this.index) {
       const side = i > this.index ? 1 : -1;
       this.arrive(i);
       this.events.walk?.(this.order[i] ?? '', side);
     }
-    const off = at - i;
-    const key = this.order[i] ?? '';
-    const beside = this.order[i + Math.sign(off)] ?? null;
-    if (this.live?.has(key))
-      this.live.track(key, Math.abs(off) > 0.001 ? beside : null, -off * (this.stage().w + WALL));
+    this.walls.forEach((wall, n) => wall?.style.setProperty('--off', String(clamp(n - at, -1, 1))));
+
+    const side = Math.sign(at - i);
+    const beside = this.order[i + side] !== undefined && !this.walls[i + side];
+    const shown = !this.walls[i] ? i : side && beside ? i + side : this.shown;
+    if (shown !== this.shown) {
+      this.shown = shown;
+      this.dress();
+    }
+    const key = this.order[shown] ?? '';
+    if (!this.live?.has(key)) return;
+    const stage = this.stage();
+    const right = !!this.walls[shown + 1] && at > shown;
+    const left = !!this.walls[shown - 1] && at < shown;
+    if (right || left) {
+      // the wall pushes the room out of the stage as soon as it gets there
+      const wall = this.walls[right ? shown + 1 : shown - 1]?.offsetWidth ?? 0;
+      const gone = (wall + WALL) * Math.min(Math.abs(at - shown), 1);
+      const push = right ? Math.min(0, wall - gone - stage.x - stage.w) : Math.max(0, gone - stage.x);
+      this.live.track(key, null, push);
+    } else {
+      this.live.track(key, side ? (this.order[i + side] ?? null) : null, (i - at) * (stage.w + WALL));
+    }
   };
   /** The track has come to rest. */
   private readonly settle = (): void => {
@@ -177,19 +219,25 @@ export class Rooms {
     this.pause();
     const moveFocus = !!from?.contains(document.activeElement);
     this.index = i;
+    if (!this.walls[i]) this.shown = i;
     if (from) from.inert = true;
     from?.classList.remove('is-current');
     to.inert = false;
     to.classList.add('is-current');
-    if (from) to.scrollTo(0, 0);
+    if (from) this.toTop(i);
     if (moveFocus) this.focus();
     this.dress();
     const clip = to.querySelector<HTMLVideoElement>('video[data-play]');
     if (!clip) return;
     if (reducedMotion()) {
       hydrate(clip);
+      // the still picture under the clip, or the controls would lie on black
+      clip.poster = clip.parentElement?.querySelector('img')?.src ?? '';
       clip.controls = true;
     } else playClip(clip);
+  }
+  private toTop(i: number): void {
+    (this.walls[i] ?? this.sheets[i])?.scrollTo({ top: 0, behavior: 'instant' });
   }
   /** Everything around the sheets that depends on the room: dock, house icon, hint, stand-in. */
   private dress(): void {
@@ -217,27 +265,38 @@ export class Rooms {
       hint.hidden = !own || !live; // nothing happens when somebody touches a picture
     }
     const still = wide?.querySelector<HTMLImageElement>('[data-still-wide]');
-    if (still) {
-      still.hidden = live;
-      if (!still.hidden) still.src = sheet.querySelector<HTMLImageElement>('[data-still]')?.src ?? '';
+    const room = this.sheets[this.walls[index] ? this.shown : index];
+    if (still && room) {
+      still.hidden = room.classList.contains('is-live');
+      if (!still.hidden) still.src = room.querySelector<HTMLImageElement>('[data-still]')?.src ?? '';
     }
   }
   private pause(): void {
     this.sheets[this.index]?.querySelectorAll('video').forEach((video) => video.pause());
   }
+  private readonly refocus = (): void => {
+    if (this.current && document.activeElement === document.body) this.focus();
+  };
   private focus(): void {
     this.sheets[this.index]?.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true });
   }
 
+  /** What stands for this room on the page: the link of its window, or the title of the hall. */
   private link(key: string): HTMLElement | null {
-    return document.querySelector(`[data-room="${key}"] [data-enter]`);
+    return document.querySelector(`[data-room="${key}"] [data-enter], [data-hall="${key}"] h2`);
   }
-  /** Scrolls the page, unseen, to the window of this room. */
+  /** Scrolls the page, unseen, to the window of this room, or to the hall. */
   private reveal(key: string): void {
+    // the 3D view zooms the facade during a visit: the way there is measured without it
+    const facade = document.querySelector<HTMLElement>('[data-facade]');
+    const zoom = facade?.style.transform ?? '';
+    if (facade) facade.style.transform = 'none';
+    document.querySelector(`[data-hall="${key}"]`)?.scrollIntoView({ behavior: 'instant' });
     const view = document.querySelector(`[data-room="${key}"] [data-window]`);
-    if (!view) return;
-    const { top, bottom } = view.getBoundingClientRect();
-    if (top < 0 || bottom > window.innerHeight) view.scrollIntoView({ block: 'center', behavior: 'instant' });
+    const { top, bottom } = view?.getBoundingClientRect() ?? { top: 0, bottom: 0 };
+    if (top < 0 || bottom > window.innerHeight)
+      view?.scrollIntoView({ block: 'center', behavior: 'instant' });
+    if (facade) facade.style.transform = zoom;
   }
 
   /** The 3D view ends with the building: on a full-height stage the page below it would show. */
@@ -249,7 +308,7 @@ export class Rooms {
   /** The free part of the viewport where the room is drawn. */
   stage(): Stage {
     const { wide, track } = this;
-    const sheet = this.sheets[Math.max(this.index, 0)];
+    const sheet = this.sheets[this.shown];
     const own = sheet?.querySelector('[data-stage]');
     const isWide = !!wide?.offsetWidth;
     const box =
@@ -310,18 +369,22 @@ export class Rooms {
       });
     // beside the panel there is nothing to scroll: up and down moves the text, sideways the rooms
     let rest = 0;
-    this.wide?.addEventListener(
-      'wheel',
-      (event) => {
-        if (Math.abs(event.deltaX) <= Math.abs(event.deltaY)) {
+    const wheel = (event: WheelEvent) => {
+      if (!this.wide?.offsetWidth) return;
+      if (Math.abs(event.deltaX) <= Math.abs(event.deltaY)) {
+        if (event.currentTarget === this.wide)
           this.sheets[this.index]?.scrollBy({ top: event.deltaY, behavior: 'instant' });
-        } else if (Math.abs(event.deltaX) > 8 && event.timeStamp > rest) {
-          rest = event.timeStamp + 500;
-          this.step(event.deltaX > 0 ? 1 : -1);
-        }
-      },
-      { passive: true },
-    );
+      } else if (Math.abs(event.deltaX) > 8 && event.timeStamp > rest) {
+        rest = event.timeStamp + 500;
+        this.step(event.deltaX > 0 ? 1 : -1);
+      }
+    };
+    this.wide?.addEventListener('wheel', wheel, { passive: true });
+    // on wide screens the walls lie above the track, which then gets no swipe
+    for (const wall of this.walls) {
+      wall?.addEventListener('wheel', wheel, { passive: true });
+      if (wall) onSwipe(wall, (by) => this.wide?.offsetWidth && this.step(by));
+    }
     window.addEventListener('resize', () => {
       if (this.index < 0) return;
       this.scrollTo(this.index, 'instant');
@@ -338,7 +401,7 @@ export class Rooms {
     return (
       target instanceof Element &&
       !!target.closest('[data-stage], [data-stage-wide]') &&
-      !target.closest('a, button')
+      !target.closest('a, button, [data-handle]')
     );
   }
 }

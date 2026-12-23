@@ -2,10 +2,12 @@
 /**
  * The only navigation: a dock under the thumb on phones and tablets, a header line on laptops.
  * On the home page its first item opens the Directory; on a project page it leads back to the room.
+ * On phones the switches for sound and light are not in the dock but on the roof (Building.astro).
  */
 import { cvLinks, nav, person, profile } from '@/data/site';
 import House from './House.astro';
 import IconLink from './IconLink.astro';
+import SoundButton from './SoundButton.astro';
 import SunButton from './SunButton.astro';
 
 interface Props {
@@ -48,6 +50,7 @@ const home = room === undefined;
     {profile.links.map((link) => (
       <IconLink link={link} />
     ))}
-    <SunButton class="site-dock__sun" />
+    {home && <SoundButton class="site-dock__switch" />}
+    <SunButton class="site-dock__switch" />
   </nav>
 </header>

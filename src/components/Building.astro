@@ -10,6 +10,7 @@ import type { Room } from '@/lib/rooms';
 import Bay from './Bay.astro';
 import GroundFloor from './GroundFloor.astro';
 import Guide from './Guide.astro';
+import SoundButton from './SoundButton.astro';
 import SunButton from './SunButton.astro';
 
 interface Props {
@@ -38,6 +39,7 @@ const tallest = floors.reduce((sum, floor) => sum + floor.height, 0);
           <br />
           {profile.role[1]}
         </p>
+        <SoundButton />
         <SunButton />
         <p class="roof__open">{availability.short}</p>
       </div>

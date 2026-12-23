@@ -3,7 +3,16 @@ import { expect, scrollThrough, test } from './fixtures';
 
 /** Automated accessibility scan (WCAG 2.x A/AA, including colour contrast), by day and by night. */
 for (const night of [false, true]) {
-  for (const path of ['/', '/#catch', '/#open', '/projects/catchpoint.html', '/cv.html']) {
+  for (const path of [
+    '/',
+    '/#catch',
+    '/#hall-experience',
+    '/#hall-education',
+    '/#hall-skills',
+    '/#open',
+    '/projects/catchpoint.html',
+    '/cv.html',
+  ]) {
     test(`no detectable a11y violations on ${path}, ${night ? 'night' : 'day'}`, async ({ page }) => {
       await page.addInitScript((on) => localStorage.setItem('night', on ? '1' : '0'), night);
       await page.goto(path);

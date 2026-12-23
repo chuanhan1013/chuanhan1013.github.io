@@ -1,10 +1,13 @@
 ---
 /**
- * Inside the building: one dialog with a sheet per room, side by side in a track that is swiped.
+ * Inside the building: one dialog with a sheet per room, side by side in a track that is swiped, in the
+ * order of the page: the projects, the halls of the ground floor, the street door.
  * The 3D room is drawn behind the transparent part (`data-stage`). scripts/building.ts opens the
  * dialog, moves the camera with the track and sets the state classes used in styles/rooms.css.
  */
+import { halls } from '@/data/building';
 import type { Room } from '@/lib/rooms';
+import HallSheet from './HallSheet.astro';
 import House from './House.astro';
 import Sheet from './Sheet.astro';
 import SoundButton from './SoundButton.astro';
@@ -23,7 +26,10 @@ const { rooms } = Astro.props;
   </div>
   <div class="rooms__track" data-track>
     {rooms.map((room) => (
-      <Sheet room={room} />
+      <>
+        {room.contact && halls.map((hall) => <HallSheet hall={hall} />)}
+        <Sheet room={room} />
+      </>
     ))}
   </div>
   <div class="rooms__corner">
