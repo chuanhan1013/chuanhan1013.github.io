@@ -7,6 +7,7 @@
  */
 import type { Building } from '../building/building';
 import { initGuide } from './guide';
+import type { Handles } from './handles';
 import { reducedMotion, Rooms } from './rooms';
 import { DOOR, ShakeButton } from './shake-button';
 import type { Sound } from './sound';
@@ -94,28 +95,34 @@ export function initBuilding(): void {
   const dialog = document.querySelector<HTMLDialogElement>('dialog[data-rooms]');
   const track = dialog?.querySelector<HTMLElement>('[data-track]');
   let shake: ShakeButton | null = null;
+  let handles: Handles | null = null;
   const rooms =
     dialog && track
       ? new Rooms(dialog, track, {
-          enter: (key) => (placeHand(), sound?.enter(key)),
-          walk: (key, side) => (placeHand(), sound?.walk(key, side)),
-          leave: (key) => (placeHand(), sound?.leave(key)),
+          enter: (key) => (placeButtons(), sound?.enter(key)),
+          walk: (key, side) => (placeButtons(), sound?.walk(key, side)),
+          leave: (key) => (placeButtons(), sound?.leave(key)),
           poke: (key) => sound?.poke(key),
         })
       : null;
 
-  /** The hand to shake: in the open room, or in the door's own window on the ground floor. */
-  const placeHand = () => {
+  /**
+   * The buttons over what can be touched: the things in the open room, and the hand to shake, which is
+   * also there in the door's own window on the ground floor.
+   */
+  const placeButtons = () => {
     const inside = rooms?.current;
     if (!inside) {
+      handles?.unmount();
       const bay = section.querySelector<HTMLElement>(`[data-room="${DOOR}"]`);
       const pane = bay?.querySelector<HTMLElement>('[data-window]');
       if (bay && pane) shake?.mount(bay, pane, true);
       return;
     }
     const wide = dialog?.querySelector<HTMLElement>('[data-stage-wide]');
-    const own = dialog?.querySelector<HTMLElement>(`[data-sheet="${DOOR}"] [data-stage]`);
+    const own = dialog?.querySelector<HTMLElement>(`[data-sheet="${inside}"] [data-stage]`);
     const stage = wide?.offsetWidth ? wide : own;
+    if (stage) handles?.mount(inside, stage);
     if (inside === DOOR && stage) shake?.mount(stage, stage, false);
     else shake?.unmount();
   };
@@ -157,7 +164,10 @@ export function initBuilding(): void {
 
   if (!canRender()) return;
   const start = async () => {
-    const { Building: Scene } = await import('../building/building');
+    const [{ Building: Scene }, { Handles: Buttons }] = await Promise.all([
+      import('../building/building'),
+      import('./handles'),
+    ]);
     const scene = await Scene.create({
       section,
       facade,
@@ -170,6 +180,8 @@ export function initBuilding(): void {
         building = null;
         shake?.unmount();
         shake = null;
+        handles?.unmount();
+        handles = null;
         if (rooms) rooms.building = null;
         if (reason !== 'slow') return;
         try {
@@ -246,7 +258,8 @@ export function initBuilding(): void {
       (event) => sound?.shake(event),
       (effort) => sound?.motor(effort),
     );
-    placeHand();
+    handles = new Buttons(scene, (name, strength) => sound?.contact(name, strength));
+    placeButtons();
     (window as { building?: Building }).building = scene;
   };
   const begin = () =>

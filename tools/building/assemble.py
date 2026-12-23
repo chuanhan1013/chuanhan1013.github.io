@@ -92,7 +92,7 @@ for k, d in rooms.items():
     nodes = {}
     for n, v in d['nodes'].items():
         if not len(v['mesh']['I']): continue
-        t, q, s = trs(v['frame']); nodes[n] = dict(mesh=mesh(v['mesh']), t=t, q=q, s=s, **{x: v[x] for x in ('r', 'glass') if x in v})
+        t, q, s = trs(v['frame']); nodes[n] = dict(mesh=mesh(v['mesh']), t=t, q=q, s=s, **{x: v[x] for x in ('r', 'glass', 'shade') if x in v})
     robots = [dict(zip('tqs', trs(a['frame'])), model=a['model'], pose=a['q'], ghost=a['ghost']) for a in d['robots']]
     meta['rooms'][k] = dict(w=d['w'], h=d['h'], scale=d['scale'], cell=i, parts=parts, nodes=nodes, robots=robots, probe={n: [[round(x, 3) for x in c] for c in v] for n, v in d['probe'].items()}, lampTint=[round(x, 3) for x in d.get('lampTint', [1, 1, 1])])
 # ---- robots: rigid bodies in one mesh each, vertices in the frame of their body

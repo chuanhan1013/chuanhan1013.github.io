@@ -1,10 +1,11 @@
 /**
  * The cleaning robot. It drives as the real one did: two wheels close behind the funnel, a caster at
  * the tail. It steers the funnel onto the next piece on the floor and takes it in when it gets there.
- * A tap on the floor drops pieces at that spot; a tap on the robot makes it look round.
+ * A tap on the floor drops pieces at that spot. Who takes the robot leads it: the funnel follows the
+ * finger; a tap makes it look round.
  */
 import { Quaternion, Vector3, type Object3D } from 'three';
-import type { MakeAct } from '../acts';
+import type { MakeAct } from './shared';
 
 /** Metres in the room: x to the right, y away from the visitor. */
 interface Spot {
@@ -34,6 +35,8 @@ const REACH = FUNNEL - AXLE;
 /** Where the axle may go, so that the tail clears the walls when it turns on the spot. */
 const AREA = { x0: -0.6, x1: 0.62, y0: 0.66, y1: 1.56 };
 const SPEED = 0.34;
+/** When somebody leads it. */
+const LED = 0.62;
 const TURNING = 2.1;
 
 const clamp = (v: number, a: number, b: number) => Math.min(Math.max(v, a), b);
@@ -52,7 +55,7 @@ const START: Spot[] = Array.from({ length: 14 }, (_, i) => {
   return reachable({ x: 0.46 + Math.cos(a) * r * 1.15, y: 1.0 + Math.sin(a) * r });
 });
 
-export const clean: MakeAct = ({ nodes, spec }, at) => {
+export const clean: MakeAct = ({ nodes, spec, sound, still }, at) => {
   const part = (name: string): Object3D => {
     const node = nodes.get(name);
     if (!node) throw new Error(`Missing ${name}`);
@@ -89,6 +92,15 @@ export const clean: MakeAct = ({ nodes, spec }, at) => {
   let empty = 0;
   let next = 0;
   let wish: Spot | null = null;
+  let led = false;
+  /** Pieces that the visitor has dropped sound louder than those of the loop. */
+  let asked = 0;
+  const middle = new Vector3();
+  /** From the engine's metres to the room's. */
+  const spotOf = ({ x, z }: Vector3): Spot => ({
+    x: x / spec.scale,
+    y: (-z - 2.6 * (1 - spec.scale)) / spec.scale,
+  });
 
   const funnel = (): Spot => ({
     x: car.x + Math.cos(car.heading) * REACH,
@@ -101,6 +113,8 @@ export const clean: MakeAct = ({ nodes, spec }, at) => {
   /** What to fetch next: near, and not behind. */
   const choose = (): Spot | null => {
     if (wish) return wish;
+    // the visitor asked for less motion: it only drives when it has something to do for them
+    if (still && asked === 0) return null;
     let best: Piece | null = null;
     let least = Infinity;
     for (const piece of pieces) {
@@ -126,8 +140,8 @@ export const clean: MakeAct = ({ nodes, spec }, at) => {
       w = clamp(off * 4.2, -TURNING, TURNING);
       // fast when it points at the target, slower at the end; back a little when it is too close
       const ahead = Math.max(0, Math.cos(off)) ** 3;
-      v = far < REACH * 0.8 ? -0.16 : SPEED * ahead * clamp((far - REACH) * 6 + 0.35, 0.35, 1);
-      if (wish && Math.abs(far - REACH) < 0.06 && Math.abs(off) < 0.12) wish = null;
+      v = far < REACH * 0.8 ? -0.16 : (led ? LED : SPEED) * ahead * clamp((far - REACH) * 6 + 0.35, 0.35, 1);
+      if (wish && !led && Math.abs(far - REACH) < 0.06 && Math.abs(off) < 0.12) wish = null;
     }
     w += look;
     look = damp(look, 0, 3.2, dt);
@@ -152,6 +166,7 @@ export const clean: MakeAct = ({ nodes, spec }, at) => {
     if (piece.z > 0) piece.turn += dt * 7;
     else {
       piece.z = 0;
+      if (piece.vz < -1.5) sound('tick', asked > 0 ? 0.7 : 0.25);
       piece.vz = piece.vz < -0.6 ? piece.vz * -0.38 : 0;
       piece.vx = damp(piece.vx, 0, 7, dt);
       piece.vy = damp(piece.vy, 0, 7, dt);
@@ -172,6 +187,7 @@ export const clean: MakeAct = ({ nodes, spec }, at) => {
       piece.state = 'taken';
       piece.wait = 0.16;
       gulp = 1;
+      sound('suck', asked > 0 || led ? 0.9 : 0.35);
     }
   };
 
@@ -183,6 +199,7 @@ export const clean: MakeAct = ({ nodes, spec }, at) => {
     yaw.setFromAxisAngle(up, car.heading);
     const shake = gulp * Math.sin(t * 95) * 0.0035;
     robot.position.copy(at(car.x - c * AXLE, car.y - s * AXLE, shake));
+    middle.copy(at(car.x + c * 0.08, car.y + s * 0.08, 0.2));
     robot.quaternion.copy(yaw).multiply(roll.setFromAxisAngle(side, nod));
     for (const wheel of wheels) {
       const off = wheel.side * TRACK;
@@ -200,7 +217,27 @@ export const clean: MakeAct = ({ nodes, spec }, at) => {
   };
 
   return {
-    update({ t, dt }) {
+    handles: [
+      {
+        name: 'Lead the cleaning robot',
+        at: middle,
+        r: 0.3 * spec.scale,
+        start: () => (led = true),
+        move: () => undefined,
+        end: () => {
+          led = false;
+          wish = null;
+        },
+        tap: () => {
+          look = look > 0 ? -7 : 7;
+          sound('press', 0.6);
+        },
+      },
+    ],
+    update({ t, dt, floor }) {
+      asked = Math.max(0, asked - dt);
+      const finger = led ? floor() : null;
+      if (finger) wish = reachable(spotOf(finger));
       // short steps: the browser may miss some frames
       const steps = Math.max(1, Math.ceil(dt / 0.02));
       for (let i = 0; i < steps; i++) {
@@ -227,8 +264,8 @@ export const clean: MakeAct = ({ nodes, spec }, at) => {
       }
       // a clean floor lasts for a moment; then somebody empties a bin again
       const clear = pieces.every(({ state }) => state === 'gone');
-      if (clear && empty === 0) look = car.heading > 0 ? -3 : 3; // nothing left? it looks round once
-      empty = clear ? empty + dt : 0;
+      if (clear && empty === 0 && !still) look = car.heading > 0 ? -3 : 3; // nothing left? it looks round once
+      empty = clear && !still ? empty + dt : 0;
       if (empty > 1.6) {
         empty = 0;
         // on the side where the robot is not
@@ -243,13 +280,8 @@ export const clean: MakeAct = ({ nodes, spec }, at) => {
     poke({ floor }) {
       const p = floor();
       if (!p) return;
-      const k = spec.scale;
-      const spot = { x: p.x / k, y: (-p.z - 2.6 * (1 - k)) / k };
-      const middle = Math.hypot(spot.x - car.x + 0.1, spot.y - car.y);
-      if (middle < 0.34) {
-        look = look > 0 ? -7 : 7;
-        return;
-      }
+      const spot = spotOf(p);
+      asked = 6;
       // up to six pieces fall where the visitor points
       pieces
         .filter(({ state }) => state === 'gone')

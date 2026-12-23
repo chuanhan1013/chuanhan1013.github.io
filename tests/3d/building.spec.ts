@@ -1,7 +1,7 @@
 /** The same building with WebGL (drawn in software here, so slowly): the 3D view must not break the page. */
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import { expect, roomKeys, test } from '../e2e/fixtures';
+import { expect, roomKeys, stopKeys, test } from '../e2e/fixtures';
 
 /** Rooms with a 3D set; the others keep their picture. */
 const sets = (JSON.parse(readFileSync('public/assets/building/building.json', 'utf8')) as { rooms: object })
@@ -38,6 +38,47 @@ for (const [name, width, height] of [
     expect(pageErrors).toEqual([]);
   });
 }
+
+test.describe('on a phone', () => {
+  // without the flights, which take seconds with this renderer
+  test.use({
+    viewport: { width: 390, height: 664 },
+    isMobile: true,
+    hasTouch: true,
+    contextOptions: { reducedMotion: 'reduce' },
+  });
+
+  test('whoever walks on inside comes out where he is, in a room or in a hall', async ({
+    page,
+    pageErrors,
+  }) => {
+    test.setTimeout(90_000);
+    // the 3D view zooms the page around the open room, so the way back has to be measured without it
+    await force3d(page);
+    await page.goto('/');
+    await expect(page.locator('html')).toHaveClass(/is-live/, { timeout: 30_000 });
+    const start = stopKeys.indexOf('court');
+    for (const [from, to] of [
+      [0, stopKeys.indexOf('catch')],
+      [start, start + 2],
+    ] as const) {
+      await page.locator(`[data-room="${stopKeys[from]}"] [data-enter]`).click();
+      for (const key of stopKeys.slice(from + 1, to + 1)) {
+        await page.keyboard.press('ArrowRight');
+        await expect(page).toHaveURL(new RegExp(`#${key}$`));
+      }
+      await page.keyboard.press('Escape');
+      await expect(page.locator('html')).not.toHaveClass(/is-inside/, { timeout: 30_000 });
+      const key = stopKeys[to];
+      await expect(
+        page.locator(`[data-room="${key}"] [data-window], [data-hall="${key}"] h2`),
+      ).toBeInViewport({
+        ratio: 1,
+      });
+    }
+    expect(pageErrors).toEqual([]);
+  });
+});
 
 test('a machine that is too slow gets the pictures back, also in an open room', async ({
   page,

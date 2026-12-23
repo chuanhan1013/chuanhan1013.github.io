@@ -130,7 +130,8 @@ export class Room {
       pivot.quaternion.fromArray(node.q);
       pivot.scale.setScalar(node.s);
       pivot.userData['size'] = node.s;
-      add(assets.mesh(node.mesh), node.glass ? surface('glass', maps, look, this.uniforms) : moving, pivot);
+      const own = node.glass ? 'glass' : name === 'ground' ? 'ground' : null;
+      add(assets.mesh(node.mesh), own ? surface(own, maps, look, this.uniforms) : moving, pivot);
       this.scene.add(pivot);
       nodes.set(name, pivot);
       for (const [x, y, z, r] of node.shade ?? [])

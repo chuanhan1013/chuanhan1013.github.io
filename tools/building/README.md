@@ -19,6 +19,7 @@ motions.py ────────▶ motions.json ─────────�
 | `bake.py`                                                     | Works out how light falls in a room (Blender Cycles): daylight and lamps separately, plus reflections                           |
 | `paths.py`                                                    | Where the work folder is (`BUILDING_WORK` changes it). It stays outside the repository: the dev server watches everything in it |
 | `robots.py`, `motions.py`                                     | Robot models with their joints, and joint paths solved with MuJoCo                                                              |
+| `humanoid.py`                                                 | The humanoid's two tasks: footsteps, balance, arm and fingers, from the table to the area on the floor and back                 |
 | `assemble.py`, `encode.mjs`                                   | Packs all rooms, textures and light into a few small files                                                                      |
 | `stills.mjs`                                                  | Takes the still pictures from the real page                                                                                     |
 | `card.mjs`                                                    | Takes the picture for shared links (LinkedIn, Slack) from the real page                                                         |

@@ -17,7 +17,7 @@ def ik(name, q, body, off, target, axis=None, joints=None, iters=120, rest=None,
             a = R @ np.array(ax[0], float); E.append(wrot * np.cross(a, ax[1])); J.append(wrot * Jr[:, dof])
         E, J = np.concatenate(E), np.vstack(J); lam = 1e-3; H = J.T @ J + lam * np.eye(len(dof)); dq = np.linalg.solve(H, J.T @ E + lam * .15 * (rest - q[adr]))
         q[adr] = np.clip(q[adr] + np.clip(dq, -.2, .2), [r[0] for r in rng], [r[1] for r in rng])
-    return q, float(np.linalg.norm(E[0]))
+    return q, float(np.linalg.norm(E[:3]))
 def local(p, at, yaw, k):
     v = (np.array(p) - at) / k; c, s = math.cos(-yaw), math.sin(-yaw); return np.array([c * v[0] - s * v[1], s * v[0] + c * v[1], v[2]])
 def ldir(v, yaw): c, s = math.cos(-yaw), math.sin(-yaw); return np.array([c * v[0] - s * v[1], s * v[0] + c * v[1], v[2]])
@@ -33,38 +33,33 @@ def track(name, q0, body, off, keys, at, yaw, k, fps=20, **kw):
     return Q, worst
 out = {}
 def keep(n, Q, w): out[n] = [[round(float(x), 4) for x in q] for q in Q]; print(n, len(Q), 'worst error', round(w, 4), flush=True)
-# UR5e takes a panel off the wall and stacks it
-Y, X = (0, 1, 0), (1, 0, 0); g = .1 * 1.2
 import rooms
-at, yaw, k = (.5, 1.6, .51), 2.2, 1.2; w = 2.415
-keys = [(0, (.3, 1.98, 1.25), Y), (1.6, (.26, w - .03, 1.12), Y), (2.2, (.26, w - .03, 1.12), Y), (3.4, (.3, 1.98, 1.16), Y), (5.4, (1.05, 1.95, .95), X), (6.6, (1.2, 2.05, .62), X), (7.2, (1.2, 2.05, .62), X), (8.2, (1.02, 1.98, .9), X), (10, (.3, 1.98, 1.25), Y)]
-q0 = pose('ur5e', {'shoulder_pan': 1.0, 'shoulder_lift': -1.6, 'elbow': 1.9, 'wrist_1': -.3, 'wrist_2': 1.57 - 3.14})
-keep('astar', *track('ur5e', q0, 'wrist_3_link', np.array([0, 0.0, .1]), keys, at, yaw, k, up=None))
-# UR5e carries a cup over a wall, always upright
-at, yaw, k = (0, 1.86, .64), 1.35, 1.6; F = (0, -1, 0); P = [(x, y + .17, z) for x, y, z in rooms.STOMP]
-rng = np.random.default_rng(3); best = None
-def run(q, n, it):
+# UR5e carries a cup over a wall, always upright. The gripper comes from behind and above; its fingers
+# stand left and right of the cup.
+at, yaw, k = (0, 1.86, .64), 1.35, 1.6; TILT = math.radians(38); OUT = (0, -math.cos(TILT), -math.sin(TILT)); UP = (0, -math.sin(TILT), math.cos(TILT)); LONG = .262
+P = [np.array(c) - LONG * np.array(OUT) for c in rooms.STOMP]; rng = np.random.default_rng(3); best = None
+def run(q, n, it, side):
     Q, worst = [], 0
     for i, s in enumerate(np.linspace(0, 1, n)):
-        u = ease(s) * 48; a = int(min(u, 47)); p = np.array(P[a]) * (1 - (u - a)) + np.array(P[a + 1]) * (u - a)
-        q, e = ik('ur5e', q, 'wrist_3_link', np.array([0, 0, .1]), local(p, at, yaw, k), axis=((0, 0, 1), ldir(F, yaw)), iters=200 if i == 0 else it); worst = max(worst, e); Q.append(q)
+        u = ease(s) * 48; a = int(min(u, 47)); p = P[a] * (1 - (u - a)) + P[a + 1] * (u - a)
+        for _ in range(7 if i == 0 else 1): q, e = ik('ur5e', q, 'wrist_3_link', np.array([0, .1, 0]), local(p, at, yaw, k), axis=((0, 1, 0), ldir(OUT, yaw)), up=((0, 0, side), ldir(UP, yaw)), iters=150 if n == 90 or i == 0 else it)
+        if i == 0 and abs(q).max() > math.pi: q = (q + math.pi) % (2 * math.pi) - math.pi; q, e = ik('ur5e', q, 'wrist_3_link', np.array([0, .1, 0]), local(p, at, yaw, k), axis=((0, 1, 0), ldir(OUT, yaw)), up=((0, 0, side), ldir(UP, yaw)), iters=150)  # no joint near its end
+        worst = max(worst, e); Q.append(q)
         if worst > .02 and n < 90: break
     return Q, worst
-for _ in range(60):
-    q = np.array([rng.uniform(-3, 3), rng.uniform(-2.4, -.6), rng.uniform(.8, 2.6), rng.uniform(-3, 3), rng.choice([-1.57, 1.57]), 0]); Q, worst = run(q, 13, 40)
+for trial in range(120):
+    side = 1 if trial % 2 else -1
+    q = np.array([rng.uniform(-3, 3), rng.uniform(-2.4, -.4), rng.uniform(.6, 2.6) * rng.choice([-1, 1]), rng.uniform(-3, 3), rng.uniform(-3, 3), rng.uniform(-3, 3)]); Q, worst = run(q, 13, 40, side)
     if worst > .02 or len(Q) < 13: continue
-    # elbow well above the table, no sudden joint moves
-    m, _, _ = model('ur5e'); d = mujoco.MjData(m); low = 9
-    for x in Q: d.qpos[:] = x; mujoco.mj_kinematics(m, d); low = min(low, d.xpos[m.body('wrist_1_link').id][2], d.xpos[m.body('forearm_link').id][2])
-    jump = max(np.abs(np.diff(Q, axis=0)).max(1)); score = low - jump * .3
-    if best is None or score > best[0]: best = (score, low, jump, Q[0])
-print('stomp start', best and best[:3])
-keep('stomp', *run(best[3], 90, 60))
-# G1 moves the cube to the green area
-at, yaw, k = (.12, 1.92, 0), -math.pi / 2, 1.42; q0 = pose('g1', {'left_shoulder_pitch': .1, 'left_shoulder_roll': .25, 'left_elbow': .6, 'right_shoulder_pitch': -.3, 'right_shoulder_roll': -.2, 'right_elbow': .5, 'waist_pitch': .18}); q0[2] = .785
-A, B, h = (-.1, 1.12), (.42, 1.1), .90; D1, D2 = (.15, -1, -.55), (.35, -1, -.55)
-keys = [(0, (-.3, 1.3, 1.12), D1), (1.4, (*A, h + .12), D1), (2.2, (*A, h - .02), D1), (2.8, (*A, h - .02), D1), (3.8, (*A, h + .2), D1), (5.4, (*B, h + .2), D2), (6.2, (*B, h - .02), D2), (6.8, (*B, h - .02), D2), (7.6, (*B, h + .16), D2), (9.4, (-.3, 1.3, 1.12), D1)]
-keep('vla', *track('g1', q0, 'right_wrist_yaw_link', np.array([.14, 0, 0]), keys, at, yaw, k, joints=('waist_yaw', 'waist_pitch', 'right_shoulder', 'right_elbow', 'right_wrist'), rest=q0, wrot=.12))
+    # elbow and wrist above the table but not far above the path, no sudden joint moves
+    m, _, _ = model('ur5e'); d = mujoco.MjData(m); low, high = 9, 0
+    for x in Q:
+        d.qpos[:] = x; mujoco.mj_kinematics(m, d); z = [d.xpos[m.body(n).id][2] for n in ('forearm_link', 'wrist_1_link', 'wrist_2_link')]; low = min(low, *z); high = max(high, *z)
+    jump = max(np.abs(np.diff(Q, axis=0)).max(1)); score = min(low, .25) * 2 - jump * .5 - max(0, high - .68) * 2
+    if best is None or score > best[0]: best = (score, low, high, jump, Q[0], side); print('stomp start', trial, [round(float(v), 3) for v in best[:4]], side, flush=True)
+keep('stomp', *run(best[4], 90, 60, best[5]))
+# the humanoid: humanoid.py
+import humanoid; out.update(humanoid.motions())
 # Go2 trots on the spot
 m, _, _ = model('go2'); q0 = pose('go2'); q0[2] = .29; d = mujoco.MjData(m); d.qpos[:] = q0; mujoco.mj_kinematics(m, d); legs = ('FL', 'FR', 'RL', 'RR'); foot = np.array([0, 0, -.213]); base = {l: d.xpos[m.body(l + '_calf').id] + d.xmat[m.body(l + '_calf').id].reshape(3, 3) @ foot for l in legs}
 Q, worst, q = [], 0, q0

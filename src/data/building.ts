@@ -21,6 +21,8 @@ export interface RoomInfo {
   cut: number;
   /** What it should show when it is wide enough for it. Both ranges follow from the plan of the set. */
   wide?: Range;
+  /** The same for the window on laptops, where that is much narrower than the room. */
+  laptop?: Range;
   /** Columns (of 12) and height of the window (in vw): phones, then small tablets. */
   phone: [columns: number, height: number];
   tablet: [columns: number, height: number];
@@ -46,7 +48,7 @@ export interface RoomInfo {
   figures?: false;
   /** Caveat to read inside, where the project's own `note` speaks about its page. */
   caveat?: string;
-  /** What a visitor can do inside; "Tap" or "Click" is put in front of it. */
+  /** What a visitor can do inside, with a finger or a mouse. */
   play?: string;
 }
 
@@ -73,9 +75,9 @@ export const floors: Floor[] = [
       {
         key: 'astar',
         size: [4.6, 2.62],
-        keep: [-0.22, 0.63],
-        wide: [-0.39, 0.75],
-        cut: 0.2,
+        keep: [-0.42, 0.14],
+        wide: [-0.52, 0.42],
+        cut: 0.28,
         phone: [12, 48],
         tablet: [3, 24],
         job: 'astar',
@@ -84,6 +86,7 @@ export const floors: Floor[] = [
         value: 'Intern',
         note: '· Nov 2026–Present',
         href: '#experience',
+        play: 'Tap a screw',
       },
       {
         key: 'drl',
@@ -98,7 +101,7 @@ export const floors: Floor[] = [
         value: 'Ongoing',
         note: '· simulation',
         caveat: 'Research in progress: unpublished results are not shown.',
-        play: 'near the arm: it keeps clear',
+        play: 'Throw a ball at the arm',
       },
       {
         key: 'han',
@@ -111,6 +114,7 @@ export const floors: Floor[] = [
         project: 'han-agents',
         by: 'ChainSea',
         note: '· first tests',
+        play: 'Start a task on a screen',
       },
       {
         key: 'egg',
@@ -123,6 +127,7 @@ export const floors: Floor[] = [
         project: 'visual-thermal-fertility',
         by: 'NTU lab',
         what: 'Visible + thermal imaging',
+        play: 'Slide the camera along the rail',
       },
     ],
   },
@@ -137,14 +142,15 @@ export const floors: Floor[] = [
       {
         key: 'vla',
         size: [4.2, 2.36],
-        keep: [-0.37, 0.47],
-        wide: [-0.71, 0.41],
-        cut: 0.16,
+        keep: [-0.6, 0.68],
+        wide: [-0.8, 0.7],
+        cut: 0.02,
         phone: [7, 36],
         tablet: [7, 28],
         project: 'humanoid-vla',
         what: 'G1 follows text instructions',
         caveat: 'Evaluated in MuJoCo, with simplified object handling.',
+        play: 'Give it one of the commands',
       },
       {
         key: 'stomp',
@@ -158,6 +164,7 @@ export const floors: Floor[] = [
         what: 'Arm keeps a cup upright',
         note: 'clear paths, sim',
         caveat: 'MATLAB simulation of kinematic paths only, with no dynamics.',
+        play: 'Move the cup along its path',
       },
       {
         key: 'catch',
@@ -169,7 +176,7 @@ export const floors: Floor[] = [
         tablet: [4, 25],
         project: 'catchpoint',
         what: 'Safety for a walking aid',
-        play: 'to push the walker',
+        play: 'Push the walker sideways',
       },
       {
         key: 'safe',
@@ -181,7 +188,7 @@ export const floors: Floor[] = [
         tablet: [4, 25],
         project: 'g1-safe-pipeline',
         what: 'Safety gate for LLM motion',
-        play: 'to send an unsafe command',
+        play: 'Send an unsafe command',
       },
       {
         key: 'avoid',
@@ -196,7 +203,7 @@ export const floors: Floor[] = [
         value: 'Simulation',
         note: '· team of 2',
         figures: false,
-        play: 'to aim the ball at the arm',
+        play: 'Throw the ball at the arm',
       },
     ],
   },
@@ -219,6 +226,7 @@ export const floors: Floor[] = [
         project: 'sata-locomotion',
         name: 'Quadruped Locomotion',
         what: 'Paper reproduction, Isaac Lab port',
+        play: 'Push the dog',
       },
       {
         key: 'clean',
@@ -230,6 +238,7 @@ export const floors: Floor[] = [
         tablet: [5, 27],
         project: 'cleaning-robot',
         what: 'Vision-guided vacuum',
+        play: 'Lead the robot, or drop litter on the floor',
       },
       {
         key: 'tri',
@@ -243,6 +252,7 @@ export const floors: Floor[] = [
         project: 'triathlon-robot',
         name: 'Amphibious Tracked Robot',
         what: 'Tracks for four terrains',
+        play: 'Drive the robot into the water',
       },
       {
         key: 'shot',
@@ -254,7 +264,7 @@ export const floors: Floor[] = [
         tablet: [4, 19],
         project: 'basketball-sensing',
         what: 'Wearable shot sensors',
-        play: 'to shoot',
+        play: 'Flick the ball at the hoop',
       },
       {
         key: 'court',
@@ -269,11 +279,27 @@ export const floors: Floor[] = [
         what: 'Representative player',
         value: '2024–2025',
         href: '#education',
-        play: 'to bounce the ball',
+        play: 'Dribble the ball, or throw it',
       },
     ],
   },
 ];
+
+/**
+ * Rooms on the ground floor with text on their walls (components/HallText.astro). On the page `id` is
+ * their address; in the room view they are stops between the last project and the street door.
+ */
+export interface Hall {
+  id: 'experience' | 'education' | 'skills';
+  title: string;
+}
+export const halls: Hall[] = [
+  { id: 'experience', title: 'Experience' },
+  { id: 'education', title: 'Education & awards' },
+  { id: 'skills', title: 'Skills' },
+];
+/** Key and address of a hall in the room view, where `#experience` already means the place on the page. */
+export const hallKey = (hall: Hall) => `hall-${hall.id}`;
 
 /** The street door on the ground floor. It is a room like the others, beside the bell panel. */
 export const door: RoomInfo = {
@@ -281,6 +307,7 @@ export const door: RoomInfo = {
   size: [3, 2.12],
   keep: [-0.26, 0.8],
   wide: [-0.47, 0.95],
+  laptop: [-0.05, 0.95],
   cut: 0.14,
   phone: [12, 64],
   tablet: [5, 40],

@@ -225,6 +225,11 @@ const FRAGMENT = /* glsl */ `
       day = probe( uProbeDay, N ) * 1.35;
       lamp = probe( uProbeLamp, N ) * 1.35;
       glow = vPaint.rgb * vPaint.a * 8.0;
+      #if BALLS > 0
+        float left = unhidden( N );
+        day *= left;
+        lamp *= left;
+      #endif
       #ifdef PLAIN
         // robots know which of their points lie hidden in joints and seams
         float seen = 1.0 - 0.85 * vLight.x;
@@ -308,7 +313,8 @@ const FRAGMENT = /* glsl */ `
     gl_FragColor.rgb += ( fract( sin( dot( gl_FragCoord.xy, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ) - 0.5 ) / 160.0;
   }`;
 
-export type SurfaceKind = 'fixed' | 'moving' | 'robot' | 'ghost' | 'glass';
+/** 'ground': a moving part on which other things stand, so they darken it like the fixed parts. */
+export type SurfaceKind = 'fixed' | 'moving' | 'ground' | 'robot' | 'ghost' | 'glass';
 
 /** One material of a room. Fixed parts have stored light, everything else moves through the room. */
 export function surface(
@@ -320,7 +326,7 @@ export function surface(
   const defines: Record<string, string | number> = {
     LAYERS: maps.scales.length,
     LEVELS,
-    BALLS: kind === 'fixed' ? room.balls : 0,
+    BALLS: kind === 'fixed' || kind === 'ground' ? room.balls : 0,
   };
   if (kind !== 'fixed') defines['MOVING'] = '';
   if (kind === 'robot' || kind === 'ghost') defines['PLAIN'] = '';

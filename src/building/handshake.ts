@@ -121,7 +121,7 @@ export class Handshake {
     const missing = Math.max(0, 1.2 - across / (k * shrink));
     return {
       width: across,
-      x: position.x + (0.03 - 0.4 * missing) * k,
+      x: position.x + (0.03 - 0.3 * missing) * k,
       lift,
       eye: [eye, distance],
     };

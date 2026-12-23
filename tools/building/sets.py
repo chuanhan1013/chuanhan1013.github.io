@@ -9,7 +9,7 @@ ORDER = sum(FLOORS, [])
 SIZE = dict(astar=(4.6, 2.62, 1.18), drl=(5.0, 2.62, 1.18), han=(4.4, 2.62, 1.18), egg=(4.0, 2.62, 1.18),
             vla=(4.2, 2.36, 1.06), catch=(3.4, 2.36, 1.06), safe=(3.6, 2.36, 1.06), stomp=(3.4, 2.36, 1.06), avoid=(3.4, 2.36, 1.06),
             sata=(3.2, 2.12, .9), clean=(2.7, 2.12, .9), tri=(2.7, 2.12, .84), shot=(3.0, 2.12, .9), court=(3.4, 2.12, .9), open=(3.0, 2.12, .9))
-STOMP = [(-.8 + 1.6 * t, 1.16, .78 + .8 * math.sin(math.pi * t) ** .8) for t in [i / 48 for i in range(49)]]
+STOMP = [(-.8 + 1.6 * t, 1.16, .7545 + .8 * math.sin(math.pi * t) ** .8) for t in [i / 48 for i in range(49)]]
 MOT = json.load(open(C + 'motions.json')) if os.path.exists(C + 'motions.json') else {}
 INTER = C + 'Inter.ttf'
 # paint and metal
@@ -116,7 +116,7 @@ def drl(S, M):
     for z, r, h in ((.03, .86, .06), (.3, .62, .48)): S.cyl((0, 1.5, z), r, h, marble(), seg=72)
     S.cyl((0, 1.5, .556), .63, .02, BR(), seg=72)
     robot(M, 'fr3', pose('fr3', {'joint1': .35, 'joint2': -.35, 'joint4': -2.0, 'joint6': 1.9, 'joint5': .4}), (0, 1.5, .57), -1.5, 1.5)
-    for c, r, k in (((-.95, 1.0, 1.35), .15, '#e8542a'), ((1.05, 1.25, .95), .13, '#f1efea'), ((.85, 1.5, 1.85), .1, '#e8542a'), ((-1.2, 1.8, .66), .12, '#e3b23c')): i = len(M.nodes); M.at(f'b{i}', c, bake=False, r=r); M.ball(c, r, mat(k, .18), seg=30)
+    for c, r, k in (((-.95, 1.0, 1.35), .15, '#e8542a'), ((1.05, 1.25, .95), .13, '#f1efea'), ((.85, 1.5, 1.85), .1, '#e8542a'), ((-1.2, 1.8, .66), .12, '#e3b23c')): i = len(M.nodes); M.at(f'b{i}', c, bake=False, r=r, shade=[(0, 0, 0, r)]); M.ball(c, r, mat(k, .18), seg=30)
     M.at('goal', (-.55, .72, .95), bake=False); M.ring((-.55, .72, .95), .14, .012, mat('#ffe9a8', emit=2.5), rot=(math.pi / 2, 0, 0))
     # the emergency stop every real arm has
     S.box((.42, 1.08, .605), (.13, .11, .08), mat('#f0b92a', .4), bevel=.012); S.cyl((.42, 1.08, .655), .024, .03, K1(), seg=20); lathe(S, (.42, 1.08, .665), [(.03, 0), (.046, .006), (.046, .02), (.03, .032), (0, .034)], mat('#d3261b', .3), 24)
@@ -147,34 +147,76 @@ def drl(S, M):
     for a in arc[1:-1]: S.cyl(put(*a), .0065, .006, gold, rot=(math.pi / 2, 0, -.2), seg=8)
     S.cyl(put(.12, .03), .05, .006, red, rot=(math.pi / 2, 0, -.2), seg=24); S.tube([put(.28 + .035 * math.cos(t), -.06 + .035 * math.sin(t)) for t in [2 * math.pi * k / 20 for k in range(20)]], .005, gold, 4, closed=True)
 
+def screw(G, p, n, whole=False, seg=16):
+    """A dark steel screw in a wall with normal `n`; `p` is where its head meets the wall."""
+    p, n, z = Vector(p), Vector(n), Vector((0, 0, 1)); steel = mat('#4b4f55', .38, .5); yaw = math.atan2(n.y, n.x) + math.pi / 2
+    G.rod(p - n * .002, p + n * .015, .039, steel, seg); G.rod(p + n * .014, p + n * .0185, .033, mat('#62676e', .34, .5), seg)
+    for a in (0, math.pi / 2): G.box(p + n * .0188, (.054, .003, .0125), K1(), rot=(0, a, yaw), bevel=0)
+    if whole:
+        G.rod(p - n * .08, p, .015, ST(), 10)
+        for k in range(5): G.rod(p - n * (.0155 + .014 * k), p - n * (.009 + .014 * k), .0195, ST(), 10)
 def astar(S, M):
     shell(S, plaster('#e3a79f'), concrete('#aaa49c'), skirt=None, strip=0)
-    off = {(1, 1), (2, 1), (2, 2), (3, 1)}; S.box((-.55, 2.56, 1.12), (2.2, .06, 1.96), tmat('hessian_230', .5, '#8a6d52'))
-    for i in range(5): S.box((-1.63 + i * .54, 2.5, 1.12), (.045, .08, 1.96), ST())
-    for z in (.17, 2.08): S.box((-.55, 2.5, z), (2.2, .08, .05), ST())
-    panel = tmat('white_plaster_02', 1.2, '#f0ece4', rough=.8)
-    for i in range(4):
+    # the wall with the panels stands across the corner, so that one sees the tool from the side
+    A = math.radians(50); u, n = Vector((math.cos(A), math.sin(A), 0)), Vector((math.sin(A), -math.cos(A), 0)); mid = Vector((-.74, 1.87, 0))
+    W = lambda s, z, d=0.: tuple(mid + u * s + n * d + Vector((0, 0, z)))   # along the wall, height, out of the wall
+    panel = tmat('white_plaster_02', 1.2, '#f0ece4', rough=.8); off = {(0, 2), (1, 2)}; P = .66
+    S.box(W(-.72, 1.06, -.085), (2.48, .03, 2.12), tmat('hessian_230', .5, '#8a6d52'), rot=(0, 0, A), bevel=0)
+    for k in range(4): S.box(W(.33 - k * P, 1.1, -.055), (.045, .05, 2.02), ST(), rot=(0, 0, A))
+    for z in (.11, .77, 1.43, 2.09): S.box(W(-.72, z, -.055), (2.2, .044, .045), ST(), rot=(0, 0, A))
+    S.box(W(.42, 1.11, -.05), (.16, .11, 2.22), W1(), rot=(0, 0, A), bevel=.004); S.box(W(-.9, 2.17, -.05), (2.6, .11, .11), W1(), rot=(0, 0, A), bevel=.004); S.box(W(-.9, .04, -.05), (2.6, .1, .08), K1(), rot=(0, 0, A), bevel=.004)
+    def board(G, c, rot, face=None):
+        """One panel with its four dark holes."""
+        G.box(c, (.62, .04, .62), panel, rot=rot)
+        R = Euler(rot).to_3x3(); c = Vector(c)
+        for a in (-.24, .24):
+            for b in (-.24, .24): h = c + R @ Vector((a, -.0195, b)); G.rod(h, h + R @ Vector((0, -.0012, 0)), .017, K1(), 12)
+    for i in range(3):
         for j in range(3):
-            x, z = -1.36 + i * .54, .5 + j * .62
-            if (i, j) not in off:
-                S.box((x, 2.44, z), (.515, .05, .595), panel)
-                for a in (-1, 1):
-                    for b in (-1, 1): S.cyl((x + a * .22, 2.412, z + b * .26), .009, .006, ST(), rot=(math.pi / 2, 0, 0), seg=10)
-    # what the robot has found: the next panel, framed on the wall
-    f = mat('#7dffb0', emit=3.); x0, z0, a, b = .26, 1.12, .3, .335
-    for s in (-1, 1):
-        for t in (-1, 1): S.box((x0 + s * (a - .06), 2.4, z0 + t * b), (.12, .008, .014), f, bevel=0); S.box((x0 + s * a, 2.4, z0 + t * (b - .06)), (.014, .008, .134), f, bevel=0)
-    for k in range(4): S.box((1.4 + k * .07, 2.3, .31), (.05, .52, .6), panel, rot=(0, -.13, 0))
-    S.box((.62, 1.55, .3), (.95, .62, .3), mat('#f1efea', .35), bevel=.06); S.box((.62, 1.55, .16), (.98, .66, .08), K1(), bevel=.03); S.box((.62, 1.55, .47), (.9, .57, .06), K1(), bevel=.012); S.box((.62, 1.235, .34), (.5, .02, .035), mat('#ffb45a', emit=2.5), bevel=.004)
-    for x in (.29, .95):
-        for y in (1.23, 1.87): S.cyl((x, y, .13), .13, .1, mat('#202124', .85), rot=(math.pi / 2, 0, 0)); S.cyl((x, y + (-.052 if y < 1.55 else .052), .13), .062, .014, CH(), rot=(math.pi / 2, 0, 0))
-    # laser scanner on its mast
-    S.box((.97, 1.55, .6), (.2, .32, .2), W1()); S.cyl((.97, 1.55, .745), .06, .09, K1()); S.cyl((.97, 1.55, .75), .0615, .02, mat('#7dffb0', emit=1.5))
+            s, z = -i * P, .44 + j * P
+            if (i, j) in off or (i, j) == (0, 1): continue
+            S.box(W(s, z, -.02), (.62, .04, .62), panel, rot=(0, 0, A))
+            for a in (-.24, .24):
+                for b in (-.24, .24): screw(S, W(s + a, z + b), n, seg=14)
+    # the panel that comes off next, and its screws: src/building/acts/astar.ts moves them
+    M.at('panel', W(0, 1.1), bake=False, yaw=A); board(M, W(0, 1.1, -.02), (0, 0, A))
+    for k, (a, b) in enumerate(((-.24, .24), (.24, .24), (.24, -.24), (-.24, -.24))): M.at(f's{k}', W(a, 1.1 + b), bake=False, yaw=A); screw(M, W(a, 1.1 + b), n, True, 20)
+    # what the robot has found: a frame around the panel, a smaller one around the next screw
+    f = mat('#35e58c', emit=1.8)
+    for name, a, w, t, c in (('corners', .335, .13, .014, W(0, 1.1, .02)), ('aim', .078, .044, .011, W(-.24, 1.34, .02))):
+        M.at(name, c, bake=False, yaw=A); c = Vector(c)
+        for i in (-1, 1):
+            for j in (-1, 1): M.box(c + u * i * (a - w / 2) + Vector((0, 0, j * a)), (w, .006, t), f, rot=(0, 0, A), bevel=0); M.box(c + u * i * a + Vector((0, 0, j * (a - w / 2))), (t, .006, w), f, rot=(0, 0, A), bevel=0)
+    # panels that are off already lean in a rack
+    r = -math.pi / 4; q = Vector((-math.sin(r), math.cos(r), 0)); R = Vector((.837, 1.925, .385))
+    for k in range(3): board(S, R + q * .055 * k, (-.09, 0, r))
+    S.box(R + q * .06 + Vector((0, 0, -.345)), (.7, .36, .045), K1(), rot=(0, 0, r), bevel=.01)
+    for k in (-.3, .3): p = R + Vector((q.y, -q.x, 0)) * k; S.rod(p + q * .2 + Vector((0, 0, -.33)), p + q * .235 + Vector((0, 0, .1)), .014, ST(), 10)
+    # the cart, seen from its middle: x away from the wall, y along it
+    c, ra = mid + n * 1.18, A - math.pi / 2; F = lambda x, y, z: tuple(c + n * x + u * y + Vector((0, 0, z))); rot = (0, 0, ra)
+    M.at('cart', F(0, 0, 0), bake=False, yaw=ra, shade=[(x, .2, z, .27) for x in (-.27, 0, .27) for z in (-.13, .13)])
+    M.box(F(0, 0, .3), (.86, .58, .3), mat('#f1efea', .35), rot=rot, bevel=.06); M.box(F(0, 0, .16), (.89, .62, .08), K1(), rot=rot, bevel=.03); M.box(F(0, 0, .47), (.81, .53, .06), K1(), rot=rot, bevel=.012); M.box(F(0, -.295, .34), (.46, .02, .035), mat('#ffb45a', emit=2.5), rot=rot, bevel=.004)
+    for x in (-.29, .29):
+        for y in (-.3, .3): M.rod(F(x, y - .05, .13), F(x, y + .05, .13), .13, mat('#202124', .85), 28); M.rod(F(x, y * 1.17, .13), F(x, y * 1.2, .13), .062, CH(), 20)
+    M.box(F(.3, .06, .6), (.18, .3, .2), W1(), rot=rot); M.cyl(F(.3, .06, .745), .06, .09, K1()); M.cyl(F(.3, .06, .75), .0615, .02, mat('#7dffb0', emit=1.5))
+    # the tray for the screws, on a bracket in front
+    ye, T = mat('#ffb62e', .45), lambda x, y, z: F(-.57 + x, -.16 + y, z)
+    M.box(T(.09, .02, .515), (.2, .06, .02), K1(), rot=rot, bevel=.003); M.box(T(0, 0, .53), (.2, .28, .012), ye, rot=rot, bevel=.003)
+    for x in (-.1, .1): M.box(T(x, 0, .552), (.01, .29, .055), ye, rot=rot, bevel=.003)
+    for y in (-.14, .14): M.box(T(0, y, .552), (.21, .01, .055), ye, rot=rot, bevel=.003)
+    # the tool: a screwdriver with a spinning bit, beside it a plain flat holder that comes forward
+    q0 = [.149, -1.432, 1.417, 3.152, -1.719, -3.135]; at = mid + n * 1.08; robot(M, 'ur5e', q0, (at.x, at.y, .51), ra, 1.2)
+    q, g = 1.25, 1.3; tip = Vector(W(-.24, 1.34)) + n * (.335 * q + .03); X = lambda t, s=0., z=0.: tuple(tip - n * t * q + u * s * q + Vector((0, 0, z * q))); da = mat('#2b2d31', .5); rod = lambda a, b, r, m, k=24, s=0.: M.rod(X(a, s), X(b, s), r * g, m, k)
+    M.at('driver', X(0), bake=False, yaw=A); rod(-.004, .03, .046, K1()); rod(.03, .062, .036, ST()); rod(.06, .165, .05, da, 28); rod(.165, .192, .0515, ye, 28); rod(.192, .208, .044, da, 28)
+    for k in range(4): rod(.075 + k * .02, .083 + k * .02, .0512, K1())
+    M.box(X(.035, .085), (.15, .044, .062), K1(), rot=(0, 0, A), bevel=.006); M.box(X(.08, .14), (.058, .175, .058), W1(), rot=(0, 0, A), bevel=.006); M.box(X(.154, .14), (.064, .012, .064), K1(), rot=(0, 0, A), bevel=.003)
+    M.at('bit', X(.21), bake=False, yaw=A); rod(.206, .252, .031, CH(), 6)
+    for s in (-1, 1): M.box(X(.229, 0, .0282 * s), (.036, .056, .01), ye if s > 0 else K1(), rot=(0, 0, A), bevel=0)
+    rod(.25, .264, .021, K1(), 12); rod(.262, .322, .0128, ST(), 6)
+    for a in (0, math.pi / 2): M.box(X(.326), (.038, .024, .0095), ST(), rot=(0, a, A), bevel=0)
+    M.at('holder', X(.16, .14), bake=False, yaw=A); M.box(X(.082, .14), (.026, .265, .026), ST(), rot=(0, 0, A), bevel=.003); M.box(X(.1885, .14), (.12, .015, .12), da, rot=(0, 0, A), bevel=.005)
     cove(S, .2, 2.7, 16)
-    robot(M, 'ur5e', MOT['astar'][0], (.5, 1.6, .51), 2.2, 1.2)
-    M.at('panel', (.26, 2.44, 1.12), bake=False); M.box((.26, 2.44, 1.12), (.515, .05, .595), panel)
-    prop(S, 'ladder_sectioned_01', (-1.72, 2.2, 0), yaw=.25, scale=.92, faces=3000, tilt=(-.13, 0)); prop(S, 'hand_truck', (-1.3, 1.62, 0), yaw=.35, scale=.95, faces=2500)
-    for k in range(2): S.box((-1.27 + k * .02, 1.36 - k * .055, .36), (.5, .045, .58), panel, rot=(-.06, 0, .35))
+    prop(S, 'ladder_sectioned_01', (1.6, 2.3, 0), yaw=-.4, scale=.92, faces=3000, tilt=(-.13, 0)); prop(S, 'hand_truck', (1.42, 1.5, 0), yaw=-.75, scale=.95, faces=2500)
     prop(S, 'hanging_industrial_lamp', (1.32, 1.35, 2.2), scale=.72, faces=2200); S.cyl((1.32, 1.35, 1.56), .1, .012, glow(110), seg=28); S.ball((1.32, 1.35, 1.565), .055, glow(110), seg=16)
 
 def han(S, M):
@@ -192,18 +234,20 @@ def han(S, M):
     for n, (x, r, name) in enumerate(((-.53, .32, 'Executor'), (.1, 0, 'Critic'), (.73, -.32, 'Memory'))):
         y = 1.78 - abs(r) * .25; R = screen(S, x, y, 1.13, .6, .38, r)
         put = lambda u, v: tuple(Vector((x, y, 1.13)) + R @ Vector((u, -.0215, v)))
-        bar = lambda u, v, w, m, h=.014: S.box(put(u + w / 2, v), (w, .003, h), m, rot=(0, 0, r), bevel=0)
+        bar = lambda u, v, w, m, h=.014: M.box(put(u + w / 2, v), (w, .003, h), m, rot=(0, 0, r), bevel=0); M.at(f's{n}', put(0, 0), yaw=r)
         label(S, name, .058, ink, put(-.265, .118), rot=(math.pi / 2, 0, r), align='LEFT')
         if n == 0:
             for k, (i, w, m) in enumerate(((0, .2, am), (.03, .3, ink), (.03, .22, ok), (.06, .26, ink), (.06, .14, pk), (0, .1, am))): bar(-.262 + i, .075 - k * .043, w, m)
         elif n == 1:
             for k in range(4):
                 bar(-.2, .068 - k * .062, (.3, .22, .34, .18)[k], ink, .012)
-                for a, b in (((-.252, -.002), (-.24, -.014)), ((-.24, -.014), (-.217, .014))): S.rod(put(a[0], .068 - k * .062 + a[1]), put(b[0], .068 - k * .062 + b[1]), .0045, ok, 5)
+                for a, b in (((-.252, -.002), (-.24, -.014)), ((-.24, -.014), (-.217, .014))): M.rod(put(a[0], .068 - k * .062 + a[1]), put(b[0], .068 - k * .062 + b[1]), .0045, ok, 5)
         else:
             P = [(-.2, -.1), (-.13, .04), (-.02, -.04), (.08, .06), (.13, -.09), (.22, -.01)]
-            for a, b in ((0, 1), (0, 2), (1, 2), (2, 3), (2, 4), (3, 5), (4, 5)): S.rod(put(*P[a]), put(*P[b]), .003, ink, 5)
-            for k, p in enumerate(P): S.cyl(put(*p), .02, .006, (ok, am, pk)[k % 3], rot=(math.pi / 2, 0, r), seg=16)
+            for a, b in ((0, 1), (0, 2), (1, 2), (2, 3), (2, 4), (3, 5), (4, 5)): M.rod(put(*P[a]), put(*P[b]), .003, ink, 5)
+            for k, p in enumerate(P): M.cyl(put(*p), .02, .006, (ok, am, pk)[k % 3], rot=(math.pi / 2, 0, r), seg=16)
+    x, y = -.53, 1.78 - .08; R = Euler((0, 0, .32)); c = Vector((x, y, 1.13)) + R @ Vector((0, -.024, -.172)); M.at('lamp', tuple(c), bake=False, yaw=.32); M.box(c, (.5, .004, .012), mat('#ffe2a0', emit=5.), rot=(0, 0, .32), bevel=0)
+    M.at('task', (.1, 1.5, 1.0), bake=False); M.box((.1, 1.5, 1.0), (.11, .014, .075), mat('#fff3d6', .5, emit=1.2), bevel=.004); M.box((.1, 1.492, 1.012), (.07, .004, .01), mat('#dd7a2f', .5), bevel=0); M.box((.09, 1.492, .99), (.05, .004, .01), mat('#6b6458', .5), bevel=0)
     S.box((.1, 1.4, .758), (.44, .14, .014), mat('#e9e6df', .5)); S.box((.42, 1.4, .756), (.06, .1, .012), K1(), bevel=.005)
     prop(S, 'desk_lamp_arm_01', (1.02, 1.72, .75), yaw=2.4, scale=.62, faces=1700); prop(S, 'potted_plant_04', (-.85, 1.6, .752), scale=.75, faces=1200)
     M.at('chair', (.12, .78, 0)); prop(M, 'mid_century_lounge_chair', (.12, .78, 0), yaw=math.pi, scale=.8, faces=4300)
@@ -251,22 +295,28 @@ def open_(S, M):
 
 def vla(S, M):
     red = plaster('#c9341f'); shell(S, red, terrazzo('#b98a7c'), skirt=red, strip=0)
-    slats(S, red, .55, 1.95, 1.05, 2.22, pitch=.07, w=.05, d=.03)
-    S.box((.2, 1.12, .69), (1.9, .74, .045), oak(), bevel=.014)
-    for x in (-.66, 1.06):
-        for y in (.84, 1.4): S.rod((x, y, .67), (x + (.05 if x > 0 else -.05), y, 0), .02, K1())
+    slats(S, red, 1.12, 1.95, 1.05, 2.22, pitch=.07, w=.05, d=.03)
     cove(S, -.2, 2.9, 16)
-    # two target areas, and the objects the instruction can name
-    S.box((.42, 1.1, .716), (.36, .42, .01), tmat('cotton_jersey', .4, '#1f8a4c'), bevel=.003); S.box((.86, 1.1, .716), (.36, .42, .01), tmat('cotton_jersey', .4, '#d8281c'), bevel=.003)
-    M.at('cube', (-.1, 1.12, .77)); M.box((-.1, 1.12, .77), (.11, .11, .11), mat('#2f5fd0', .35), bevel=.012)
-    S.cyl((-.44, 1.22, .8), .042, .17, mat('#e3a92c', .2)); S.cyl((-.44, 1.22, .91), .018, .06, mat('#e3a92c', .2)); S.cyl((-.44, 1.22, .945), .022, .022, K1(), seg=20)
-    prop(S, 'moon_rock_02', (-.57, .98, .712), scale=.46, faces=700)
-    robot(M, 'g1', MOT['vla'][0], (.12, 1.92, 0), -math.pi / 2, 1.42)
-    S.box((-1.16, 2.56, 1.68), (1.1, .05, .5), W1(), bevel=.02); S.poly([(-.78, 1.45), (-.62, 1.45), (-.57, 1.31)], .04, W1(), Matrix.Translation((0, 2.53, 0)))
-    for i, w in enumerate(('Move the blue cube', 'into the green area')): label(S, w, .104, K1(), (-1.63, 2.533, 1.715 - i * .14), align='LEFT')
-    S.box((-1.28, 2.56, 1.14), (.86, .05, .27), K1(), bevel=.02); S.poly([(-1.0, 1.02), (-.86, 1.02), (-.8, .92)], .04, K1(), Matrix.Translation((0, 2.53, 0))); label(S, '把石头送到红区域。', .088, W1(), (-1.65, 2.533, 1.108), align='LEFT', font='/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc')
-    dome(S, 1.12, 1.25, 1.62, .27, K1(), 45); prop(S, 'potted_plant_02', (1.62, 2.1, 0), scale=.95, faces=3500)
-    S.box((-1.4, 2.35, .3), (.9, .36, .6), oak()); prop(S, 'ceramic_vase_02', (-1.62, 2.34, .6), scale=.62, faces=900)
+    # everything the robot works with is planned in its own metres (humanoid.py); it is shown T times as large
+    from humanoid import CUBE, STONE, GREEN, RED, TABLE, MAT, SIDE
+    T = 1.25; put = lambda p, z=0: (p[0] * T, p[1] * T, z * T)
+    # a table with the things that a sentence can name, and two areas on the floor
+    S.box((-1.31, 1.12, TABLE * T - .0225), (.92, .76, .045), oak(), bevel=.014)
+    for x in (-1.7, -.92):
+        for y in (.8, 1.44): S.rod((x, y, TABLE * T - .04), (x + (.03 if x > -1.3 else -.03), y, 0), .02, K1())
+    for p, c in ((GREEN, '#1f9a50'), (RED, '#a80f0a')): S.box((p[0] * T, p[1] * T, MAT * T / 2), (.48, .44, MAT * T), tmat('cotton_jersey', .4, c), bevel=.02)
+    a = SIDE * T; c = put(CUBE, TABLE + SIDE / 2); M.at('cube', c, bake=False, shade=[(0, 0, 0, .06)]); M.box(c, (a, a, a), mat('#2f5fd0', .35), bevel=.012)
+    c = put(STONE, TABLE + .037); M.at('stone', c, bake=False, shade=[(0, 0, 0, .06)]); prop(M, 'moon_rock_02', (c[0], c[1], c[2] - .046), scale=.46, faces=700)
+    x, y = -1.62, 1.3; z = TABLE * T; S.cyl((x, y, z + .085), .042, .17, mat('#e3a92c', .2)); S.cyl((x, y, z + .195), .018, .06, mat('#e3a92c', .2)); S.cyl((x, y, z + .23), .022, .022, K1(), seg=20)
+    robot(M, 'g1', MOT['vla'][0], (0, 0, 0), 0, T); M.nobake.add('robot0')
+    # its soft shadow: feet and hips
+    M.at('under', (0, 0, 0), bake=False, shade=[(-.1, .12, 0, .17), (.1, .12, 0, .17), (0, .85, 0, .2)]); M.box((0, 0, .001), (.01, .01, .002), terrazzo('#b98a7c'), bevel=0)
+    # the two sentences, above its head
+    M.at('say0', (-.6, 2.56, 1.93)); M.box((-.6, 2.56, 1.93), (1.1, .05, .42), W1(), bevel=.02); M.poly([(-.5, 1.74), (-.34, 1.74), (-.44, 1.62)], .04, W1(), Matrix.Translation((0, 2.53, 0)))
+    for i, w in enumerate(('Move the blue cube', 'into the green area')): label(M, w, .104, K1(), (-1.07, 2.533, 1.965 - i * .14), align='LEFT')
+    M.at('say1', (.52, 2.56, 1.985)); M.box((.52, 2.56, 1.985), (.92, .05, .27), K1(), bevel=.02); M.poly([(.2, 1.87), (.34, 1.87), (.24, 1.77)], .04, K1(), Matrix.Translation((0, 2.53, 0))); label(M, '把石头送到红区域。', .088, W1(), (.12, 2.533, 1.953), align='LEFT', font='/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc')
+    dome(S, 1.45, 1.9, 1.62, .25, K1(), 45); prop(S, 'potted_plant_02', (1.6, 2.1, 0), scale=.95, faces=3500)
+    S.box((.3, 2.37, .3), (.9, .32, .6), oak()); prop(S, 'ceramic_vase_02', (.08, 2.36, .6), scale=.62, faces=900)
 
 def catch(S, M):
     shell(S, plaster('#efc978'), tmat('rubber_tiles', 1.0, '#6b8074', rough=.9), skirt=W1(), strip=0); teal = mat('#23808a', .4)
@@ -303,17 +353,23 @@ def avoid(S, M):
     S.ring((.25, 2.36, 1.3), .78, .03, glow(6), rot=(math.pi / 2, 0, 0), n=72); S.ring((.25, 2.395, 1.3), .78, .04, W1(), rot=(math.pi / 2, 0, 0), n=48)
     S.cyl((.25, 1.6, .03), .62, .06, W1(), seg=72); S.cyl((.25, 1.6, .28), .4, .5, marble(), seg=72)
     robot(M, 'fr3', pose('fr3', {'joint1': -.5, 'joint2': -.75, 'joint3': .3, 'joint4': -2.5, 'joint6': 2.3}), (.25, 1.62, .53), -1.5, 1.5)
-    M.at('ball', (-.62, 1.0, 1.22), bake=False); M.ball((-.62, 1.0, 1.22), .17, mat('#ff6a24', .2), seg=40)
+    M.at('ball', (-.62, 1.0, 1.22), bake=False, shade=[(0, 0, 0, .17)]); M.ball((-.62, 1.0, 1.22), .17, mat('#ff6a24', .2), seg=40)
     cove(S, .1, 1.7, 22)
     # the launcher
     for a in range(3): S.rod((-1.28, 1.35, .74), (-1.28 + .28 * math.cos(a * 2.09 + .5), 1.35 + .28 * math.sin(a * 2.09 + .5), 0), .016, K1())
-    p, d = Vector((-1.42, 1.38, .72)), Vector((.36, -.11, .23)); S.rod(p, p + d, .115, W1(), 32); S.rod(p + d * .9, p + d * 1.06, .13, mat('#ff6a24', .3), 32); S.rod(p + d * 1.055, p + d * 1.065, .112, K1(), 32); S.box((-1.33, 1.36, .69), (.2, .2, .16), K1())
+    p, d = Vector((-1.42, 1.38, .72)), Vector((.36, -.11, .23)); M.at('gun', tuple(p)); M.rod(p, p + d, .115, W1(), 32); M.rod(p + d * .9, p + d * 1.06, .13, mat('#ff6a24', .3), 32); M.rod(p + d * 1.055, p + d * 1.065, .112, K1(), 32); S.box((-1.33, 1.36, .67), (.17, .17, .12), K1())
 
 def safe(S, M):
     dark = tmat('black_oak_veneer', 1.0, '#3a3b3f', rough=.8); shell(S, dark, terrazzo('#4d4c4f'), strip=0)
     for i in range(7): S.box((-1.7 + i * .566, 2.585, 1.1), (.012, .02, 2.2), ST())
     g, r = mat('#7dffb0', emit=4), mat('#ff3b30', emit=4)
-    for x in (-.78, .62): S.box((x, 1.25, 1.01), (.09, .16, 2.02), W1(), bevel=.02); S.box((x + (.05 if x < 0 else -.05), 1.2, 1.01), (.012, .03, 1.92), g, bevel=0)
+    for x in (-.78, .62): S.box((x, 1.25, 1.01), (.09, .16, 2.02), W1(), bevel=.02)
+    for name, m, w in (('ok', g, .03), ('no', mat('#ff1206', emit=1.7), .07)):
+        M.at(name, (-.08, 1.2, 1.01), bake=name == 'ok')
+        for x in (-.78, .62): M.box((x + (.05 if x < 0 else -.05), 1.2, 1.01), (.012, .03, 1.92), m, bevel=0); M.box((x, 1.166, 1.01), (w, .012, 1.92), m, bevel=0)
+    # a big button on a post: it sends an unsafe command
+    S.cyl((.98, .72, .02), .13, .04, K1(), seg=40); S.cyl((.98, .72, .3), .035, .56, W1(), seg=24); S.cyl((.98, .72, .6), .115, .09, mat('#f0b92a', .4), seg=40)
+    M.at('btn', (.98, .72, .645), bake=False); M.cyl((.98, .72, .66), .04, .05, K1(), seg=20); lathe(M, (.98, .72, .672), [(.06, 0), (.088, .008), (.09, .022), (.07, .046), (.035, .056), (0, .058)], mat('#e0281c', .28, emit=.12), 32)
     cove(S, 0, 2.6, 8)
     S.box((-.08, 1.25, 2.06), (1.49, .16, .09), W1(), bevel=.02); S.box((-.08, 1.25, 2.01), (1.24, .11, .02), glow(34), bevel=0)
     for i in range(11): S.box((-.78 + i * .14, .92, .004), (.07, .12, .008), mat('#e8b62c', .5), rot=(0, 0, .5), bevel=0)
@@ -332,27 +388,42 @@ def stomp(S, M):
     for r in range(4):
         for k in range(2): S.box((.16, 1.2 + k * .27 + (.07 if r % 2 else 0), .705 + r * .125), (.12, .255, .115), tmat('concrete_floor_02', .6, '#a8452c', rough=1.2), bevel=.012)
     robot(M, 'ur5e', MOT['stomp'][0], (0, 1.86, .64), 1.35, 1.6)
-    S.tube(STOMP, .009, mat('#ffe08a', emit=2.2)); c = STOMP[0]; M.at('cup', c, bake=False); cup(M, c)
+    S.tube(STOMP, .009, mat('#ffe08a', emit=2.2)); c = STOMP[0]; M.at('cup', c, bake=False); cup(M, c, .7); gripper(M, c)
     for x in (STOMP[0][0], STOMP[-1][0]): prop(S, 'wooden_cutting_board', (x, STOMP[0][1], .642), scale=.75, faces=400)
     cove(S, 0, 2.4, 14)
     # the kettle that stands in the way
     prop(S, 'vintage_electric_kettle', (.47, 1.32, .642), yaw=math.pi + .3, scale=1.0, faces=2200)
     S.box((-.95, 2.48, 1.55), (1.1, .22, .035), oak()); S.box((-.95, 2.46, 1.525), (1.0, .05, .016), glow(34), bevel=0); prop(S, 'tea_set_01', (-.95, 2.47, 1.57), scale=.85, faces=2400); prop(S, 'potted_plant_04', (1.28, 2.0, .645), scale=.9, faces=1400); lit(prop(S, 'modern_ceiling_lamp_01', (1.06, 1.15, 1.42), scale=.8, faces=1500), 11)
-def cup(M, c):
-    w = mat('#f4f2ec', .18); M.cyl(c, .068, .16, w, r2=.085, seg=40); M.cyl((c[0], c[1], c[2] + .078), .078, .012, mat('#4a2413', .1), seg=40); M.ring((c[0] - .1, c[1], c[2]), .045, .012, w, rot=(math.pi / 2, 0, 0), n=28)
+def cup(M, c, turn=0.):
+    """`turn` = where the handle points, from the left towards the visitor."""
+    w = mat('#f4f2ec', .18); M.cyl(c, .068, .16, w, r2=.085, seg=40); M.cyl((c[0], c[1], c[2] + .078), .078, .012, mat('#4a2413', .1), seg=40); M.ring((c[0] - .1 * math.cos(turn), c[1] - .1 * math.sin(turn), c[2]), .045, .012, w, rot=(math.pi / 2, 0, turn), n=28)
+# a gripper that comes from behind and above, one finger on each side of the cup; motion.py uses the same numbers
+TILT, LONG = math.radians(38), .262
+def gripper(M, c):
+    """`g(x, d, u)`: to the right, along the gripper from the flange, and up from its axis."""
+    ct, st = math.cos(TILT), math.sin(TILT); g = lambda x, d, u=0.: (c[0] + x, c[1] - (d - LONG) * ct - u * st, c[2] - (d - LONG) * st + u * ct); r = (TILT, 0, 0)
+    dark, pad, ye = mat('#2b2d31', .5), mat('#17181a', .9), mat('#ffb62e', .45); part = lambda x, d, u, w, l, h, m, b=.004: M.box(g(x, d, u), (w, l, h), m, rot=r, bevel=b)
+    M.at('palm', g(0, 0), bake=False); M.rod(g(0, 0), g(0, .024), .06, ST(), 28); M.rod(g(0, .02), g(0, .04), .052, K1(), 28)
+    part(0, .066, 0, .15, .068, .082, dark, .012); part(0, .066, 0, .152, .012, .084, ye, .012); part(0, .108, 0, .236, .02, .046, ST())
+    for s, name in ((-1, 'f0'), (1, 'f1')):
+        M.at(name, g(s * .1, .13), bake=False); part(s * .1, .124, 0, .044, .03, .058, dark, .006); part(s * .1025, .215, 0, .016, .17, .042, ST(), .005); part(s * .0865, .262, 0, .019, .082, .046, pad, .004)
 
+GROUND = [.15, .2, .25, .18, .23, .14, .21]
 def sata(S, M):
     shell(S, plaster('#e2eaa6'), tmat('forest_floor', 1.6, '#7f8a3e', rough=1.), strip=0)
     # painted scenery: hills cut from plywood, a lamp for the sun
     for y, h, c, a, b in ((2.5, 1.35, '#8fb04c', 1.3, .4), (2.3, 1.0, '#6c963a', 1.9, 2.0), (2.1, .66, '#4c7a2c', 2.4, 3.7)):
         pts = [(-1.78, 0)] + [(-1.78 + 3.56 * i / 30, h * (.72 + .28 * math.sin(a * i / 30 * 3.1 + b))) for i in range(31)] + [(1.78, 0)]; S.poly(pts, .04, tmat('plywood', 1.4, c, rough=.95), Matrix.Translation((0, y, 0)))
     S.cyl((.85, 2.55, 1.7), .29, .05, mat('#e8842c', .4), rot=(math.pi / 2, 0, 0), seg=64); S.cyl((.85, 2.52, 1.7), .262, .02, glow(1.7, '#ff8f1f', 1.7), rot=(math.pi / 2, 0, 0), seg=64)
-    random.seed(4); pl = ply()
-    for i in range(9):
+    pl = ply(); low = tmat('plywood', 1.2, '#8a6338', rough=1.); M.at('ground', (0, 0, 0), bake=False)
+    for i in range(11):
         for j in range(5):
-            h = [.1, .17, .25, .2, .12, .29, .18][(i * 3 + j * 5) % 7]; h = .2 if 2 <= i <= 6 and 1 <= j <= 3 else h; S.box((-1.52 + i * .38, .3 + j * .42, h / 2), (.372, .412, h), pl, bevel=.008)
-    robot(M, 'go2', MOT['sata'][0], (0, 1.2, .2), -2.55, 2.1)
-    prop(S, 'fern_02', (-1.35, 1.95, .1), scale=.55, faces=1600, only=['_a']); prop(S, 'fern_02', (1.75, 1.6, .1), scale=.5, faces=1600, only=['_a'], yaw=1)
+            # height: the same rule as in src/building/acts/sata.ts
+            h = GROUND[(i * 3 + j * 5) % len(GROUND)]; x, y = -1.9 + i * .38, .28 + j * .38; M.box((x, y, h - .03), (.37, .37, .06), pl, bevel=.008); M.box((x, y, (h - .06) / 2 - .1), (.362, .362, h + .14), low, bevel=0)
+    S.box((0, 2.04, .05), (3.7, .12, .1), tmat('forest_floor', .8, '#5f6b30', rough=1.), bevel=0)
+    robot(M, 'go2', MOT['sata'][0], (0, 1.04, .2), -2.55, 2.1)
+    M.at('under', (0, 1.04, .5), bake=False, shade=[(.26, 0, 0, .3), (0, 0, 0, .3), (-.26, 0, 0, .3)]); M.box((0, 1.04, .8), (.06, .06, .06), K1(), bevel=0)
+    prop(S, 'fern_02', (-1.3, 2.04, .1), scale=.5, faces=1600, only=['_a']); prop(S, 'fern_02', (1.42, 2.04, .1), scale=.55, faces=1600, only=['_a'], yaw=1)
     cove(S, 0, 2.9, 14)
     # footlights
     for i in range(7): x = -1.32 + i * .44; S.cyl((x, -.1, .022), .055, .044, BR(), seg=24); S.ball((x, -.1, .062), .04, glow(26), seg=16)
@@ -360,20 +431,25 @@ def sata(S, M):
 def egg(S, M):
     v = tmat('velour_velvet', .5, '#5a2148', rough=1.); shell(S, plaster('#4a1f3d'), terrazzo('#7a5a70'), strip=0); curtain(S, v, -1.68, 1.68, .02, 2.21)
     S.box((0, 1.35, .36), (2.3, 1.1, .7), tmat('white_plaster_02', 1.4, '#efeae2', rough=.6)); S.box((0, 1.35, .73), (2.4, 1.2, .05), marble(), bevel=.01); S.box((0, 1.35, .762), (2.16, .98, .02), K1(), bevel=.004); S.box((0, 1.35, .7685), (2.06, .88, .016), mat('#ffce8c', emit=3.2), bevel=0)
-    shellm = [mat(c, .45, emit=e) for c, e in (('#ffa860', .8), ('#ffb878', .7), ('#ff9a4c', .9))]; dark = mat('#7a3a18', .5, emit=.1); odd = {(2, 0), (6, 1), (4, 2), (8, 0), (9, 2), (1, 2), (5, 3)}
+    shellm = [mat(c, .45, emit=e) for c, e in (('#ffa860', .42), ('#ffb878', .36), ('#ff9a4c', .48))]; dark = mat('#7a3a18', .5, emit=.1); odd = {(2, 0), (6, 1), (4, 2), (8, 0), (9, 2), (1, 2), (5, 3)}
     for i in range(10):
         for j in range(4): S.ball((-.9 + i * .2, 1.05 + j * .2, .875), .076, dark if (i, j) in odd else shellm[(i * 2 + j) % 3], s=(1, 1, 1.3), seg=14)
     for x in (-1.13, 1.13): S.box((x, 1.35, 1.2), (.05, .05, .9), ST())
     S.rod((-1.13, 1.35, 1.66), (1.13, 1.35, 1.66), .028, CH()); S.rod((-1.13, 1.43, 1.66), (1.13, 1.43, 1.66), .012, K1())
     M.at('cam', (0, 1.35, 1.6)); M.box((0, 1.37, 1.66), (.2, .16, .12), K1()); M.box((0, 1.35, 1.52), (.46, .18, .15), W1(), bevel=.02)
     for x, c in ((-.13, '#f2ead8'), (.13, '#c23b2e')): M.cyl((x, 1.35, 1.41), .065, .12, K1()); M.cyl((x, 1.35, 1.345), .05, .02, mat(c, .05))
+    # the light goes through the egg under the camera: a good one glows, an odd one stays dark
+    for name, c, e in (('lit', '#ffcf8a', 2.4), ('dull', '#8c1c08', .9)): M.at(name, (.1, 1.05, .875), bake=False); M.ball((.1, 1.05, .875), .0785, mat(c, .45, emit=e), s=(1, 1, 1.3), seg=18); M.ring((.1, 1.05, .79), .098, .0075, mat('#fffaf0', emit=5.), n=40)
+    for name, x in (('cellv', -.39), ('cellh', .39)):
+        M.at(name, (x, 2.172, 1.95), bake=False); w, h = .64 / 6, .38 / 4
+        for t in (-1, 1): M.box((x, 2.172, 1.95 + t * h / 2), (w + .008, .005, .008), mat('#ffffff', emit=4.), bevel=0); M.box((x + t * w / 2, 2.172, 1.95), (.008, .005, h), mat('#ffffff', emit=4.), bevel=0)
     # the same tray, seen in visible light and in heat
     heat = ['#1b0b3a', '#3d1163', '#7a1f6d', '#b5325a', '#e2553c', '#f58b2c', '#fbc64a', '#fff3b0']; vis = ['#2a1206', '#5a2a0c', '#9a5418', '#c97a2c', '#e09a4a', '#eeb468', '#f6c987', '#fbdcaa']; nx, ny = 30, 20
     for sx, ramp in ((-.39, vis), (.39, heat)):
         screen(S, sx, 2.2, 1.95, .7, .43, 0, False); S.rod((sx, 2.23, 2.1), (sx, 2.23, 2.22), .014, ST()); cells = {}
         for i in range(nx):
             for j in range(ny):
-                u, w = (i + .5) / nx * 6, (j + .5) / ny * 4; c = (int(u) + 2, int(w)); d = math.hypot((u % 1) - .5, ((w % 1) - .5) * .85); hot = .55 if c in odd else 1.25
+                u, w = (i + .5) / nx * 6, (j + .5) / ny * 4; c = (int(u) + 2, 3 - int(w)); d = math.hypot((u % 1) - .5, ((w % 1) - .5) * .85); hot = .55 if c in odd else 1.25
                 q = max(0, min(7, int(8 * hot * math.exp(-(d / .27) ** 2)))) if ramp is heat else (0 if d > .37 else 2 if c in odd else 7 if d < .2 else 5); cells.setdefault(q, []).append((i, j))
         for q, cs in cells.items():
             def f(bm, cs=cs):
@@ -391,25 +467,29 @@ def shot(S, M):
     S.ring((hx, 2.17, 1.4), .23, .018, red); S.box((hx, 2.42, 1.4), (.14, .1, .06), red)
     for k in range(16):
         a = 2 * math.pi * k / 16
-        for s in (-1, 1): b = a + s * .5; S.rod((hx + .225 * math.cos(a), 2.17 + .225 * math.sin(a), 1.39), (hx + .13 * math.cos(b), 2.17 + .13 * math.sin(b), 1.04), .0055, red, 5)
-    M.at('ball', (-.12, 1.74, 2.02), bake=False); ball(M, (-.12, 1.74, 2.02), .13, 28)
+        for s in (-1, 1): b = a + s * .5; M.at('net', (hx, 2.17, 1.39), bake=False); P = [(hx + (.225 - .095 * t) * math.cos(a + s * .5 * t), 2.17 + (.225 - .095 * t) * math.sin(a + s * .5 * t), 1.39 - .35 * t) for t in (0, .33, .66, 1)]; M.tube(P, .0055, red, 4)
+    M.at('ball', (-.12, 1.74, 2.02), bake=False, shade=[(0, 0, 0, .13)]); ball(M, (-.12, 1.74, 2.02), .13, 28)
     # a jointed mannequin arm holds the follow-through; two motion sensors sit on its black sleeve
     wood = oak(); slv = tmat('cotton_jersey', .3, '#26272a', rough=1.); s, e, w = Vector((-1.42, 1.5, 1.0)), Vector((-1.04, 1.45, 1.14)), Vector((-.94, 1.42, 1.6))
-    S.cyl((-1.42, 1.5, .02), .2, .04, K1(), seg=40); S.rod((-1.42, 1.5, .03), (-1.42, 1.5, .98), .02, BR(), 16); S.ball(s, .1, wood, seg=22); S.ball(e, .073, wood, seg=18); S.ball(w, .052, wood, seg=16)
-    lathe(S, s, [(.08, .06), (.088, .18), (.068, .36)], slv, 24, rot=(e - s).to_track_quat('Z', 'Y').to_euler(), smooth=180); lathe(S, e, [(.062, .04), (.074, .14), (.05, .43)], slv, 24, rot=(w - e).to_track_quat('Z', 'Y').to_euler(), smooth=180)
-    S._bm(lambda bm: (bmesh.ops.create_uvsphere(bm, u_segments=16, v_segments=8, radius=.075), bmesh.ops.scale(bm, vec=(1.15, .7, .72), verts=bm.verts)), wood, Matrix.Translation(w + Vector((.08, 0, .035))) @ Euler((0, .1, 0)), smooth=180)
+    S.cyl((-1.42, 1.5, .02), .2, .04, K1(), seg=40); S.rod((-1.42, 1.5, .03), (-1.42, 1.5, .98), .02, BR(), 16); S.ball(s, .1, wood, seg=22); S.ball(e, .073, wood, seg=18)
+    lathe(S, s, [(.08, .06), (.088, .18), (.068, .36)], slv, 24, rot=(e - s).to_track_quat('Z', 'Y').to_euler(), smooth=180)
+    M.at('fore', tuple(e), bake=False); M.ball(w, .052, wood, seg=16); lathe(M, e, [(.062, .04), (.074, .14), (.05, .43)], slv, 24, rot=(w - e).to_track_quat('Z', 'Y').to_euler(), smooth=180)
+    def sensor(G, p, d):
+        r = (0, -math.atan2(d.z, d.x), 0); q = p + Vector((0, -.078, 0)); G.box(q, (.15, .02, .085), mat('#1f7a4d', .4), rot=r, bevel=.004); G.box(q + Vector((0, -.014, 0)), (.05, .012, .04), K1(), rot=r, bevel=.002); G.box(q + Euler(r) @ Vector((.055, -.013, .02)), (.014, .008, .014), mat('#7dffb0', emit=6), bevel=0)
+    sensor(S, s.lerp(e, .55), e - s); sensor(M, e.lerp(w, .55), w - e)
+    M.at('hand', tuple(w), bake=False); M._bm(lambda bm: (bmesh.ops.create_uvsphere(bm, u_segments=16, v_segments=8, radius=.075), bmesh.ops.scale(bm, vec=(1.15, .7, .72), verts=bm.verts)), wood, Matrix.Translation(w + Vector((.08, 0, .035))) @ Euler((0, .1, 0)), smooth=180)
     for k in range(4):
         t = .42 - k * .42; y = (k - 1.5) * .02; d1, d2 = Vector((math.cos(t), y * 2, math.sin(t))), Vector((math.cos(t - .5), y * 2, math.sin(t - .5))); a = w + Vector((.125, y, .062 - k * .024)); b = a + d1 * .082; c = b + d2 * .06
-        S.rod(a, b, .0155, wood, 10); S.rod(b, c, .0135, wood, 10); S.ball(b, .0165, wood, seg=10); S.ball(c, .0135, wood, seg=8)
-    a = w + Vector((.04, -.045, -.0)); b = a + Vector((.05, -.03, -.07)); S.rod(a, b, .0155, wood, 10); S.ball(b, .0155, wood, seg=10)
-    for p, d in ((s.lerp(e, .55), e - s), (e.lerp(w, .55), w - e)):
-        r = (0, -math.atan2(d.z, d.x), 0); q = p + Vector((0, -.078, 0)); S.box(q, (.15, .02, .085), mat('#1f7a4d', .4), rot=r, bevel=.004); S.box(q + Vector((0, -.014, 0)), (.05, .012, .04), K1(), rot=r, bevel=.002); S.box(q + Euler(r) @ Vector((.055, -.013, .02)), (.014, .008, .014), mat('#7dffb0', emit=6), bevel=0)
-    a, b = s.lerp(e, .62) + Vector((0, -.09, .01)), e.lerp(w, .4) + Vector((0, -.09, 0))
-    for k, c in enumerate(('#d6352a', '#f0b92a', '#f4f2ec')): S.tube([tuple(a.lerp(b, t) + Vector((-.02 * k, -.03 - .02 * k, 0)) + Vector((.07 + .025 * k, 0, -.08)) * math.sin(math.pi * t)) for t in [i / 12 for i in range(13)]], .005, mat(c, .5), 6)
+        M.rod(a, b, .0155, wood, 10); M.rod(b, c, .0135, wood, 10); M.ball(b, .0165, wood, seg=10); M.ball(c, .0135, wood, seg=8)
+    a = w + Vector((.04, -.045, -.0)); b = a + Vector((.05, -.03, -.07)); M.rod(a, b, .0155, wood, 10); M.ball(b, .0155, wood, seg=10)
+    a, b = s.lerp(e, .62) + Vector((0, -.09, .01)), e.lerp(w, .4) + Vector((0, -.09, 0)); M.at('cable', tuple(e), bake=False)
+    for k, c in enumerate(('#d6352a', '#f0b92a', '#f4f2ec')): M.tube([tuple(a.lerp(b, t) + Vector((-.02 * k, -.03 - .02 * k, 0)) + Vector((.07 + .025 * k, 0, -.08)) * math.sin(math.pi * t)) for t in [i / 12 for i in range(13)]], .005, mat(c, .5), 6)
     # dashboard: two sensors, every shot cut out of the signal
     dx, dw = -.28, .98; S.box((dx, 2.55, 1.28), (dw, .05, .74), K1())
     for t in (.26, .55, .84): S.box((dx - dw / 2 + dw * t, 2.522, 1.28), (.17, .004, .6), mat('#3b4a42', .6, emit=.25), bevel=0)
-    for c, z, p, g in (('#ffb02e', 1.43, 0, .13), ('#7be0a3', 1.12, 1.3, .1)): S.tube([(dx - dw / 2 + .05 + (dw - .1) * t, 2.515, z + g * sum(math.sin(60 * (t - m) + p) * math.exp(-((t - m) / .035) ** 2) for m in (.26, .55, .84)) + .006 * math.sin(41 * t + p)) for t in [i / 110 for i in range(111)]], .007, mat(c, emit=2.6), 4)
+    # flat lines here: src/building/acts/shot.ts draws the signals
+    M.at('signal', (dx, 2.515, 1.28), bake=False)
+    for c, z in (('#ffb02e', 1.43), ('#7be0a3', 1.12)): M.tube([(dx - dw / 2 + .05 + (dw - .1) * i / 110, 2.515, z) for i in range(111)], .007, mat(c, emit=2.6), 4)
     S.box((-.25, 2.3, .4), (1.1, .3, .05), oak(), bevel=.01)
     for x in (-.7, .2): S.box((x, 2.3, .19), (.05, .26, .38), K1())
     ball(S, (.08, 2.28, .55), .125, 24); gr = mat('#2f6b4f', .35)
@@ -433,7 +513,7 @@ def court(S, M):
         for y in (1.2, 1.44): S.rod((.98, y, z), (1.84, y, z), .012, CH())
         for k in range(3): ball(S, (1.13 + k * .28, 1.32, z + .1), .125, 18)
     for x in (.98, 1.84): S.rod((x, 1.32, 0), (x, 1.32, .9), .016, CH())
-    M.at('ball', (.1, 1.0, .5), bake=False); ball(M, (.1, 1.0, .5), .15, 30)
+    M.at('ball', (.1, 1.0, .5), bake=False, shade=[(0, 0, 0, .15)]); ball(M, (.1, 1.0, .5), .15, 30)
     dome(S, .75, 1.15, 1.98, .24, BR(), 40, mat('#fff4e0', .5)); dome(S, -1.3, 1.15, 1.98, .24, BR(), 40, mat('#fff4e0', .5))
 
 def clean(S, M):
@@ -449,20 +529,27 @@ def clean(S, M):
     label(S, '/ 120', .19, mat('#f4efe2', .5), (.33, 2.527, 1.652))
     for x in (-.98, .98): bulkhead(S, x, 2.6, 1.72, .15, 24)
     random.seed(2)
-    for q in range(26): M.at(f'd{q % 9}', bake=False); M.box((random.uniform(.35, 1.3), random.uniform(.6, 1.6), .024), (.045, .035, .035), mat(random.choice(['#8a5a34', '#4a4a4a', '#b8863a']), .9), rot=(0, 0, random.random() * 3), bevel=0)
+    # what lies on the floor: every piece moves by itself (src/building/acts/clean.ts places them)
+    for q in range(20): M.at(f'd{q}', (.3 + .05 * q, .6, .022), bake=False); M.box((.3 + .05 * q, .6, .022), [(.05, .036, .036), (.036, .036, .044), (.058, .03, .026)][q % 3], mat(['#8a5a34', '#4a4a4a', '#b8863a', '#c9a06a'][q % 4], .9), rot=(0, 0, q * 1.3), bevel=.004)
     # the robot as it was built: wooden plates, loose wires, a webcam, an orange funnel, two yellow wheels
-    M.at('bot', (-.25, 1.2, 0), yaw=-.35); k = 2.15; b = Group('robot', (0, 0, 0)); b.size = M.size; b.node = 'bot'; b.M = M.M @ Matrix.Translation((-.25, 1.2, 0)) @ Matrix.Rotation(-.35, 4, 'Z') @ Matrix.Scale(k, 4)
+    k = 2.15; AX = .055
+    def part(name, x=0., y=0., z=0., shade=()):
+        o = (-.25 + x * k, 1.2 + y * k, z * k); M.at(name, o, bake=False, shade=list(shade)); b = Group('robot', (0, 0, 0)); b.size = M.size; b.node = name; b.objs = M.objs; b.M = M.M @ Matrix.Translation((-.25, 1.2, 0)) @ Matrix.Scale(k, 4); return b
+    # it drives with the funnel ahead: the two wheels stand close behind it, a caster carries the tail
+    b = part('bot', shade=[(AX * k, .19, .32, .2), (AX * k, .19, -.32, .2), (.43, .12, 0, .16), (-.1, .42, 0, .3)]); body = b
     wd = tmat('plywood', .35, '#dcb988', rough=1.); og = mat('#f0641e', .5); tyre = mat('#1e1f21', .85); rim = mat('#f5cf1b', .45); pcb = mat('#1c7a4c', .4); sq = math.pi / 2
     for z in (.115, .215): slab(b, (-.03, 0, z), (.42, .23, .012), .1, wd, .003)
     for x in (-.15, .08):
         for y in (-.085, .085): b.cyl((x, y, .165), .006, .1, BR(), seg=8)
     for y in (-.15, .15):
-        s = 1 if y > 0 else -1; b.cyl((-.06, y, .088), .088, .04, tyre, rot=(sq, 0, 0), seg=30); b.cyl((-.06, y + s * .0205, .088), .06, .004, rim, rot=(sq, 0, 0), seg=26)
-        for q in range(16): a = q * math.pi / 8; b.box((-.06 + .088 * math.cos(a), y, .088 + .088 * math.sin(a)), (.012, .042, .012), tyre, rot=(0, -a, 0), bevel=0)
-        for q in range(6): a = q * math.pi / 3; b.cyl((-.06 + .036 * math.cos(a), y + s * .0228, .088 + .036 * math.sin(a)), .0125, .003, tyre, rot=(sq, 0, 0), seg=8)
-        b.cyl((-.06, y + s * .025, .088), .012, .01, rim, rot=(sq, 0, 0), seg=10)
-        b.box((-.06, y * .72, .09), (.07, .03, .035), rim, bevel=.004)
-    b.ball((-.2, 0, .022), .022, ST(), seg=12); b.cyl((-.2, 0, .075), .02, .07, K1(), seg=12)
+        b = part('wl' if y > 0 else 'wr', AX, y, .088); s = 1 if y > 0 else -1; b.cyl((AX, y, .088), .088, .04, tyre, rot=(sq, 0, 0), seg=30); b.cyl((AX, y + s * .0205, .088), .06, .004, rim, rot=(sq, 0, 0), seg=26)
+        for q in range(16): a = q * math.pi / 8; b.box((AX + .088 * math.cos(a), y, .088 + .088 * math.sin(a)), (.012, .042, .012), tyre, rot=(0, -a, 0), bevel=0)
+        for q in range(6): a = q * math.pi / 3; b.cyl((AX + .036 * math.cos(a), y + s * .0228, .088 + .036 * math.sin(a)), .0125, .003, tyre, rot=(sq, 0, 0), seg=8)
+        b.cyl((AX, y + s * .025, .088), .012, .01, rim, rot=(sq, 0, 0), seg=10)
+    b = body
+    for y in (-.108, .108): b.box((AX - .03, y, .092), (.1, .03, .035), rim, bevel=.004)
+    b.ball((-.19, 0, .026), .026, CH(), seg=18); b.cyl((-.19, 0, .046), .033, .034, K1(), seg=20); b.cyl((-.19, 0, .066), .04, .006, ST(), seg=20)
+    for x, y in ((-.215, 0), (-.165, 0)): b.cyl((x, y, .088), .005, .045, BR(), seg=8)
     b.box((-.05, 0, .16), (.14, .08, .05), K1(), bevel=.005)
     b.box((-.13, .02, .232), (.13, .09, .008), pcb, bevel=0); b.box((-.16, .0, .245), (.04, .04, .02), CH(), bevel=.002); b.box((-.1, .045, .243), (.05, .02, .016), K1(), bevel=0); b.cyl((-.09, .0, .238), .007, .006, mat('#7dffb0', emit=5), seg=8)
     for x, y in ((.0, .045), (.03, -.05)): b.box((x, y, .23), (.13, .055, .018), W1(), bevel=.003)
@@ -477,15 +564,34 @@ def clean(S, M):
     for q, c in enumerate(['#d6352a', '#f0b92a', '#2f8f5b', '#f4f2ec', '#e2662a', '#1a1b1d', '#7a4a2a', '#d6352a', '#f0b92a', '#2f8f5b', '#f4f2ec', '#8d7fb0']):
         a, e = Vector((random.uniform(-.18, -.05), random.uniform(-.06, .07), .24)), (Vector((.2, random.uniform(-.045, .045), .336)) if q < 5 else Vector((random.uniform(0, .09), random.uniform(-.08, .08), .24))); h, w = random.uniform(.09, .17) if q < 5 else random.uniform(.05, .13), random.uniform(-.07, .07)
         b.tube([tuple(a.lerp(e, t) + Vector((0, w * math.sin(math.pi * t), h * math.sin(math.pi * t) ** .8))) for t in [i / 9 for i in range(10)]], .0032, mat(c, .5), 4)
-    M.objs += b.objs
 
+PADS = 24
+def belt_at(u):
+    """Place and direction of the track at `u` (0-1) around its two end wheels; the same rule as in src/building/acts/tri.ts."""
+    half, r, top = .2, .088, .1; L = 4 * half + 2 * math.pi * r; s = (u % 1) * L
+    if s < 2 * half: return (-half + s, top - r), -math.pi / 2
+    s -= 2 * half
+    if s < math.pi * r: a = -math.pi / 2 + s / r; return (half + r * math.cos(a), top + r * math.sin(a)), a
+    s -= math.pi * r
+    if s < 2 * half: return (half - s, top + r), math.pi / 2
+    a = math.pi / 2 + (s - 2 * half) / r; return (-half + r * math.cos(a), top + r * math.sin(a)), a
+def water(M):
+    """The upper half of the water: a grid, so that waves can run through it."""
+    M.at('water', (.82, 1.3, .38), bake=False); nx, ny = 26, 8; w, d, low = 1.04, .88, -.2
+    def f(bm):
+        g = [[bm.verts.new((-w / 2 + w * i / nx, -d / 2 + d * j / ny, 0)) for i in range(nx + 1)] for j in range(ny + 1)]
+        for a, b in zip(g, g[1:]):
+            for i in range(nx): bm.faces.new((a[i], a[i + 1], b[i + 1], b[i]))
+        b = [bm.verts.new((-w / 2 + w * i / nx, -d / 2, low)) for i in range(nx + 1)]; t = [bm.verts.new((v.co.x, v.co.y, 0)) for v in g[0]]
+        for i in range(nx): bm.faces.new((b[i], b[i + 1], t[i + 1], t[i]))
+    M._bm(f, mat('#2c9a97', .04), Matrix.Translation((.82, 1.3, .38)), smooth=180)
 def tri(S, M):
     shell(S, plaster('#d9793f'), concrete('#b7aa9c'), strip=0); p = ply()
     S.poly([(-1.6, 0), (-.72, 0), (-.72, .5), (-.95, .5)], .8, p, Matrix.Translation((0, .9, 0))); S.box((-.22, 1.3, .47), (1.0, .56, .05), p)
     for x in (-.55, .1): S.box((x, 1.3, .22), (.06, .4, .44), p)
     M.at('glass', (0, 0, 0), bake=False, glass=True); M.box((.82, .84, .28), (1.1, .02, .56), mat('#dff3f0', .05)); S.box((.82, 1.76, .28), (1.1, .03, .56), W1())
     for x in (.28, 1.36): S.box((x, 1.3, .28), (.035, .95, .56), W1())
-    S.box((.82, 1.3, .2), (1.04, .88, .38), mat('#2c9a97', .04), bevel=0); S.box((.82, 1.3, .02), (1.2, 1.04, .04), p)
+    S.box((.82, 1.3, .1), (1.04, .88, .16), mat('#1f7a78', .2), bevel=0); water(M); S.box((.82, 1.3, .02), (1.2, 1.04, .04), p)
     # the four stages, numbered
     for n, (x, y, z) in enumerate(((-.84, .885, .3), (-.22, 1.012, .47), (.82, .815, .1), (1.14, 2.09, .7))): S.cyl((x, y, z), .062, .012, W1(), rot=(math.pi / 2, 0, 0), seg=28); label(S, str(n + 1), .09, K1(), (x, y - .008, z - .032))
     # pegboard, with the rosette for second place
@@ -502,7 +608,7 @@ def tri(S, M):
     for k in range(5): a = k * 2 * math.pi / 5; v = Euler((0, 0, -.4)) @ Vector((.18 * math.cos(a), -.0, .18 * math.sin(a))); M.box((1.085 + v.x, 1.985 + v.y, 1.25 + v.z), (.29, .01, .1), mat('#e9e6df', .35), rot=(.5, -a, -.4), bevel=.004)
     M.ball((1.085, 1.97, 1.25), .05, W1()); prop(S, 'caged_hanging_light', (-.35, 1.3, 2.52), scale=.95, faces=2400); S.rod((-.86, 1.3, 1.803), (.16, 1.3, 1.803), .02, glow(60), 12)
     # tracks, purple side plates, foam floats, paddles
-    M.at('bot', (-.3, 1.3, .5)); b = Group('robot'); b.size = M.size; b.node = 'bot'; b.M = M.M @ Matrix.Translation((-.3, 1.3, .5)) @ Matrix.Scale(1.55, 4)
+    M.at('bot', (-.3, 1.3, .5), bake=False, shade=[(x, .16, z, .2) for x in (-.24, .24) for z in (-.23, .23)]); b = Group('robot'); b.size = M.size; b.node = 'bot'; b.M = M.M @ Matrix.Translation((-.3, 1.3, .5)) @ Matrix.Scale(1.55, 4)
     pur, rub, foam = mat('#7c2a6b', .4), mat('#202124', .85), tmat('white_plaster_02', .4, '#fbfaf6', rough=1.1, bump=1.6)
     wood_ = lambda: mat('#b98a4e', .6); b.box((-.08, 0, .385), (.3, .2, .055), foam, bevel=.012); b.box((-.1, 0, .385), (.15, .36, .05), foam, bevel=.012)
     for y in (-.085, .085): b.box((.03, y, .2), (.3, .014, .24), pur, bevel=.004)
@@ -510,16 +616,18 @@ def tri(S, M):
     b.box((-.1, 0, .27), (.09, .13, .17), K1(), bevel=.01); b.box((.09, 0, .235), (.07, .1, .05), mat('#1c7a4c', .4), bevel=.003)
     b.tube([(-.06, -.05, .33), (.03, -.1, .4), (.13, -.1, .38), (.14, -.05, .27)], .005, mat('#d6352a', .5), 5); b.tube([(-.02, .05, .32), (.04, .08, .37), (.11, .05, .26)], .004, mat('#f0b92a', .5), 5)
     for y in (-.15, .15):
-        n = 34
-        for i in range(n): a = 2 * math.pi * i / n; b.box((.2 * (1 if math.cos(a) > 0 else -1) + .09 * math.cos(a), y, .1 + .09 * math.sin(a)), (.03, .09, .03), rub, rot=(0, -a, 0), bevel=0)
-        for z in (.014, .186):
-            for i in range(9): b.box((-.2 + i * .05, y, z), (.034, .09, .026), rub, bevel=0)
         for x in (-.2, 0, .2):
             b.cyl((x, y, .1), .062, .07, W1(), rot=(math.pi / 2, 0, 0), seg=24); s = 1 if y > 0 else -1; b.cyl((x, y + s * .036, .1), .02, .006, K1(), rot=(math.pi / 2, 0, 0), seg=12)
         b.box((-.1, y * 1.5, .17), (.22, .08, .085), foam, bevel=.012); b.rod((-.24, y * 1.55, .19), (.1, y * 1.55, .19), .007, wood_(), 8)
-    for y in (-.225, .225):
-        for k in range(6): b.box((.2 + .075 * math.cos(k * math.pi / 3), y, .1 + .075 * math.sin(k * math.pi / 3)), (.09, .05, .012), W1(), rot=(0, -k * math.pi / 3, 0), bevel=0)
     M.objs += b.objs
+    # the parts that turn have their own places: the act puts them on the robot
+    c = Group('track'); c.size = M.size; c.node = 'track'; c.M = b.M; M.at('track', (-.3, 1.3, .5), bake=False)
+    for y in (-.15, .15):
+        for i in range(PADS): (x, z), a = belt_at(i / PADS); c.box((x, y, z), (.024, .09, .04), rub, rot=(0, -a, 0), bevel=0)
+    p = Group('paddle'); p.size = M.size; p.node = 'paddle'; p.M = b.M; M.at('paddle', (-.3 + .2 * 1.55, 1.3, .5 + .1 * 1.55), bake=False)
+    for y in (-.225, .225):
+        for k in range(6): p.box((.2 + .075 * math.cos(k * math.pi / 3), y, .1 + .075 * math.sin(k * math.pi / 3)), (.09, .05, .012), W1(), rot=(0, -k * math.pi / 3, 0), bevel=0)
+    M.objs += c.objs + p.objs
 
 # ---------------------------------------------------------------- the roof, behind the sign with the name
 ROOF = (16.0, 2.6, 1.0)                     # width, height, scale; x = -8 .. 1.6 is behind the sign, right of it nothing is higher than half a metre

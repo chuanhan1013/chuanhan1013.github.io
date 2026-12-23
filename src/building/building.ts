@@ -476,7 +476,7 @@ export class Building {
     this.sky.value
       .setRGB(0.66, 0.67, 0.665)
       .lerp(new Color(0.6, 0.575, 0.545), warm)
-      .lerp(new Color(0.03, 0.028, 0.025), n);
+      .lerp(new Color(0.036, 0.0325, 0.028), n);
     this.neon.value.setRGB(1, 0.86, 0.66).multiplyScalar(n * 1.15);
     for (const slot of this.slots) {
       const { lamp, rect, room } = slot;

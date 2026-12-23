@@ -8,7 +8,9 @@
  * (recorded by Simon Dalzell, Ivy Audio) from VSCO 2 Community Edition. Sixteen notes, 350 KB; in
  * between, a note is played a little faster or slower.
  */
+import type { Contact } from '../building/acts';
 import type { ShakeEvent } from '../building/handshake';
+import { CONTACTS, type Noise, type Tone } from './contacts';
 import { Music, type Voice } from './music';
 
 const BASE = '/assets/sound/';
@@ -58,6 +60,7 @@ export class Sound {
   private motors: { gain: GainNode; pitch: AudioParam[] } | undefined;
   private lastLamp = 0;
   private lastHover = 0;
+  private readonly lastContact = new Map<Contact, number>();
   private strokes = 0;
 
   /** `rooms` from the lowest floor to the top, each floor from left to right. */
@@ -179,24 +182,38 @@ export class Sound {
     gain.connect(side).connect(to);
     return gain;
   }
-  /** Air: the camera passes a wall. */
-  private air(side: number): void {
-    if (!this.on) return;
+  private hiss({ from, to, seconds, db, swell = 0.003, delay = 0 }: Noise, pan = 0): void {
     const { context } = this;
-    const [t, length] = [context.currentTime, 0.38];
+    const t = context.currentTime + delay;
     const source = context.createBufferSource();
     source.buffer = this.noise;
     const band = context.createBiquadFilter();
     band.type = 'bandpass';
     band.Q.value = 0.9;
-    band.frequency.setValueAtTime(300, t);
-    band.frequency.exponentialRampToValueAtTime(900, t + length);
-    const gain = this.channel(-80, side * 0.4);
-    gain.gain.setValueAtTime(0.0001, t);
-    gain.gain.exponentialRampToValueAtTime(level(-22), t + length * 0.5);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + length);
-    source.connect(band).connect(gain);
-    source.start(t, Math.random() * 0.5, length);
+    band.frequency.setValueAtTime(from, t);
+    band.frequency.exponentialRampToValueAtTime(to, t + seconds);
+    // a filter for low noise lets less of it through
+    const loud = db + 10 * Math.log10(14000 / from);
+    const channel = this.channel(-80, pan);
+    channel.gain.setValueAtTime(0.0001, t);
+    channel.gain.exponentialRampToValueAtTime(level(loud), t + swell);
+    channel.gain.exponentialRampToValueAtTime(level(loud - 34), t + seconds);
+    source.connect(band).connect(channel);
+    source.start(t, Math.random() * 0.4, seconds);
+  }
+  private tone({ from, to, seconds, db }: Tone): void {
+    const { context } = this;
+    const t = context.currentTime;
+    const source = context.createOscillator();
+    source.frequency.setValueAtTime(from, t);
+    source.frequency.exponentialRampToValueAtTime(to, t + seconds);
+    const channel = this.channel(-80, 0);
+    channel.gain.setValueAtTime(0.0001, t);
+    channel.gain.exponentialRampToValueAtTime(level(db), t + 0.004);
+    channel.gain.exponentialRampToValueAtTime(level(db - 44), t + seconds);
+    source.connect(channel);
+    source.start(t);
+    source.stop(t + seconds);
   }
   private room(key: string, decibels: number, { up = 0, delay = 0 } = {}): void {
     const step = this.steps.get(key);
@@ -230,7 +247,8 @@ export class Sound {
     this.room(key, -9, { up: 2, delay: 0.08 });
   }
   walk(key: string, side: 1 | -1): void {
-    this.air(side);
+    // air: the camera passes a wall
+    if (this.on) this.hiss({ from: 300, to: 900, seconds: 0.38, db: -22, swell: 0.19 }, side * 0.4);
     this.room(key, -10, { delay: 0.12 });
   }
   leave(key: string): void {
@@ -240,6 +258,21 @@ export class Sound {
   }
   poke(key: string): void {
     this.room(key, -9, { up: 5 });
+  }
+  /** Something in a room touches something; `strength` from 0 to 1. */
+  contact(name: Contact, strength: number): void {
+    const now = performance.now();
+    if (!this.on || now - (this.lastContact.get(name) ?? -Infinity) < 45) return;
+    this.lastContact.set(name, now);
+    const softer = 16 * Math.log10(Math.min(Math.max(strength, 0.08), 1));
+    // never exactly the same twice
+    const shift = 0.95 + Math.random() * 0.1;
+    const { noise = [], tone = [], notes = [] } = CONTACTS[name];
+    for (const one of noise)
+      this.hiss({ ...one, from: one.from * shift, to: one.to * shift, db: one.db + softer });
+    for (const one of tone)
+      this.tone({ ...one, from: one.from * shift, to: one.to * shift, db: one.db + softer });
+    for (const [midi, db, delay] of notes) this.play(midi, db + softer / 2, delay);
   }
   shake(event: ShakeEvent): void {
     if (event === 'grip') {
