@@ -49,6 +49,25 @@ test.describe('on a phone', () => {
     contextOptions: { reducedMotion: 'reduce' },
   });
 
+  test('the 3D view waits while a finger moves the page', async ({ page }) => {
+    test.setTimeout(60_000);
+    await force3d(page);
+    await page.goto('/');
+    const finger = (type: 'touchstart' | 'touchend') =>
+      page.evaluate((type) => {
+        const touch = new Touch({ identifier: 1, target: document.body });
+        document.body.dispatchEvent(
+          new TouchEvent(type, { bubbles: true, touches: type === 'touchstart' ? [touch] : [] }),
+        );
+      }, type);
+    await page.locator('.building__canvas').waitFor({ state: 'attached', timeout: 30_000 });
+    await finger('touchstart');
+    await page.waitForTimeout(5000);
+    await expect(page.locator('html')).not.toHaveClass(/is-live/);
+    await finger('touchend');
+    await expect(page.locator('html')).toHaveClass(/is-live/, { timeout: 30_000 });
+  });
+
   test('nothing is left to prepare when the 3D view appears, so scrolling does not get stuck', async ({
     page,
   }) => {

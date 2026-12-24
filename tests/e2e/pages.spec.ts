@@ -197,3 +197,30 @@ for (const colorScheme of ['light', 'dark'] as const)
     await page.reload();
     expect(await night()).toBe(dark);
   });
+
+test('a browser without popovers, like Safari 16, opens and closes the answers all the same', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    delete (HTMLElement.prototype as Partial<HTMLElement>).popover;
+  });
+  await page.route(/\/(\?.*)?$|\.css$/, async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text())
+      .replace('@supports not selector(:popover-open)', '@supports (display: block)')
+      .replace(/(id="guide") popover/, '$1');
+    await route.fulfill({ response, body });
+  });
+  await page.goto('/');
+  const answers = page.locator('#guide');
+  await expect(answers).toBeHidden();
+  await page.locator('.guide__button').click();
+  await expect(answers).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(answers).toBeHidden();
+  await page.locator('.guide__button').click();
+  await answers.locator('summary').first().click();
+  await expect(answers).toBeVisible();
+  await page.mouse.click(4, 200);
+  await expect(answers).toBeHidden();
+});

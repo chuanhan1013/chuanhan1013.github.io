@@ -91,7 +91,10 @@ export interface RoomLook {
   lampTint: [number, number, number];
   /** Stands outside: no walls to shade or reflect. */
   outside?: boolean;
-  /** How many balls stand for the things that move, to darken the floor and the walls near them. */
+  /**
+   * Room for the balls that stand for the things that move, to darken the floor and the walls near them.
+   * The same number in every room, so that all rooms share one program; balls without a radius do nothing.
+   */
   balls: number;
 }
 
@@ -188,6 +191,7 @@ const FRAGMENT = /* glsl */ `
     float unhidden( vec3 n ) {
       float left = 1.0;
       for ( int i = 0; i < BALLS; i ++ ) {
+        if ( uBalls[ i ].w <= 0.0 ) continue;
         vec3 to = uBalls[ i ].xyz - vPlace;
         float far = max( dot( to, to ), 1e-4 );
         left *= 1.0 - 0.75 * max( dot( n, to ), 0.0 ) * inversesqrt( far ) * min( uBalls[ i ].w * uBalls[ i ].w / far, 1.0 );

@@ -19,12 +19,29 @@ const seen = () => {
   }
 };
 
+/** For browsers without popovers: the same buttons open the panel; a press beside it or Escape closes it. */
+function openWithoutPopover(panel: HTMLElement): void {
+  document.addEventListener('click', ({ target }) => {
+    const button = (target as Element).closest('[popovertarget="guide"]');
+    if (button) panel.classList.toggle('is-open');
+    else if (!panel.contains(target as Node) || (target as Element).closest('a'))
+      panel.classList.remove('is-open');
+    if (button) panel.dispatchEvent(new Event('toggle'));
+  });
+  document.addEventListener('keydown', ({ key }) => {
+    if (key === 'Escape') panel.classList.remove('is-open');
+  });
+}
+
 /** `busy`: a room is open, so the visitor has found the way already. */
 export function initGuide(busy: () => boolean): void {
   const guide = document.querySelector<HTMLElement>('[data-guide]');
   const greeting = document.querySelector<HTMLElement>('[data-greeting]');
   const answers = document.querySelector<HTMLElement>('[data-answers]');
-  if (!guide || !greeting || !answers || seen()) return;
+  if (!answers) return;
+  const native = 'popover' in HTMLElement.prototype;
+  if (!native) openWithoutPopover(answers);
+  if (!guide || !greeting || seen()) return;
 
   const close = new AbortController();
   const { signal } = close;
@@ -41,7 +58,12 @@ export function initGuide(busy: () => boolean): void {
   const show = () => {
     // too late: the visitor is already looking around, and meets the guide on the next visit
     const away = window.scrollY > window.innerHeight * 0.2 || document.hidden;
-    if (away || busy() || document.querySelector('dialog[open], :popover-open')) return;
+    if (
+      away ||
+      busy() ||
+      document.querySelector(native ? 'dialog[open], :popover-open' : 'dialog[open], .is-open')
+    )
+      return;
     localStorage.setItem(SEEN, '1');
     greeting.hidden = false;
     guide.classList.add('is-greeting');

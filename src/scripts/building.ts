@@ -25,15 +25,20 @@ function tooSlow(): boolean {
   }
 }
 
-function canRender(): boolean {
+/** The tests draw in software. */
+const forced = () => !!root.dataset['force3d'];
+/** A canvas for the 3D view; none where the still pictures are better. */
+function openCanvas(): WebGL2RenderingContext | null {
   const { connection } = navigator as { connection?: Connection };
-  if (connection?.saveData || /2g|3g/.test(connection?.effectiveType ?? '')) return false;
-  if (tooSlow()) return false;
-  const gl = document
-    .createElement('canvas')
-    .getContext('webgl2', { failIfMajorPerformanceCaveat: !root.dataset['force3d'] });
-  gl?.getExtension('WEBGL_lose_context')?.loseContext();
-  return !!gl;
+  if (connection?.saveData || /2g|3g/.test(connection?.effectiveType ?? '')) return null;
+  // Safari before 16.4 cannot unpack the shapes
+  if (tooSlow() || !('DecompressionStream' in window)) return null;
+  return document.createElement('canvas').getContext('webgl2', {
+    alpha: true,
+    antialias: true,
+    powerPreference: 'high-performance',
+    failIfMajorPerformanceCaveat: !forced(),
+  });
 }
 
 const chosenNight = (): string | null => {
@@ -179,12 +184,15 @@ export function initBuilding(): void {
     });
 
   const start = async () => {
-    if (!canRender()) return;
+    const context = openCanvas();
+    if (!context) return;
     const [{ Building: Scene }, { Handles: Buttons }] = await Promise.all([
       import('../building/building'),
       import('./handles'),
     ]);
     const scene = await Scene.create({
+      context,
+      checked: import.meta.env.DEV || forced(),
       section,
       facade,
       sign: section.querySelector<HTMLElement>('[data-sign]'),
