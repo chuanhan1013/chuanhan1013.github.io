@@ -90,6 +90,8 @@ export interface Assets {
   mesh: (index: number) => BufferGeometry;
   robots: Map<string, RobotModel>;
   maps: SurfaceMaps;
+  /** The most balls that any room has (see NodeSpec.shade). */
+  balls: number;
 }
 
 const BASE = '/assets/building/';
@@ -302,10 +304,13 @@ export async function loadAssets(small: boolean): Promise<Assets> {
     robots.set(name, { ...model, ...(sets ? outfits(geometry, sets) : { geometry }) });
     await idle();
   }
+  const balls = ({ nodes }: RoomSpec) =>
+    Object.values(nodes).reduce((sum, node) => sum + (node.shade?.length ?? 0), 0);
   return {
     meta,
     mesh,
     robots,
+    balls: Math.max(...Object.values(meta.rooms).map(balls)),
     maps: {
       paint,
       relief,

@@ -105,8 +105,8 @@ export class Room {
     private readonly outside = false,
   ) {
     const { maps } = assets;
-    const balls = Object.values(spec.nodes).reduce((sum, node) => sum + (node.shade?.length ?? 0), 0);
-    this.uniforms.uBalls.value = Array.from({ length: balls }, () => new Vector4());
+    const balls = outside ? 0 : assets.balls;
+    this.uniforms.uBalls.value = Array.from({ length: balls }, () => new Vector4(0, 0, 0, 0));
     const look = { ...spec, outside, balls };
     const fixed = surface('fixed', maps, look, this.uniforms);
     const moving = surface('moving', maps, look, this.uniforms);

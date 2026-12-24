@@ -24,6 +24,7 @@ import {
 } from 'three';
 import type { Act, RoomState } from './acts';
 import { loadAssets, type Assets } from './assets';
+import { Calm } from './calm';
 import { facadeMaterial, toneMapping } from './materials';
 import { ACROSS, Room, type Canvas, type Eye, type Frame, type Framing, type Rect, type Sun } from './room';
 
@@ -115,6 +116,10 @@ export interface Stage extends Rect {
 }
 
 export interface BuildingOptions {
+  /** Of a new canvas. */
+  context: WebGL2RenderingContext;
+  /** Reports mistakes in programs; that holds up the page. */
+  checked: boolean;
   section: HTMLElement;
   /** Everything that zooms with the facade. */
   facade: HTMLElement;
@@ -197,15 +202,12 @@ export class Building {
     private readonly assets: Assets,
   ) {
     this.ratio = min(window.devicePixelRatio, 2);
-    this.canvas = document.createElement('canvas');
+    this.canvas = options.context.canvas as HTMLCanvasElement;
     this.canvas.className = 'building__canvas';
     this.canvas.setAttribute('aria-hidden', 'true');
-    this.renderer = new WebGLRenderer({
-      canvas: this.canvas,
-      antialias: true,
-      alpha: true,
-      powerPreference: 'high-performance',
-    });
+    this.renderer = new WebGLRenderer({ canvas: this.canvas, context: options.context });
+    // asking a program for its mistakes waits until it is compiled
+    this.renderer.debug.checkShaderErrors = options.checked;
     this.renderer.toneMapping = toneMapping;
     this.renderer.toneMappingExposure = 1.46;
     this.renderer.shadowMap.enabled = true;
@@ -295,7 +297,8 @@ export class Building {
       this.guide = { room, slot, seat: this.body, rect: this.body };
     }
     this.layout();
-    await this.prepare();
+    const calm = new Calm();
+    await this.prepare(calm).finally(() => calm.end());
     // the graphics card went away meanwhile: the still pictures stay
     if (this.ended) throw new Error('The 3D view ended before it began');
     this.prepared = true;
@@ -305,34 +308,52 @@ export class Building {
    * Brings everything to the graphics card in small portions, while the still pictures are shown: all at
    * once it would hold up the page. The canvas cannot be seen yet (building.css).
    */
-  private async prepare(): Promise<void> {
+  private async prepare(calm: Calm): Promise<void> {
     const { renderer, guide, sun } = this;
     const { paint, relief, figure, day, lamp, envDay, envLamp } = this.assets.maps;
     for (const map of [paint, relief, figure.paint, figure.relief, day, lamp, envDay, envLamp]) {
+      await calm.wait();
       renderer.initTexture(map);
       await this.finished();
     }
     const rooms = this.slots.map(({ room, rect }) => ({ room, rect }));
     if (guide) rooms.push(guide);
-    const compiled = [renderer.compileAsync(this.scene, this.camera)];
-    for (const { room } of rooms) {
-      compiled.push(renderer.compileAsync(room.scene, room.camera));
-      await pause();
+    // one program at a time: many in a row would keep the graphics card from drawing the page
+    const known = new Set<string>();
+    const scenes = rooms.map(({ room: { scene, camera } }) => ({ scene, camera }));
+    for (const { scene, camera } of [{ scene: this.scene, camera: this.camera }, ...scenes]) {
+      const parts: Mesh[] = [];
+      scene.traverse((part) => {
+        if (part instanceof Mesh) parts.push(part);
+      });
+      for (const part of parts) {
+        const { name, defines } = part.material as ShaderMaterial;
+        const program = name + JSON.stringify(defines);
+        if (known.has(program)) continue;
+        known.add(program);
+        await calm.wait();
+        await renderer.compileAsync(part, camera, scene);
+        await this.finished();
+      }
     }
-    await Promise.all(compiled);
     // a small picture of every room, also of those further down the page, brings its shapes and shadows there
     const canvas = { w: this.size.w, h: this.size.h, ratio: renderer.getPixelRatio() };
     this.updateLight(0);
     renderer.setScissorTest(true);
     for (const { room, rect } of rooms) {
+      await calm.wait();
       const small = { x: 0, y: 0, w: rect.w / 4, h: rect.h / 4 };
       const eye = { x: small.w / 2, y: small.h / 2, z: this.eye().z / 4 };
+      // tells the shadows about the light in this room; they would get programs for a room without any first
+      renderer.compile(room.scene, room.camera);
       room.draw(renderer, canvas, { rect: small, eye, framing: ALL, at: eye.x }, sun, true);
       await this.finished();
     }
+    await calm.wait();
     this.drawFrame(canvas, this.eye(), 1, 0, -this.top);
     renderer.setScissorTest(false);
     await this.finished();
+    await calm.wait();
   }
   /** Waits until the graphics card has done its work so far, and for the next frame of the page. */
   private async finished(): Promise<void> {
