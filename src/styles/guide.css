@@ -86,6 +86,12 @@
   overflow-y: auto;
   border: 0;
 }
+/* Safari before 17 does not know popovers and would always show the panel: there scripts/guide.ts opens it. */
+@supports not selector(:popover-open) {
+  .answers:not(.is-open) {
+    display: none;
+  }
+}
 .answers h2 {
   margin-bottom: 8px;
   font-size: 20px;

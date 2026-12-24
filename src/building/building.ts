@@ -360,8 +360,14 @@ export class Building {
     const gl = this.renderer.getContext() as WebGL2RenderingContext;
     const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     gl.flush();
+    const start = performance.now();
+    // not for ever: a driver that never answers would leave the visitor with the still pictures
+    const waiting = () =>
+      fence &&
+      performance.now() - start < 2000 &&
+      gl.getSyncParameter(fence, gl.SYNC_STATUS) === gl.UNSIGNALED;
     do await new Promise((done) => requestAnimationFrame(done));
-    while (fence && !this.ended && gl.getSyncParameter(fence, gl.SYNC_STATUS) === gl.UNSIGNALED);
+    while (!this.ended && waiting());
     gl.deleteSync(fence);
   }
 

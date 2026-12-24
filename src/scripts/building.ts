@@ -31,7 +31,8 @@ const forced = () => !!root.dataset['force3d'];
 function openCanvas(): WebGL2RenderingContext | null {
   const { connection } = navigator as { connection?: Connection };
   if (connection?.saveData || /2g|3g/.test(connection?.effectiveType ?? '')) return null;
-  if (tooSlow()) return null;
+  // Safari before 16.4 cannot unpack the shapes
+  if (tooSlow() || !('DecompressionStream' in window)) return null;
   return document.createElement('canvas').getContext('webgl2', {
     alpha: true,
     antialias: true,
