@@ -1221,7 +1221,6 @@ export class Building {
           turnOf(slot),
         );
       }
-      this.fresh.clear();
       this.drawFrame(canvas, eye, s, zoom?.x ?? 0, (zoom?.y ?? 0) - this.top * s);
       if (this.guide) {
         const { room, slot, rect: seat } = this.guide;
@@ -1262,6 +1261,7 @@ export class Building {
       if (other && side) show(other, this.shift + side * (stage.w + WALL));
     }
     renderer.setScissorTest(false);
+    this.fresh.clear();
     this.pick();
   }
   private readonly wallColor = new Color('#cfd0ce');

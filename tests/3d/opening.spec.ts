@@ -148,7 +148,7 @@ test('nobody prepares the 3D view while a finger moves the page and clips play',
 });
 
 test('a room that is opened early moves, too, and touches do not keep the 3D view away', async ({ page }) => {
-  test.setTimeout(60_000);
+  test.setTimeout(90_000);
   const { touch } = await visit(page);
   await expect(page.locator('[data-room="drl"] video.is-playing')).toBeAttached();
   await page.locator('[data-room="drl"] [data-enter]').click();
@@ -166,6 +166,27 @@ test('a room that is opened early moves, too, and touches do not keep the 3D vie
     )
     .toContain('is-live');
   await expect(sheet.locator('video')).toHaveCount(0);
+
+  // the room itself lives, and so does the next one, whose 3D view came while the visitor was in here
+  const time = (key: string) =>
+    page.evaluate((wanted) => {
+      interface View {
+        slots: { room: { key: string }; live: boolean; time: number }[];
+      }
+      const { building } = window as unknown as { building?: View };
+      const slot = building?.slots.find(({ room }) => room.key === wanted);
+      return slot?.live ? slot.time : 0;
+    }, key);
+  for (const key of ['drl', 'han']) {
+    if (key === 'han') {
+      await expect(page.locator('[data-sheet="han"]')).toHaveClass(/is-live/, { timeout: 30_000 });
+      await page.keyboard.press('ArrowRight');
+      await expect(page).toHaveURL(/#han$/);
+      await page.waitForTimeout(1000);
+    }
+    const before = await time(key);
+    await expect.poll(() => time(key), { timeout: 10_000 }).toBeGreaterThan(before + 1);
+  }
 });
 
 test('a phone that plays nothing by itself keeps the pictures, and gets the 3D view', async ({
