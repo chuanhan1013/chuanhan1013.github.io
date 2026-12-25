@@ -6,10 +6,10 @@
  * the roof to look up and wave.
  */
 const SEEN = 'greeted';
-/** After the page has loaded: first the visitor sees the name, then somebody speaks. */
-const WAIT = 1600;
-/** Long enough to read the sentence twice. */
-const STAY = 8000;
+/** After the figure has come: first the visitor sees it, then it speaks. Without 3D nobody does. */
+const WAIT = 900;
+/** Long enough to read the sentence. */
+const STAY = 6000;
 
 const seen = () => {
   try {
@@ -55,6 +55,17 @@ export function initGuide(busy: () => boolean): void {
     if (greeting.matches(':hover, :focus-visible')) window.setTimeout(leave, 1000);
     else hide();
   };
+  /** On phones the greeting is above the dock: inside the lowest window there, not over a room's name. */
+  const clear = () => {
+    greeting.style.bottom = '';
+    const { bottom, height } = greeting.getBoundingClientRect();
+    if (bottom < window.innerHeight / 2) return;
+    const edges = [...document.querySelectorAll('.bay .window')]
+      .map((view) => view.getBoundingClientRect())
+      .filter((view) => view.height > height + 16 && view.top + height + 16 < bottom && view.bottom > 0)
+      .map((view) => Math.min(view.bottom - 8, bottom));
+    if (edges.length > 0) greeting.style.bottom = `${window.innerHeight - Math.max(...edges)}px`;
+  };
   const show = () => {
     // too late: the visitor is already looking around, and meets the guide on the next visit
     const away = window.scrollY > window.innerHeight * 0.2 || document.hidden;
@@ -66,6 +77,7 @@ export function initGuide(busy: () => boolean): void {
       return;
     localStorage.setItem(SEEN, '1');
     greeting.hidden = false;
+    clear();
     guide.classList.add('is-greeting');
     window.setTimeout(leave, STAY);
 
@@ -83,7 +95,10 @@ export function initGuide(busy: () => boolean): void {
     // rooms can be opened with the keyboard, too
     document.addEventListener('click', () => busy() && hide(), { signal });
   };
-  const begin = () => window.setTimeout(show, WAIT);
-  if (document.readyState === 'complete') begin();
-  else window.addEventListener('load', begin, { once: true });
+  const arrival = new MutationObserver(() => {
+    if (!guide.classList.contains('is-live')) return;
+    arrival.disconnect();
+    window.setTimeout(show, WAIT);
+  });
+  arrival.observe(guide, { attributes: true, attributeFilter: ['class'] });
 }

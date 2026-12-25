@@ -234,6 +234,27 @@ test.describe('on a phone', () => {
     expect(moments.some(({ letters }) => letters < 1)).toBe(true);
   });
 
+  test('the figure says hello when it has come, and covers no name of a room', async ({ page }) => {
+    test.setTimeout(60_000);
+    await force3d(page);
+    await page.goto('/');
+    const greeting = page.locator('[data-greeting]');
+    await expect(page.locator('html')).toHaveClass(/is-live/, { timeout: 40_000 });
+    await expect(greeting).toBeVisible({ timeout: 40_000 });
+    await expect(page.locator('[data-guide]')).toHaveClass(/is-live/);
+    const covered = await page.evaluate(() => {
+      const { top, bottom } =
+        document.querySelector('[data-greeting]')?.getBoundingClientRect() ?? new DOMRect();
+      return [...document.querySelectorAll('.bay .label__name')]
+        .filter((name) => {
+          const place = name.getBoundingClientRect();
+          return place.bottom > top && place.top < bottom;
+        })
+        .map((name) => name.textContent?.trim());
+    });
+    expect(covered).toEqual([]);
+  });
+
   test('a file that does not arrive holds up its own room only', async ({ page }) => {
     test.setTimeout(60_000);
     await force3d(page);

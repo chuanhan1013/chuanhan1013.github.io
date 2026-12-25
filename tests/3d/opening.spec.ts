@@ -147,6 +147,27 @@ test('nobody prepares the 3D view while a finger moves the page and clips play',
   await expect(page.locator('html')).toHaveClass(/is-live/, { timeout: 40_000 });
 });
 
+test('a room that is opened early moves, too, and touches do not keep the 3D view away', async ({ page }) => {
+  test.setTimeout(60_000);
+  const { touch } = await visit(page);
+  await expect(page.locator('[data-room="drl"] video.is-playing')).toBeAttached();
+  await page.locator('[data-room="drl"] [data-enter]').click();
+  const sheet = page.locator('[data-sheet="drl"]');
+  await expect(sheet.locator('video.is-playing')).toBeAttached();
+  await expect
+    .poll(
+      async () => {
+        await touch('touchStart', 620);
+        for (let i = 1; i <= 5; i++) await touch('touchMove', 620 - i * 8);
+        await touch('touchEnd', 0);
+        return sheet.getAttribute('class');
+      },
+      { timeout: 30_000, intervals: [700] },
+    )
+    .toContain('is-live');
+  await expect(sheet.locator('video')).toHaveCount(0);
+});
+
 test('a phone that plays nothing by itself keeps the pictures, and gets the 3D view', async ({
   page,
   pageErrors,
@@ -163,8 +184,8 @@ test('a phone that plays nothing by itself keeps the pictures, and gets the 3D v
   expect(pageErrors).toEqual([]);
 });
 
-test('the 3D room carries on where the clip is', async ({ page }) => {
-  test.setTimeout(60_000);
+test('every 3D room carries on where its clip is, also when the clip has begun again', async ({ page }) => {
+  test.setTimeout(90_000);
   await page.addInitScript(() => {
     const takeovers: [clip: number, room: number][] = [];
     Object.assign(window, { takeovers });
@@ -172,9 +193,10 @@ test('the 3D room carries on where the clip is', async ({ page }) => {
     const { pause } = HTMLMediaElement.prototype;
     HTMLMediaElement.prototype.pause = function () {
       const key = this.closest<HTMLElement>('.bay')?.dataset['room'];
-      const { currentTime } = this;
-      if (key)
-        requestAnimationFrame(() => {
+      const { currentTime, paused } = this;
+      if (key && !paused)
+        // when this frame is drawn
+        queueMicrotask(() => {
           interface View {
             slots: { room: { key: string }; live: boolean; time: number }[];
           }
@@ -188,9 +210,27 @@ test('the 3D room carries on where the clip is', async ({ page }) => {
   await visit(page);
   const takeovers = () =>
     page.evaluate(() => (window as unknown as { takeovers: [number, number][] }).takeovers);
-  await expect.poll(async () => (await takeovers()).length, { timeout: 40_000 }).toBeGreaterThan(1);
+  await expect.poll(async () => (await takeovers()).length, { timeout: 60_000 }).toBeGreaterThan(4);
   for (const [clip, room] of await takeovers()) {
     expect(clip).toBeGreaterThan(0);
-    expect(Math.abs(room - clip)).toBeLessThan(0.4);
+    expect(Math.abs(room - clip)).toBeLessThan(0.1);
   }
+  // and moves at its own speed, however slowly this machine draws. A frame makes up for 0.3 s at most:
+  // a device that needs longer gets the pictures back.
+  const speed = await page.evaluate(async () => {
+    const { building } = window as unknown as { building: { slots: { time: number }[] } };
+    const time = () => building.slots[0]?.time ?? 0;
+    const frame = () => new Promise<number>((done) => requestAnimationFrame(done));
+    let last = await frame();
+    const [start, before] = [last, time()];
+    let due = 0;
+    while (last - start < 6000) {
+      const now = await frame();
+      due += Math.min((now - last) / 1000, 0.3);
+      last = now;
+    }
+    return (time() - before) / due;
+  });
+  expect(speed).toBeGreaterThan(0.7);
+  expect(speed).toBeLessThan(1.3);
 });

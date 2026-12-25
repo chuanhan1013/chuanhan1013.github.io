@@ -48,7 +48,7 @@ test('every room has its own key and a still picture, every 3D room a small clip
   for (const key of keys.filter((name) => name in sets.rooms && name !== 'open')) {
     const clip = `/assets/building/clip/${key}.mp4`;
     expect(inPublic(clip), `node tools/building/clips.mjs makes ${clip}`).toBe(true);
-    expect(statSync(`public${clip}`).size, clip).toBeLessThan(70_000);
+    expect(statSync(`public${clip}`).size, clip).toBeLessThan(95_000);
   }
   const shown = rooms.flatMap((room) => room.project ?? []).sort();
   expect(shown).toEqual(projects.filter(({ data }) => !data.draft).map(({ id }) => id));

@@ -1,13 +1,17 @@
 /**
- * Moving pictures in the windows of the building (made by tools/building/clips.mjs). They are small, so
- * the robots move at once, while the 3D view still needs its time. A clip starts from the still picture
- * of its room, and the 3D room carries on where the clip is. Where 3D cannot run, the clips stay.
+ * Moving pictures in the windows of the building (made by tools/building/clips.mjs), and in a room that
+ * is opened very early. They are small, so the robots move at once, while the 3D view still needs its
+ * time. A clip starts from the still picture of its room, and the 3D room carries on where the clip is.
+ * Where 3D cannot run, the clips stay.
  *
  * A browser that plays nothing by itself, like an iPhone that saves power, keeps the still pictures.
  */
 interface Clip {
-  readonly picture: HTMLElement;
+  readonly room: string;
   readonly file: string;
+  readonly picture: HTMLElement;
+  /** In a window of the building, not in an open room. */
+  readonly outside: boolean;
   video?: HTMLVideoElement | undefined;
   seen: boolean;
   /** The 3D room has taken over. */
@@ -16,82 +20,106 @@ interface Clip {
 
 /** The fade in building.css. */
 const FADE = 400;
-/** Clips are loaded this far ahead: two screens down, half a screen up. */
-const AHEAD = '50% 0px 200%';
+/** Clips are loaded one screen ahead, and given back beyond that: phones decode only so many at a time. */
+const AHEAD = '100% 0px';
 /** They play a little before they are on the screen, so that nobody sees one start. */
 const SOON = '40% 0px';
 
+const plays = (video: HTMLVideoElement | undefined): video is HTMLVideoElement =>
+  !!video && !video.paused && video.classList.contains('is-playing');
+
 export class Clips {
-  private readonly clips = new Map<string, Clip>();
+  private readonly clips: Clip[] = [];
   private refused = false;
+  private away = false;
   private begin: () => void = () => undefined;
   /** The first clip plays, or none will. */
   readonly started = new Promise<void>((done) => (this.begin = done));
 
-  constructor(section: HTMLElement) {
+  constructor(section: HTMLElement, rooms: HTMLElement | null) {
     for (const bay of section.querySelectorAll<HTMLElement>('.bay[data-clip]')) {
-      const picture = bay.querySelector<HTMLElement>('.still');
       const { room = '', clip: file = '' } = bay.dataset;
-      if (picture) this.clips.set(room, { picture, file, seen: false, over: false });
+      const sheet = rooms?.querySelector(`[data-sheet="${room}"]`);
+      for (const [place, outside] of [
+        [bay, true],
+        [sheet, false],
+      ] as const) {
+        const picture = place?.querySelector<HTMLElement>('.still');
+        if (picture) this.clips.push({ room, file, picture, outside, seen: false, over: false });
+      }
     }
-    const watch = (change: (clip: Clip, inside: boolean) => void, rootMargin: string) => {
-      const observer = new IntersectionObserver(
-        (entries) => {
-          for (const { target, isIntersecting } of entries) {
-            const key = target.closest<HTMLElement>('.bay')?.dataset['room'] ?? '';
-            const clip = this.clips.get(key);
-            if (clip) change(clip, isIntersecting);
-          }
-        },
-        { rootMargin },
-      );
-      for (const { picture } of this.clips.values())
-        if (picture.parentElement) observer.observe(picture.parentElement);
-    };
-    watch((clip, near) => {
+    this.watch(AHEAD, (clip, near) => {
       if (near) this.load(clip);
-    }, AHEAD);
-    watch((clip, seen) => {
+      else this.unload(clip);
+    });
+    this.watch(SOON, (clip, seen) => {
       clip.seen = seen;
       if (seen) this.load(clip);
       this.sync(clip);
-    }, SOON);
+    });
+    // a phone stops them when the visitor looks at something else
+    const back = () => {
+      if (!document.hidden) this.syncAll();
+    };
+    document.addEventListener('visibilitychange', back);
+    window.addEventListener('pageshow', back);
+  }
+  private watch(rootMargin: string, change: (clip: Clip, inside: boolean) => void): void {
+    const places = new Map(this.clips.map((clip) => [clip.picture.parentElement, clip]));
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const { target, isIntersecting } of entries) {
+          const clip = places.get(target as HTMLElement);
+          if (clip) change(clip, isIntersecting);
+        }
+      },
+      { rootMargin },
+    );
+    for (const place of places.keys()) if (place) observer.observe(place);
   }
 
-  /** Whether this browser plays them. */
-  get playing(): boolean {
-    return [...this.clips.values()].some(({ video }) => video?.classList.contains('is-playing'));
+  /** A room is open: nobody sees the windows. */
+  set inside(on: boolean) {
+    this.away = on;
+    this.syncAll();
   }
-  /** Where the clip of a room is, in seconds; 0 when it shows the still picture. */
-  time(key: string): number {
-    const video = this.clips.get(key)?.video;
-    return video?.classList.contains('is-playing') ? video.currentTime : 0;
+  /** Whether something moves in the windows. */
+  get playing(): boolean {
+    return this.clips.some(({ outside, video }) => outside && plays(video));
+  }
+  /** Where the clip of a room is, in seconds, if somebody can see it. */
+  time(room: string): number | null {
+    const clip = this.clips.find((one) => one.room === room && plays(one.video) && this.visible(one));
+    return clip?.video?.currentTime ?? null;
   }
   /** The 3D room is there. */
-  end(key: string): void {
-    const clip = this.clips.get(key);
-    if (!clip) return;
-    const { picture, video } = clip;
-    clip.over = true;
-    clip.video = undefined;
-    if (!video) return;
-    video.pause();
-    // the still picture shows the robot somewhere else, and would shine through
-    picture.classList.toggle('is-covered', video.classList.contains('is-playing'));
-    setTimeout(() => {
-      this.unload(video);
-      picture.classList.remove('is-covered');
-    }, FADE);
+  end(room: string): void {
+    for (const clip of this.clips) {
+      if (clip.room !== room) continue;
+      const { picture, video } = clip;
+      clip.over = true;
+      if (!video) continue;
+      // the still picture shows the robot somewhere else, and would shine through
+      picture.classList.toggle('is-covered', video.classList.contains('is-playing'));
+      video.pause();
+      setTimeout(() => {
+        picture.classList.remove('is-covered');
+        if (clip.over) this.unload(clip);
+      }, FADE);
+    }
   }
   /** The 3D view is over. */
   resume(): void {
-    for (const clip of this.clips.values()) {
+    for (const clip of this.clips) {
       clip.over = false;
       if (clip.seen) this.load(clip);
       this.sync(clip);
     }
   }
 
+  private visible({ outside, seen }: Clip): boolean {
+    return seen && !(outside && this.away);
+  }
   private load(clip: Clip): void {
     if (clip.video || clip.over || this.refused) return;
     const video = document.createElement('video');
@@ -104,6 +132,9 @@ export class Clips {
     video.setAttribute('aria-hidden', 'true');
     video.preload = 'auto';
     video.src = clip.file;
+    // the visitor comes in through the window
+    const window_ = this.clips.find(({ room, outside }) => outside && room === clip.room);
+    if (!clip.outside && window_?.video) video.currentTime = window_.video.currentTime;
     // until then it would hide the picture, or show a button on some phones
     video.addEventListener(
       'playing',
@@ -115,26 +146,38 @@ export class Clips {
     );
     // a missing or unknown file: the picture stays
     video.addEventListener('error', this.begin, { once: true });
+    // some apps show every video over the whole screen
+    video.addEventListener('webkitbeginfullscreen', () => {
+      (video as HTMLVideoElement & { webkitExitFullscreen?: () => void }).webkitExitFullscreen?.();
+      this.refuse();
+    });
     clip.picture.after(video);
     clip.video = video;
   }
-  private unload(video: HTMLVideoElement): void {
+  private unload(clip: Clip): void {
+    const { video } = clip;
+    clip.video = undefined;
+    if (!video) return;
+    video.pause();
     video.removeAttribute('src');
     video.load(); // gives the decoder back
     video.remove();
   }
-  private sync({ video, seen }: Clip): void {
-    if (!video) return;
-    if (!seen) video.pause();
+  private refuse(): void {
+    this.refused = true;
+    this.begin();
+    for (const clip of this.clips) this.unload(clip);
+  }
+  private syncAll(): void {
+    for (const clip of this.clips) this.sync(clip);
+  }
+  private sync(clip: Clip): void {
+    const { over, video } = clip;
+    if (!video || over) return;
+    if (!this.visible(clip)) video.pause();
     else
       video.play().catch((error: unknown) => {
-        if (!(error instanceof DOMException) || error.name !== 'NotAllowedError' || this.refused) return;
-        this.refused = true;
-        this.begin();
-        for (const clip of this.clips.values()) {
-          if (clip.video) this.unload(clip.video);
-          clip.video = undefined;
-        }
+        if (error instanceof DOMException && error.name === 'NotAllowedError') this.refuse();
       });
   }
 }

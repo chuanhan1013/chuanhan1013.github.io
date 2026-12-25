@@ -17,8 +17,8 @@ const WIDTH = 640;
 /** A clip takes this many seconds, whatever fits the movement best. */
 const [SHORT, LONG] = [3, 6.5];
 /** Frames which blend into the beginning. */
-const BLEND = 5;
-const MOST_BYTES = 60_000;
+const BLEND = 3;
+const MOST_BYTES = 90_000;
 /** The door is not among the windows. */
 const WITHOUT = ['open'];
 
@@ -47,11 +47,11 @@ for (const key of keys) {
     frames.push(data);
   }
   const [first] = frames;
-  // the moment that looks most like the beginning
+  // the moment that looks most like the beginning; a long clip may jump more, because it does so less often
   let length = SHORT * FPS;
   let least = Infinity;
   for (let i = length; i < frames.length; i++) {
-    const d = difference(frames[i], first);
+    const d = difference(frames[i], first) / i;
     if (d < least) [least, length] = [d, i];
   }
   const loop = frames.slice(0, length);
@@ -78,6 +78,8 @@ for (const key of keys) {
     quality++;
   } while (statSync(file).size > MOST_BYTES && quality < 36);
   const [kb, seconds] = [Math.round(statSync(file).size / 1024), (length / FPS).toFixed(1)];
-  console.log(`${file}: ${seconds} s, ${kb} KB, quality ${quality - 1}, jump ${(least * 100).toFixed(1)} %`);
+  console.log(
+    `${file}: ${seconds} s, ${kb} KB, quality ${quality - 1}, jump ${(least * length * 100).toFixed(1)} %`,
+  );
 }
 await close();

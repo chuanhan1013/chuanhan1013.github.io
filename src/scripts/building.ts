@@ -123,12 +123,21 @@ export function initBuilding(): void {
   const track = dialog?.querySelector<HTMLElement>('[data-track]');
   let shake: ShakeButton | null = null;
   let handles: Handles | null = null;
+  const clips = reducedMotion() || saveData() ? null : new Clips(section, track ?? null);
   const rooms =
     dialog && track
       ? new Rooms(dialog, track, {
-          enter: (key) => (placeButtons(), sound?.enter(key)),
+          enter: (key) => {
+            if (clips) clips.inside = true;
+            placeButtons();
+            sound?.enter(key);
+          },
           walk: (key, side) => (placeButtons(), sound?.walk(key, side)),
-          leave: (key) => (placeButtons(), sound?.leave(key)),
+          leave: (key) => {
+            if (clips) clips.inside = false;
+            placeButtons();
+            sound?.leave(key);
+          },
           poke: (key) => sound?.poke(key),
         })
       : null;
@@ -189,13 +198,11 @@ export function initBuilding(): void {
       switchSound().catch((error: unknown) => console.warn('No sound', error));
     });
 
-  const clips = reducedMotion() || saveData() ? null : new Clips(section);
-
   const start = async () => {
     // first the page itself, then the clips, which are small, then the scene
     for (let i = 0; i < 2; i++) await new Promise((done) => requestAnimationFrame(done));
     const calm = new Calm();
-    calm.patient = () => !!clips?.playing;
+    calm.patient = () => !rooms?.current && !!clips?.playing;
     if (document.readyState !== 'complete')
       await new Promise((done) => window.addEventListener('load', done, { once: true }));
     if (clips) await Promise.race([clips.started, new Promise((done) => setTimeout(done, 1500))]);
@@ -217,7 +224,8 @@ export function initBuilding(): void {
       reducedMotion: reducedMotion(),
       small: root.clientWidth < 840,
       onWork: timing ? (name, ms) => timing.add(name, ms) : undefined,
-      clipTime: (key) => clips?.time(key) ?? 0,
+      clipTime: (key) => clips?.time(key) ?? null,
+      wanted: () => rooms?.current ?? null,
       onRoom: (key) => {
         clips?.end(key);
         timing?.add(`ROOM ${key}`);
