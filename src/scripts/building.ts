@@ -6,6 +6,7 @@
  * WebGL, or with "save data" on, the still pictures stay and the rooms open just the same.
  */
 import type { Building } from '../building/building';
+import { Calm } from '../building/calm';
 import { Clips } from './clips';
 import { initGuide } from './guide';
 import type { Handles } from './handles';
@@ -191,15 +192,17 @@ export function initBuilding(): void {
   const clips = reducedMotion() || saveData() ? null : new Clips(section);
 
   const start = async () => {
-    // first the page itself, then the scene: its code comes along with the page's own pictures
+    // first the page itself, then the clips, which are small, then the scene
     for (let i = 0; i < 2; i++) await new Promise((done) => requestAnimationFrame(done));
+    const calm = new Calm();
+    calm.patient = () => !!clips?.playing;
+    if (document.readyState !== 'complete')
+      await new Promise((done) => window.addEventListener('load', done, { once: true }));
+    if (clips) await Promise.race([clips.started, new Promise((done) => setTimeout(done, 1500))]);
+    await calm.moment();
     const context = openCanvas();
     if (!context) return;
     const code = Promise.all([import('../building/building'), import('./handles')]);
-    if (document.readyState !== 'complete')
-      await new Promise((done) => window.addEventListener('load', done, { once: true }));
-    // the clips are small, and come first
-    if (clips) await Promise.race([clips.started, new Promise((done) => setTimeout(done, 1500))]);
     const timing = new URLSearchParams(location.search).has('timing')
       ? new (await import('./timing')).Timing(context)
       : null;
@@ -207,6 +210,7 @@ export function initBuilding(): void {
     const scene = await Scene.create({
       context,
       checked: import.meta.env.DEV || forced(),
+      calm,
       section,
       facade,
       sign: section.querySelector<HTMLElement>('[data-sign]'),

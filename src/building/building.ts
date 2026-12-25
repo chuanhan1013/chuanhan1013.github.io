@@ -25,7 +25,7 @@ import {
 } from 'three';
 import type { Act, RoomState } from './acts';
 import { loadAssets, type Assets } from './assets';
-import { Calm } from './calm';
+import type { Calm } from './calm';
 import { facadeMaterial, toneMapping } from './materials';
 import { Rehearsal, type Part } from './rehearsal';
 import { ACROSS, Room, type Canvas, type Eye, type Frame, type Framing, type Rect, type Sun } from './room';
@@ -138,6 +138,8 @@ export interface BuildingOptions {
   clipTime?: (key: string) => number;
   /** A room takes over from its picture. */
   onRoom?: (key: string) => void;
+  /** Finds the moments for the preparation. */
+  calm: Calm;
   /** A room's lamp has just gone on. */
   onLamp?: (key: string) => void;
   /** A portion of the preparation is done. */
@@ -272,7 +274,7 @@ export class Building {
     if (this.ended) return;
     this.ended = true;
     this.stop();
-    this.calm.end();
+    this.options.calm.end();
     const { done } = this.entry;
     this.approach(null, 0);
     this.show(false);
@@ -318,7 +320,6 @@ export class Building {
   private readonly waiting = new Map<string, HTMLElement>();
   /** Rooms whose files are here. */
   private readonly arrived = new Set<string>();
-  private readonly calm = new Calm();
   private readonly rehearsal: Rehearsal;
   /** Drawings for the next frame that nobody should see: the frame goes over them. */
   private readonly unseen: (() => void)[] = [];
@@ -366,6 +367,8 @@ export class Building {
     }
     const canvas = { w: this.size.w, h: this.size.h, ratio: renderer.getPixelRatio() };
     await this.portion('facade', () => this.hide(() => this.drawFrame(canvas, this.eye(), 1, 0, -this.top)));
+    for (const slot of this.slots)
+      await this.portion(`${slot.room.key}: catch up`, () => (slot.time = this.catchUp(slot)));
     // the graphics card went away meanwhile: the still pictures stay
     if (this.ended) throw new Error('The 3D view ended before it began');
     this.prepared = true;
@@ -383,7 +386,7 @@ export class Building {
       // more work until that is clear.
       for (let i = 0; i < 2 || (i < 30 && this.stuck > 0 && !this.keep); i++) await nextFrame();
     }
-    this.calm.end();
+    this.options.calm.end();
     this.rehearsal.end();
   }
   /** The nearest waiting room whose files are here: a slow one does not hold up the others. */
@@ -511,7 +514,7 @@ export class Building {
   /** One portion of work, until the graphics card has done its part of it. */
   private async portion(name: string, work: () => unknown): Promise<void> {
     if (this.ended) throw new Error('The 3D view has ended');
-    const took = await this.calm.portion(async () => {
+    const took = await this.options.calm.portion(async () => {
       this.busy = Infinity;
       try {
         await work();

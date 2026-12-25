@@ -58,6 +58,10 @@ export class Clips {
     }, SOON);
   }
 
+  /** Whether this browser plays them. */
+  get playing(): boolean {
+    return [...this.clips.values()].some(({ video }) => video?.classList.contains('is-playing'));
+  }
   /** Where the clip of a room is, in seconds; 0 when it shows the still picture. */
   time(key: string): number {
     const video = this.clips.get(key)?.video;

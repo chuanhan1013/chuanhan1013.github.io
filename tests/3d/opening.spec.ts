@@ -121,6 +121,32 @@ test('whoever scrolls down at once passes moving rooms', async ({ page, pageErro
   expect(pageErrors).toEqual([]);
 });
 
+test('nobody prepares the 3D view while a finger moves the page and clips play', async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.addInitScript(() => {
+    const moving = setInterval(() => {
+      const touches = [new Touch({ identifier: 1, target: document.documentElement })];
+      document.dispatchEvent(new TouchEvent('touchmove', { bubbles: true, touches }));
+    }, 50);
+    Object.assign(window, {
+      letGo: () => {
+        clearInterval(moving);
+        document.dispatchEvent(new TouchEvent('touchend', { bubbles: true, touches: [] }));
+      },
+    });
+  });
+  const code: string[] = [];
+  page.on('request', (request) => {
+    if (/building\.json|three/.test(request.url())) code.push(request.url());
+  });
+  await visit(page);
+  await expect(page.locator('video.is-playing').first()).toBeAttached();
+  await page.waitForTimeout(3000);
+  expect(code).toEqual([]);
+  await page.evaluate(() => (window as unknown as { letGo: () => void }).letGo());
+  await expect(page.locator('html')).toHaveClass(/is-live/, { timeout: 40_000 });
+});
+
 test('a phone that plays nothing by itself keeps the pictures, and gets the 3D view', async ({
   page,
   pageErrors,
