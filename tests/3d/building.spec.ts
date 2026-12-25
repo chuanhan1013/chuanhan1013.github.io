@@ -203,6 +203,37 @@ test.describe('on a phone', () => {
     });
   });
 
+  test('the name is there at every moment of the change to 3D', async ({ page }) => {
+    test.setTimeout(60_000);
+    // with the fades, which the other tests here do without
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await force3d(page);
+    await page.addInitScript(() => {
+      const moments: { letters: number; canvas: number }[] = [];
+      Object.assign(window, { moments });
+      const look = () => {
+        const [sign, canvas] = ['.sign', '.building__canvas'].map((name) => document.querySelector(name));
+        if (sign && canvas) {
+          const alpha = /^rgba\(.*, ([\d.]+)\)$/.exec(getComputedStyle(sign).color)?.[1];
+          moments.push({
+            letters: Number(alpha ?? 1),
+            canvas: Number(getComputedStyle(canvas).opacity),
+          });
+        }
+        requestAnimationFrame(look);
+      };
+      look();
+    });
+    await page.goto('/');
+    await expect(page.locator('html')).toHaveClass(/is-live/, { timeout: 40_000 });
+    await expect(page.locator('.sign')).toHaveCSS('color', 'rgba(0, 0, 0, 0)');
+    const moments = await page.evaluate(
+      () => (window as unknown as { moments: { letters: number; canvas: number }[] }).moments,
+    );
+    expect(moments.filter(({ letters, canvas }) => letters < 1 && canvas < 1)).toEqual([]);
+    expect(moments.some(({ letters }) => letters < 1)).toBe(true);
+  });
+
   test('?timing shows how long this device takes', async ({ page }) => {
     test.setTimeout(60_000);
     await force3d(page);
