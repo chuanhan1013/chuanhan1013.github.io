@@ -95,7 +95,9 @@ export class Clips {
   /** Where the clip of a room is, in seconds, if somebody can see it. */
   time(room: string): number | null {
     const clip = this.clips.find((one) => one.room === room && plays(one.video) && this.visible(one));
-    return clip?.video?.currentTime ?? null;
+    if (!clip?.video) return null;
+    // some browsers stop a little before the end
+    return clip.video.ended ? clip.video.duration : clip.video.currentTime;
   }
   /** The 3D room waits until its clip is where the room is: the clip must not begin once more. */
   finish(room: string): void {

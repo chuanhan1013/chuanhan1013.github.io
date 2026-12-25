@@ -316,7 +316,7 @@ export class Building {
   private catchUp(life: Pick<Slot, 'room' | 'time'>): boolean {
     const { room, time } = life;
     const span = (this.options.clipTime?.(room.key) ?? time) - time;
-    if (span < -0.15) return false;
+    if (span < -0.05) return false;
     const steps = Math.ceil(span * 40);
     for (let i = 1; i <= steps; i++)
       room.act.update({
