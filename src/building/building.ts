@@ -140,6 +140,8 @@ export interface BuildingOptions {
   small: boolean;
   /** How far the clip of a room is, in seconds, if one can be seen: the room carries on from there. */
   clipTime?: (key: string) => number | null;
+  /** A room is ahead of its clip and waits for it. The clip has to stop at its end, or slow frames miss it. */
+  onWait?: (key: string) => void;
   /** The room that the visitor has opened. */
   wanted?: () => string | null;
   /** A room takes over from its picture. */
@@ -298,7 +300,10 @@ export class Building {
   private show(live: boolean): void {
     for (const slot of this.slots) {
       if (slot.live === live) continue;
-      if (live && slot !== this.inside && !this.catchUp(slot)) continue;
+      if (live && slot !== this.inside && !this.catchUp(slot)) {
+        this.options.onWait?.(slot.room.key);
+        continue;
+      }
       if (live) this.fresh.add(slot);
       slot.live = live;
       slot.element.classList.toggle('is-live', live);

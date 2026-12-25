@@ -43,8 +43,9 @@ for (const [name, width, height] of [
     await page.goto('/');
     await expect(page.locator('html')).toHaveClass(/is-live/, { timeout: 30_000 });
     await allRooms(page);
+    // a room may wait for one round of its clip, 6.5 s at most
     for (const key of roomKeys.filter((name) => name in sets))
-      await expect(page.locator(`[data-room="${key}"]`)).toHaveClass(/is-live/);
+      await expect(page.locator(`[data-room="${key}"]`)).toHaveClass(/is-live/, { timeout: 15_000 });
     await page.locator('[data-room="open"] [data-enter]').click();
     await expect(page.locator('[data-sheet="open"]').getByRole('heading', { level: 2 })).toBeInViewport();
     await page.keyboard.press('Escape');

@@ -225,6 +225,7 @@ export function initBuilding(): void {
       small: root.clientWidth < 840,
       onWork: timing ? (name, ms) => timing.add(name, ms) : undefined,
       clipTime: (key) => clips?.time(key) ?? null,
+      onWait: (key) => clips?.finish(key),
       wanted: () => rooms?.current ?? null,
       onRoom: (key) => {
         clips?.end(key);

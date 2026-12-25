@@ -29,7 +29,7 @@ const TIDY = 1000;
 const SOON = '40% 0px';
 
 const plays = (video: HTMLVideoElement | undefined): video is HTMLVideoElement =>
-  !!video && !video.paused && video.classList.contains('is-playing');
+  !!video && (!video.paused || video.ended) && video.classList.contains('is-playing');
 
 export class Clips {
   private readonly clips: Clip[] = [];
@@ -97,6 +97,10 @@ export class Clips {
     const clip = this.clips.find((one) => one.room === room && plays(one.video) && this.visible(one));
     return clip?.video?.currentTime ?? null;
   }
+  /** The 3D room waits until its clip is where the room is: the clip must not begin once more. */
+  finish(room: string): void {
+    for (const clip of this.clips) if (clip.room === room && clip.video) clip.video.loop = false;
+  }
   /** The 3D room is there. */
   end(room: string): void {
     for (const clip of this.clips) {
@@ -117,6 +121,7 @@ export class Clips {
   resume(): void {
     for (const clip of this.clips) {
       clip.over = false;
+      if (clip.video) clip.video.loop = true;
       if (clip.seen) this.load(clip);
       this.sync(clip);
     }

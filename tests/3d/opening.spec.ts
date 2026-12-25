@@ -255,3 +255,53 @@ test('every 3D room carries on where its clip is, also when the clip has begun a
   expect(speed).toBeGreaterThan(0.7);
   expect(speed).toBeLessThan(1.3);
 });
+
+test('a room takes over after one round of its clip at most, however seldom a frame is drawn', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  // from the moment in which the first rooms are there, only this test draws frames
+  await page.addInitScript(() => {
+    document.addEventListener('DOMContentLoaded', () => {
+      new MutationObserver((_, observer) => {
+        if (!document.documentElement.classList.contains('is-live')) return;
+        observer.disconnect();
+        interface View {
+          stop: () => void;
+          draw: (dt: number) => void;
+          drawUnseen: () => void;
+        }
+        const { building } = window as unknown as { building: View };
+        building.stop();
+        Object.assign(window, { drawFrame: building.draw.bind(building) });
+        building.draw = () => building.drawUnseen();
+      }).observe(document.documentElement, { attributeFilter: ['class'] });
+    });
+  });
+  await visit(page);
+  await expect(page.locator('html')).toHaveClass(/is-live/, { timeout: 40_000 });
+  const live = await page.evaluate(async () => {
+    interface View {
+      slots: { element: HTMLElement; live: boolean; time: number }[];
+      openAll: () => Promise<void>;
+    }
+    const { building, drawFrame } = window as unknown as {
+      building: View;
+      drawFrame: (dt: number) => void;
+    };
+    await building.openAll();
+    const clipOf = (element: HTMLElement) => element.querySelector<HTMLVideoElement>('video.is-playing');
+    const slot = building.slots.find((one) => !one.live && clipOf(one.element)?.paused === false);
+    const clip = slot && clipOf(slot.element);
+    if (!clip) return 'no room is waiting';
+    // the room is where its clip nearly ends, and no frame comes just then
+    slot.time = clip.duration - 0.3;
+    const start = performance.now();
+    while (!slot.live && performance.now() - start < clip.duration * 2500) {
+      if (clip.ended || clip.currentTime < slot.time - 0.4) drawFrame(0);
+      await new Promise((done) => setTimeout(done, 50));
+    }
+    return slot.live;
+  });
+  expect(live).toBe(true);
+});
