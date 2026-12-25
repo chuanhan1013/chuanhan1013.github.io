@@ -13,6 +13,7 @@ interface Clip {
   /** In a window of the building, not in an open room. */
   readonly outside: boolean;
   video?: HTMLVideoElement | undefined;
+  near: boolean;
   seen: boolean;
   /** The 3D room has taken over. */
   over: boolean;
@@ -22,6 +23,8 @@ interface Clip {
 const FADE = 400;
 /** Clips are loaded one screen ahead, and given back beyond that: phones decode only so many at a time. */
 const AHEAD = '100% 0px';
+/** Giving clips back costs a moment, so it waits until nobody has scrolled for so long, ms. */
+const TIDY = 1000;
 /** They play a little before they are on the screen, so that nobody sees one start. */
 const SOON = '40% 0px';
 
@@ -32,6 +35,7 @@ export class Clips {
   private readonly clips: Clip[] = [];
   private refused = false;
   private away = false;
+  private tidying = 0;
   private begin: () => void = () => undefined;
   /** The first clip plays, or none will. */
   readonly started = new Promise<void>((done) => (this.begin = done));
@@ -45,12 +49,13 @@ export class Clips {
         [sheet, false],
       ] as const) {
         const picture = place?.querySelector<HTMLElement>('.still');
-        if (picture) this.clips.push({ room, file, picture, outside, seen: false, over: false });
+        if (picture) this.clips.push({ room, file, picture, outside, near: false, seen: false, over: false });
       }
     }
     this.watch(AHEAD, (clip, near) => {
+      clip.near = near;
       if (near) this.load(clip);
-      else this.unload(clip);
+      this.tidyLater();
     });
     this.watch(SOON, (clip, seen) => {
       clip.seen = seen;
@@ -117,6 +122,12 @@ export class Clips {
     }
   }
 
+  private tidyLater(): void {
+    clearTimeout(this.tidying);
+    this.tidying = window.setTimeout(() => {
+      for (const clip of this.clips) if (!clip.near) this.unload(clip);
+    }, TIDY);
+  }
   private visible({ outside, seen }: Clip): boolean {
     return seen && !(outside && this.away);
   }
