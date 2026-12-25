@@ -10,6 +10,7 @@ robots.py ─────────▶ robots.glb ─────────�
 motions.py ────────▶ motions.json ──────────┤                                      │
 figure/*.py ───────▶ figure.pkl, fig/*.png ─┘                                      │
                                               public/assets/building/still/*.webp ◀─ stills.mjs
+                                              public/assets/building/clip/*.mp4 ◀─── clips.mjs
 ```
 
 | File                                                          | What it does                                                                                                                    |
@@ -24,6 +25,8 @@ figure/*.py ───────▶ figure.pkl, fig/*.png ─┘               
 | `figure/`                                                     | The owner's toy figure and its movements, see below                                                                             |
 | `assemble.py`, `encode.mjs`, `owners.mjs`                     | Packs textures and light into a few small files, and the shapes into one file per room and robot, so that rooms load one by one |
 | `stills.mjs`                                                  | Takes the still pictures from the real page                                                                                     |
+| `clips.mjs`                                                   | Films every room on the real page, a few seconds each. The clips move in the windows until the 3D view is there                 |
+| `rooms.mjs`                                                   | What these two share                                                                                                            |
 | `card.mjs`                                                    | Takes the picture for shared links (LinkedIn, Slack) from the real page                                                         |
 
 ## Once
@@ -44,6 +47,7 @@ py bake.py astar 48 4                                     # samples, processor t
 py assemble.py ../../public/assets/building
 cd ../.. && npm run dev                                   # and in a second terminal:
 node tools/building/stills.mjs http://localhost:4321 astar
+node tools/building/clips.mjs http://localhost:4321 astar  # needs ffmpeg; about two minutes a room
 node tools/building/card.mjs http://localhost:4321     # the picture for shared links
 ```
 
@@ -56,7 +60,7 @@ Sizes, texts, order and which part of a room a narrow window shows are in `src/d
 2. For 3D: write `def myroom(S, M)` in `sets.py` and add it to `FLOORS`, `SIZE` and `FN`. `S` holds what never moves, `M` what moves
    (`M.at('name', pivot)` starts a moving part, `robot(M, 'g1', pose, place, turn, scale)` places a robot).
    Widths of a floor add up to 18 m, rooms of one floor share a height. There is space for 16 rooms.
-3. Add the key to `FLOORS` in `assemble.py`, then bake, assemble and take the still as above.
+3. Add the key to `FLOORS` in `assemble.py`, then bake, assemble, take the still and film the clip as above.
 4. If something should move or react, add a function with the same key in `src/building/acts/`.
 
 ## The figure

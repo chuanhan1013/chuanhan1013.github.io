@@ -6,6 +6,7 @@
  * WebGL, or with "save data" on, the still pictures stay and the rooms open just the same.
  */
 import type { Building } from '../building/building';
+import { Clips } from './clips';
 import { initGuide } from './guide';
 import type { Handles } from './handles';
 import { reducedMotion, Rooms } from './rooms';
@@ -27,10 +28,14 @@ function tooSlow(): boolean {
 
 /** The tests draw in software. */
 const forced = () => !!root.dataset['force3d'];
-/** A canvas for the 3D view; none where the still pictures are better. */
-function openCanvas(): WebGL2RenderingContext | null {
+/** The visitor pays for data, or waits for it. */
+function saveData(): boolean {
   const { connection } = navigator as { connection?: Connection };
-  if (connection?.saveData || /2g|3g/.test(connection?.effectiveType ?? '')) return null;
+  return !!connection?.saveData || /2g|3g/.test(connection?.effectiveType ?? '');
+}
+/** A canvas for the 3D view; none where the pictures are better. */
+function openCanvas(): WebGL2RenderingContext | null {
+  if (saveData()) return null;
   // Safari before 16.4 cannot unpack the shapes
   if (tooSlow() || !('DecompressionStream' in window)) return null;
   return document.createElement('canvas').getContext('webgl2', {
@@ -183,6 +188,8 @@ export function initBuilding(): void {
       switchSound().catch((error: unknown) => console.warn('No sound', error));
     });
 
+  const clips = reducedMotion() || saveData() ? null : new Clips(section);
+
   const start = async () => {
     // first the page itself, then the scene: its code comes along with the page's own pictures
     for (let i = 0; i < 2; i++) await new Promise((done) => requestAnimationFrame(done));
@@ -191,6 +198,8 @@ export function initBuilding(): void {
     const code = Promise.all([import('../building/building'), import('./handles')]);
     if (document.readyState !== 'complete')
       await new Promise((done) => window.addEventListener('load', done, { once: true }));
+    // the clips are small, and come first
+    if (clips) await Promise.race([clips.started, new Promise((done) => setTimeout(done, 1500))]);
     const timing = new URLSearchParams(location.search).has('timing')
       ? new (await import('./timing')).Timing(context)
       : null;
@@ -204,7 +213,9 @@ export function initBuilding(): void {
       reducedMotion: reducedMotion(),
       small: root.clientWidth < 840,
       onWork: timing ? (name, ms) => timing.add(name, ms) : undefined,
+      clipTime: (key) => clips?.time(key) ?? 0,
       onRoom: (key) => {
+        clips?.end(key);
         timing?.add(`ROOM ${key}`);
         rooms?.ready(key);
         if (key === DOOR && building)
@@ -218,6 +229,7 @@ export function initBuilding(): void {
       onLamp: (key) => sound?.lamp(key),
       onEnd: (reason) => {
         root.classList.remove('is-live');
+        clips?.resume();
         building = null;
         shake?.unmount();
         shake = null;

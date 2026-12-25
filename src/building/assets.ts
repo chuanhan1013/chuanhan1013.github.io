@@ -226,8 +226,10 @@ function cleanEdges(picture: Uint8ClampedArray, size: number): void {
       recolor(at(last - i, n), at(last - EDGE, n));
     }
 }
+/** A file that does not come within this time counts as missing. */
+const PATIENCE = 45_000;
 const get = async (file: string): Promise<Response> => {
-  const response = await fetch(address(file));
+  const response = await fetch(address(file), { signal: AbortSignal.timeout(PATIENCE) });
   if (!response.ok) throw new Error(`${file}: ${response.status}`);
   return response;
 };
@@ -289,12 +291,15 @@ async function expose(texture: Texture, file: string): Promise<Texture> {
   texture.needsUpdate = true;
   return texture;
 }
-/** Runs something once per name, however often it is asked for. */
+/** Runs something once per name, however often it is asked for; again only if it failed. */
 function once<T>(work: (name: string) => Promise<T>): (name: string) => Promise<T> {
   const known = new Map<string, Promise<T>>();
   return (name) => {
-    const promise = known.get(name) ?? work(name);
-    known.set(name, promise);
+    let promise = known.get(name);
+    if (!promise) {
+      known.set(name, (promise = work(name)));
+      promise.catch(() => known.delete(name));
+    }
     return promise;
   };
 }

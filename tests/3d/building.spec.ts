@@ -234,6 +234,15 @@ test.describe('on a phone', () => {
     expect(moments.some(({ letters }) => letters < 1)).toBe(true);
   });
 
+  test('a file that does not arrive holds up its own room only', async ({ page }) => {
+    test.setTimeout(60_000);
+    await force3d(page);
+    await page.route(/shapes-(drl|figure)\.bin/, () => undefined);
+    await page.goto('/');
+    await expect.poll(() => page.locator('.bay.is-live').count(), { timeout: 40_000 }).toBeGreaterThan(3);
+    await expect(page.locator('[data-room="drl"]')).not.toHaveClass(/is-live/);
+  });
+
   test('?timing shows how long this device takes', async ({ page }) => {
     test.setTimeout(60_000);
     await force3d(page);

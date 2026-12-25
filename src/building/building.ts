@@ -104,6 +104,8 @@ interface Slot {
   lamp: { on: boolean; seen: boolean };
   /** It has taken over from the still picture. */
   live: boolean;
+  /** Seconds of its life so far. */
+  time: number;
 }
 /** A camera of its own for a room, in metres. */
 export interface View {
@@ -132,7 +134,9 @@ export interface BuildingOptions {
   reducedMotion: boolean;
   /** Fewer pixels and smaller textures. */
   small: boolean;
-  /** A room takes over from its still picture. */
+  /** How far the clip in the window of a room is, in seconds: the room carries on from there. */
+  clipTime?: (key: string) => number;
+  /** A room takes over from its picture. */
   onRoom?: (key: string) => void;
   /** A room's lamp has just gone on. */
   onLamp?: (key: string) => void;
@@ -149,6 +153,8 @@ export class Building {
   /** The figure beside the name, and where it sits (section pixels). */
   private guide: { room: Room; slot: HTMLElement; rect: Rect } | undefined;
   private seat: Rect | undefined;
+  /** What it sits on; that would puzzle everybody without the figure. */
+  private bench: Mesh[] = [];
 
   private readonly scene = new Scene();
   private readonly camera = new PerspectiveCamera();
@@ -208,7 +214,12 @@ export class Building {
     const assets = await loadAssets(options.small);
     options.onWork?.('list of shapes', performance.now() - start);
     const building = new Building(options, assets);
-    await building.open();
+    try {
+      await building.open();
+    } catch (error) {
+      building.end('lost');
+      throw error;
+    }
     return building;
   }
 
@@ -277,6 +288,7 @@ export class Building {
   private show(live: boolean): void {
     for (const slot of this.slots) {
       if (slot.live === live) continue;
+      if (live) slot.time = this.catchUp(slot);
       slot.live = live;
       slot.element.classList.toggle('is-live', live);
       if (live) this.options.onRoom?.(slot.room.key);
@@ -284,10 +296,28 @@ export class Building {
     this.guide?.slot.closest('[data-guide]')?.classList.toggle('is-live', live);
   }
 
+  /** Lets a room live until it looks like the clip in its window. */
+  private catchUp({ room, time }: Pick<Slot, 'room' | 'time'>): number {
+    const span = (this.options.clipTime?.(room.key) ?? 0) - time;
+    const steps = Math.ceil(span * 40);
+    for (let i = 1; i <= steps; i++)
+      room.act.update({
+        t: time + (span * i) / steps,
+        dt: span / steps,
+        hover: false,
+        inside: false,
+        pointer: () => null,
+        floor: () => null,
+      });
+    return max(time, time + span);
+  }
+
   // ---------------------------------------------------------------- opening
 
   /** Rooms that still show their picture, with their place on the page; `guide` is the figure on the roof. */
   private readonly waiting = new Map<string, HTMLElement>();
+  /** Rooms whose files are here. */
+  private readonly arrived = new Set<string>();
   private readonly calm = new Calm();
   private readonly rehearsal: Rehearsal;
   /** Drawings for the next frame that nobody should see: the frame goes over them. */
@@ -331,7 +361,7 @@ export class Building {
     this.updateLight(0);
     // the visitor may have moved on in the meantime
     for (let i = 0; i < count; i++) {
-      const [key] = this.nearest();
+      const key = await this.next();
       if (key) await this.tryRoom(key);
     }
     const canvas = { w: this.size.w, h: this.size.h, ratio: renderer.getPixelRatio() };
@@ -346,10 +376,8 @@ export class Building {
   }
   private async openOthers(): Promise<void> {
     while (!this.ended) {
-      const [key, ...next] = this.nearest().slice(0, AHEAD);
+      const key = await this.next();
       if (!key) break;
-      // a missing file is noticed when its room is opened
-      for (const name of next) this.assets.load(name).catch(() => undefined);
       await this.tryRoom(key);
       // Ordinary frames, which also tell whether this machine is fast enough: one that has trouble gets no
       // more work until that is clear.
@@ -357,6 +385,23 @@ export class Building {
     }
     this.calm.end();
     this.rehearsal.end();
+  }
+  /** The nearest waiting room whose files are here: a slow one does not hold up the others. */
+  private async next(): Promise<string | undefined> {
+    const near = this.nearest().slice(0, AHEAD);
+    if (near.length === 0) return undefined;
+    const files = near.map((key) =>
+      this.assets.load(key).then(
+        () => this.arrived.add(key),
+        (error: unknown) => {
+          console.warn(`The room "${key}" keeps its picture`, error);
+          this.waiting.delete(key);
+        },
+      ),
+    );
+    for (const key of near) if (this.arrived.has(key)) return key;
+    await Promise.race(files);
+    return this.next();
   }
   private async tryRoom(key: string): Promise<void> {
     try {
@@ -396,6 +441,8 @@ export class Building {
     const [room] = made;
     if (!room) return;
     const view = element.querySelector<HTMLElement>('[data-window]') ?? element;
+    let time = 0;
+    await this.portion(`${key}: catch up`, () => (time = this.catchUp({ room, time })));
     // a small picture of the room brings everything there
     await this.portion(`${key}: draw`, () =>
       this.hide(() => {
@@ -409,8 +456,10 @@ export class Building {
       }),
     );
     if (this.ended) return;
-    if (outside) this.guide = { room, slot: element, rect: this.body };
-    else
+    if (outside) {
+      this.guide = { room, slot: element, rect: this.body };
+      for (const part of this.bench) part.visible = true;
+    } else
       this.slots.push({
         room,
         element,
@@ -424,6 +473,7 @@ export class Building {
         },
         lamp: { on: false, seen: false },
         live: false,
+        time,
       });
     this.measured((read) => this.place(read));
     const slot = this.slot(key);
@@ -661,8 +711,11 @@ export class Building {
     const level = seat ? seat.y + seat.h : 0;
     if (!seat || level > base - cap * 0.9 || seat.x < rect.x) return;
     const [x, w] = [seat.x - 4, min(seat.w + 8, rect.x + rect.w - seat.x + 4)];
-    this.slab(x, level, w, BOARD, -18, 9, this.posts);
-    for (const post of [x + 5, x + w - 5 - t]) rod(post, level + BOARD, 0, roof - level - BOARD);
+    this.bench = [
+      this.slab(x, level, w, BOARD, -18, 9, this.posts),
+      ...[x + 5, x + w - 5 - t].map((post) => rod(post, level + BOARD, 0, roof - level - BOARD)),
+    ];
+    for (const part of this.bench) part.visible = !!this.guide;
   }
 
   private viewport(): Rect {
@@ -1102,9 +1155,11 @@ export class Building {
     const indoors = new Set(e > 0.5 && this.entry.to > 0.5 ? [inside, other] : []);
     const update = (slot: Slot, seconds: number) => {
       const chosen = slot === this.hovered || slot === inside;
+      const dt = chosen ? seconds : seconds * 2;
+      slot.time += dt;
       slot.room.act.update({
-        t: this.clock,
-        dt: chosen ? seconds : seconds * 2,
+        t: slot.time,
+        dt,
         hover: chosen,
         inside: slot === inside,
         indoors: indoors.has(slot),

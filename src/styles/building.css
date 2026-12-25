@@ -123,10 +123,13 @@
     text-shadow 0.32s;
 }
 .is-live .sign::after,
-.is-live .parapet,
-.is-live .body__wall {
+.is-live .parapet {
   opacity: 0;
   transition: opacity 0.32s;
+}
+/* at once: it would shine through the pictures while they fade */
+.is-live .body__wall {
+  visibility: hidden;
 }
 .parapet {
   position: relative;

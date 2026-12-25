@@ -3,7 +3,8 @@
 Personal robotics and embodied AI portfolio for Chuan-Han Li — <https://chuanhan1013.github.io>.
 
 The home page is a building in section: every room is a project, a job or an award. It is plain HTML
-with still pictures; where WebGL is available, the same rooms are drawn live in 3D behind it.
+with still pictures; short clips move in the windows at once, and where WebGL is available, the same
+rooms are then drawn live in 3D behind it.
 
 Built with [Astro](https://astro.build) as a fully static site: no client framework, small TypeScript
 modules, [three.js](https://threejs.org) for the rooms, and all content kept in typed data files.
@@ -57,7 +58,8 @@ schema in `src/data/schemas.ts`, and the body is the write-up on `/projects/<slu
 - **Add a room.** Add one entry to a floor in `src/data/building.ts`, with the `project` it is about,
   and a picture `public/assets/building/still/<key>.webp` that shows exactly the front opening of the
   room, wall to wall and floor to ceiling. The page, the Directory, the room view and the small house in
-  the dock follow from that entry. Rooms without a 3D set of the same key keep their picture.
+  the dock follow from that entry. Rooms without a 3D set of the same key keep their picture,
+  or play `clip/<key>.mp4` if there is one (under 60 KB, beginning with the picture).
 - **Change the availability dates.** They are in `src/data/site.ts`, and in one answer in
   `src/data/guide.ts`.
 - **Change the CV.** Edit `src/data/cv.ts`, then `npm run build && npm run cv:pdf`. The script fails if
