@@ -22,7 +22,7 @@ figure/*.py ───────▶ figure.pkl, fig/*.png ─┘               
 | `robots.py`, `motions.py`                                     | Robot models with their joints, and joint paths solved with MuJoCo                                                              |
 | `humanoid.py`                                                 | The humanoid's two tasks: footsteps, balance, arm and fingers, from the table to the area on the floor and back                 |
 | `figure/`                                                     | The owner's toy figure and its movements, see below                                                                             |
-| `assemble.py`, `encode.mjs`                                   | Packs all rooms, textures and light into a few small files                                                                      |
+| `assemble.py`, `encode.mjs`, `owners.mjs`                     | Packs textures and light into a few small files, and the shapes into one file per room and robot, so that rooms load one by one |
 | `stills.mjs`                                                  | Takes the still pictures from the real page                                                                                     |
 | `card.mjs`                                                    | Takes the picture for shared links (LinkedIn, Slack) from the real page                                                         |
 

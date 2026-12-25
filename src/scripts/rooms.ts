@@ -78,6 +78,18 @@ export class Rooms {
     this.follow();
   }
 
+  /** One more room is ready; it takes over from its still picture, also in the middle of a visit. */
+  ready(key: string): void {
+    const i = this.order.indexOf(key);
+    const sheet = this.sheets[i];
+    if (!sheet || !this.live || sheet.classList.contains('is-live')) return;
+    sheet.classList.add('is-live');
+    if (!this.current || i !== this.shown) return;
+    this.live.approach(key, 1, this.stage());
+    this.dress();
+    this.follow();
+  }
+
   // ---------------------------------------------------------------- open, move, leave
 
   /** Opens a room. `jump`: without a flight, for links from other pages. */

@@ -78,6 +78,9 @@ schema in `src/data/schemas.ts`, and the body is the write-up on `/projects/<slu
 - **Add a category.** Add a key to `src/data/categories.ts`; it is the line above a project's title.
 - **Add a technology logo.** Chips accept any icon registered in `src/lib/icons.ts` and
   `src/lib/icon-names.ts`. Logos come from the pinned [`devicon`](https://devicon.dev) package.
+- **See why the 3D view is slow on a device.** Open the site there with `/?timing` at the end of the
+  address: it lists on the page when every room was ready and how long each step took. The rooms in
+  sight load first, the others one by one, nearest first (`src/building/building.ts`, "opening").
 - **Change colours, type or motion.** Edit the design tokens in `src/styles/tokens.css`. All motion
   lives in `src/styles/motion.css` and respects `prefers-reduced-motion`.
 

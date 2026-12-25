@@ -39,6 +39,7 @@ await page.addInitScript(() => {
 });
 await page.goto(base);
 await page.waitForFunction(() => window.building, null, { timeout: 60_000 });
+await page.evaluate(() => window.building.openAll());
 const rooms = await page.evaluate(() => window.building.slots.map(({ room }) => room.key));
 for (const key of rooms) {
   if (only.length > 0 && !only.includes(key)) continue;

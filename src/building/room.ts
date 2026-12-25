@@ -74,17 +74,19 @@ const DEPTH = 2.6;
  */
 export const ACROSS = new Vector3(0.45, 1, 0).normalize();
 
+export const roomUniforms = (balls: number): RoomUniforms => ({
+  uDay: { value: new Color(1, 1, 1) },
+  uLamp: { value: 0.3 },
+  uGlow: { value: 0.7 },
+  uWindow: { value: new Vector4(-9, -9, 9, 9) },
+  uBalls: { value: Array.from({ length: balls }, () => new Vector4(0, 0, 0, 0)) },
+});
+
 export class Room {
   readonly scene = new Scene();
   readonly camera = new PerspectiveCamera();
   readonly act: Act;
-  readonly uniforms: RoomUniforms = {
-    uDay: { value: new Color(1, 1, 1) },
-    uLamp: { value: 0.3 },
-    uGlow: { value: 0.7 },
-    uWindow: { value: new Vector4(-9, -9, 9, 9) },
-    uBalls: { value: [] },
-  };
+  readonly uniforms: RoomUniforms;
   /** The same balls as they sit on the things that move. */
   private readonly balls: { on: Object3D; at: Vector3; r: number }[] = [];
   private readonly sun = new DirectionalLight(0xffffff, 7);
@@ -106,7 +108,7 @@ export class Room {
   ) {
     const { maps } = assets;
     const balls = outside ? 0 : assets.balls;
-    this.uniforms.uBalls.value = Array.from({ length: balls }, () => new Vector4(0, 0, 0, 0));
+    this.uniforms = roomUniforms(balls);
     const look = { ...spec, outside, balls };
     const fixed = surface('fixed', maps, look, this.uniforms);
     const moving = surface('moving', maps, look, this.uniforms);

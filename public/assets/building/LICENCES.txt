@@ -1,6 +1,6 @@
 Robot models on this site are simplified from MuJoCo Menagerie (https://github.com/google-deepmind/mujoco_menagerie).
 Furniture and materials: Poly Haven (https://polyhaven.com), CC0.
-The figure (figure-*.webp and its shape in building.bin) is a likeness of the site's owner, made for this site. Not for reuse.
+The figure (figure-*.webp and its shape in shapes-figure.bin) is a likeness of the site's owner, made for this site. Not for reuse.
 
 
 ======== unitree_g1 ========

@@ -1,5 +1,15 @@
 /** A robot, or a figure, as one skinned mesh: one bone per moving body, driven by joint angles. */
-import { Bone, Group, Matrix4, Quaternion, Skeleton, SkinnedMesh, Vector3, type Material } from 'three';
+import {
+  Bone,
+  Group,
+  Matrix4,
+  Quaternion,
+  Skeleton,
+  SkinnedMesh,
+  Sphere,
+  Vector3,
+  type Material,
+} from 'three';
 import type { RobotModel } from './assets';
 
 export class Robot extends Group {
@@ -30,6 +40,8 @@ export class Robot extends Group {
     );
     this.skin.bind(new Skeleton(this.bones, inverses), new Matrix4());
     this.skin.frustumCulled = false;
+    // never used, but three.js would bend every point of the skin to find it
+    this.skin.boundingSphere = new Sphere();
     this.skin.castShadow = true;
     this.skin.receiveShadow = true;
     this.add(this.skin);

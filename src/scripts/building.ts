@@ -184,12 +184,17 @@ export function initBuilding(): void {
     });
 
   const start = async () => {
+    // first the page itself, then the scene: its code comes along with the page's own pictures
+    for (let i = 0; i < 2; i++) await new Promise((done) => requestAnimationFrame(done));
     const context = openCanvas();
     if (!context) return;
-    const [{ Building: Scene }, { Handles: Buttons }] = await Promise.all([
-      import('../building/building'),
-      import('./handles'),
-    ]);
+    const code = Promise.all([import('../building/building'), import('./handles')]);
+    if (document.readyState !== 'complete')
+      await new Promise((done) => window.addEventListener('load', done, { once: true }));
+    const timing = new URLSearchParams(location.search).has('timing')
+      ? new (await import('./timing')).Timing(context)
+      : null;
+    const [{ Building: Scene }, { Handles: Buttons }] = await code;
     const scene = await Scene.create({
       context,
       checked: import.meta.env.DEV || forced(),
@@ -198,6 +203,18 @@ export function initBuilding(): void {
       sign: section.querySelector<HTMLElement>('[data-sign]'),
       reducedMotion: reducedMotion(),
       small: root.clientWidth < 840,
+      onWork: timing ? (name, ms) => timing.add(name, ms) : undefined,
+      onRoom: (key) => {
+        timing?.add(`ROOM ${key}`);
+        rooms?.ready(key);
+        if (key === DOOR && building)
+          shake = new ShakeButton(
+            building,
+            (event) => sound?.shake(event),
+            (effort) => sound?.motor(effort),
+          );
+        if (key === DOOR || key === rooms?.current) placeButtons();
+      },
       onLamp: (key) => sound?.lamp(key),
       onEnd: (reason) => {
         root.classList.remove('is-live');
@@ -277,22 +294,14 @@ export function initBuilding(): void {
 
     root.classList.add('is-live');
     if (rooms) rooms.building = scene;
-    shake = new ShakeButton(
-      scene,
-      (event) => sound?.shake(event),
-      (effort) => sound?.motor(effort),
-    );
     handles = new Buttons(scene, (name, strength) => sound?.contact(name, strength));
     placeButtons();
     (window as { building?: Building }).building = scene;
+    void scene.openAll();
   };
-  const begin = () =>
-    void start().catch((error: unknown) => {
-      // the still pictures stay
-      root.classList.remove('is-live');
-      console.warn('The 3D view could not start', error);
-    });
-  // first the page itself, then the scene
-  if (document.readyState === 'complete') begin();
-  else window.addEventListener('load', begin, { once: true });
+  void start().catch((error: unknown) => {
+    // the still pictures stay
+    root.classList.remove('is-live');
+    console.warn('The 3D view could not start', error);
+  });
 }
