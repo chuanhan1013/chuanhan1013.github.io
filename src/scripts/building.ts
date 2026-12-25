@@ -6,6 +6,8 @@
  * WebGL, or with "save data" on, the still pictures stay and the rooms open just the same.
  */
 import type { Building } from '../building/building';
+import { Calm } from '../building/calm';
+import { Clips } from './clips';
 import { initGuide } from './guide';
 import type { Handles } from './handles';
 import { reducedMotion, Rooms } from './rooms';
@@ -27,10 +29,14 @@ function tooSlow(): boolean {
 
 /** The tests draw in software. */
 const forced = () => !!root.dataset['force3d'];
-/** A canvas for the 3D view; none where the still pictures are better. */
-function openCanvas(): WebGL2RenderingContext | null {
+/** The visitor pays for data, or waits for it. */
+function saveData(): boolean {
   const { connection } = navigator as { connection?: Connection };
-  if (connection?.saveData || /2g|3g/.test(connection?.effectiveType ?? '')) return null;
+  return !!connection?.saveData || /2g|3g/.test(connection?.effectiveType ?? '');
+}
+/** A canvas for the 3D view; none where the pictures are better. */
+function openCanvas(): WebGL2RenderingContext | null {
+  if (saveData()) return null;
   // Safari before 16.4 cannot unpack the shapes
   if (tooSlow() || !('DecompressionStream' in window)) return null;
   return document.createElement('canvas').getContext('webgl2', {
@@ -117,12 +123,21 @@ export function initBuilding(): void {
   const track = dialog?.querySelector<HTMLElement>('[data-track]');
   let shake: ShakeButton | null = null;
   let handles: Handles | null = null;
+  const clips = reducedMotion() || saveData() ? null : new Clips(section, track ?? null);
   const rooms =
     dialog && track
       ? new Rooms(dialog, track, {
-          enter: (key) => (placeButtons(), sound?.enter(key)),
+          enter: (key) => {
+            if (clips) clips.inside = true;
+            placeButtons();
+            sound?.enter(key);
+          },
           walk: (key, side) => (placeButtons(), sound?.walk(key, side)),
-          leave: (key) => (placeButtons(), sound?.leave(key)),
+          leave: (key) => {
+            if (clips) clips.inside = false;
+            placeButtons();
+            sound?.leave(key);
+          },
           poke: (key) => sound?.poke(key),
         })
       : null;
@@ -184,23 +199,50 @@ export function initBuilding(): void {
     });
 
   const start = async () => {
+    // first the page itself, then the clips, which are small, then the scene
+    for (let i = 0; i < 2; i++) await new Promise((done) => requestAnimationFrame(done));
+    const calm = new Calm();
+    calm.patient = () => !rooms?.current && !!clips?.playing;
+    if (document.readyState !== 'complete')
+      await new Promise((done) => window.addEventListener('load', done, { once: true }));
+    if (clips) await Promise.race([clips.started, new Promise((done) => setTimeout(done, 1500))]);
+    await calm.moment();
     const context = openCanvas();
     if (!context) return;
-    const [{ Building: Scene }, { Handles: Buttons }] = await Promise.all([
-      import('../building/building'),
-      import('./handles'),
-    ]);
+    const code = Promise.all([import('../building/building'), import('./handles')]);
+    const timing = new URLSearchParams(location.search).has('timing')
+      ? new (await import('./timing')).Timing(context)
+      : null;
+    const [{ Building: Scene }, { Handles: Buttons }] = await code;
     const scene = await Scene.create({
       context,
       checked: import.meta.env.DEV || forced(),
+      calm,
       section,
       facade,
       sign: section.querySelector<HTMLElement>('[data-sign]'),
       reducedMotion: reducedMotion(),
       small: root.clientWidth < 840,
+      onWork: timing ? (name, ms) => timing.add(name, ms) : undefined,
+      clipTime: (key) => clips?.time(key) ?? null,
+      onWait: (key) => clips?.finish(key),
+      wanted: () => rooms?.current ?? null,
+      onRoom: (key) => {
+        clips?.end(key);
+        timing?.add(`ROOM ${key}`);
+        rooms?.ready(key);
+        if (key === DOOR && building)
+          shake = new ShakeButton(
+            building,
+            (event) => sound?.shake(event),
+            (effort) => sound?.motor(effort),
+          );
+        if (key === DOOR || key === rooms?.current) placeButtons();
+      },
       onLamp: (key) => sound?.lamp(key),
       onEnd: (reason) => {
         root.classList.remove('is-live');
+        clips?.resume();
         building = null;
         shake?.unmount();
         shake = null;
@@ -277,22 +319,14 @@ export function initBuilding(): void {
 
     root.classList.add('is-live');
     if (rooms) rooms.building = scene;
-    shake = new ShakeButton(
-      scene,
-      (event) => sound?.shake(event),
-      (effort) => sound?.motor(effort),
-    );
     handles = new Buttons(scene, (name, strength) => sound?.contact(name, strength));
     placeButtons();
     (window as { building?: Building }).building = scene;
+    void scene.openAll();
   };
-  const begin = () =>
-    void start().catch((error: unknown) => {
-      // the still pictures stay
-      root.classList.remove('is-live');
-      console.warn('The 3D view could not start', error);
-    });
-  // first the page itself, then the scene
-  if (document.readyState === 'complete') begin();
-  else window.addEventListener('load', begin, { once: true });
+  void start().catch((error: unknown) => {
+    // the still pictures stay
+    root.classList.remove('is-live');
+    console.warn('The 3D view could not start', error);
+  });
 }

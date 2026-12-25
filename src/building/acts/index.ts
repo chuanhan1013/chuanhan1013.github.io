@@ -76,6 +76,9 @@ function withEntrance(act: Act, robots: Robot[]): Act {
   };
 }
 
+/** Seconds that are left out at the beginning, so that everybody who passes a room sees it move. */
+const BEGIN: Record<string, number> = { egg: 2.4, catch: 3.6, stomp: 0.8 };
+
 export function makeAct(key: string, parts: RoomParts): Act {
   const k = parts.spec.scale;
   const at = (x: number, y: number, z: number) => new Vector3(x * k, z * k, -(y * k + DEPTH * (1 - k)));
@@ -90,5 +93,16 @@ export function makeAct(key: string, parts: RoomParts): Act {
     },
     at,
   );
-  return made ? Object.assign(act, withEntrance(made, parts.robots)) : act;
+  if (!made) return act;
+  const steps = Math.round((BEGIN[key] ?? 0) * 60);
+  for (let i = 0; i < steps; i++)
+    made.update({
+      t: i / 60,
+      dt: 1 / 60,
+      hover: false,
+      inside: false,
+      pointer: () => null,
+      floor: () => null,
+    });
+  return Object.assign(act, withEntrance(made, parts.robots));
 }

@@ -56,6 +56,7 @@ await page.addInitScript((css) => {
 }, STYLE);
 await page.goto(base);
 await page.waitForFunction(() => window.building, null, { timeout: 60_000 });
+await page.evaluate(() => window.building.openAll());
 await page.evaluate(() => {
   const scene = window.building;
   scene.stop();

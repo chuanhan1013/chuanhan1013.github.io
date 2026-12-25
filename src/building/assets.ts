@@ -1,4 +1,7 @@
-/** Loads the building: compressed meshes, stored light, scanned materials and robots. */
+/**
+ * Loads the building: compressed meshes, stored light, scanned materials and robots. Every room and every
+ * robot has a file of its own, so that the rooms in sight need not wait for the others.
+ */
 import {
   BufferAttribute,
   BufferGeometry,
@@ -6,15 +9,19 @@ import {
   LinearFilter,
   LinearMipmapLinearFilter,
   RepeatWrapping,
+  Sphere,
   SRGBColorSpace,
   Texture,
+  Vector3,
 } from 'three';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import type { Probe, SurfaceMaps } from './materials';
 
-/** Offset and length in building.bin; 0 when all values are zero. */
+/** Offset and length in its file; 0 when all values are zero. */
 type Stream = [number, number] | 0;
 interface MeshSpec {
+  /** Its file: the name of a room or a robot, or `sign`. */
+  in: string;
   n: number;
   i: number;
   lo: [number, number, number];
@@ -87,11 +94,17 @@ interface Meta {
 }
 export interface Assets {
   meta: Meta;
-  mesh: (index: number) => BufferGeometry;
-  robots: Map<string, RobotModel>;
+  /** Materials can be made of these at once; they are filled as the pictures arrive. */
   maps: SurfaceMaps;
+  /** The pictures that every room needs, each as soon as it is there. */
+  pictures: Promise<Texture>[];
   /** The most balls that any room has (see NodeSpec.shade). */
   balls: number;
+  /** Fetches the shapes of a room and of its robots, or of the `sign`; returns pictures that only they need. */
+  load: (name: string) => Promise<Texture[]>;
+  // of what has been loaded
+  mesh: (index: number) => BufferGeometry;
+  robots: Map<string, RobotModel>;
 }
 
 const BASE = '/assets/building/';
@@ -133,6 +146,10 @@ function decode(bin: Uint8Array, spec: MeshSpec): BufferGeometry {
       bin.subarray(at[0], at[0] + at[1]),
     );
   geometry.setIndex(new BufferAttribute(n < 65536 ? new Uint16Array(index) : index, 1));
+  // three.js would look at every point for this
+  const half = spec.size / 2;
+  const [x, y, z] = spec.lo;
+  geometry.boundingSphere = new Sphere(new Vector3(x + half, y + half, z + half), half * Math.sqrt(3));
   return geometry;
 }
 /** The figure in its everyday clothes and in its kit: two parts of one list of triangles. */
@@ -175,7 +192,13 @@ async function unpack(response: Response): Promise<Uint8Array> {
   return new Uint8Array(await new Response(plain).arrayBuffer());
 }
 
-const idle = () => new Promise<void>((done) => setTimeout(done));
+/** Lets the page go on when this work has kept it busy for some milliseconds. */
+let resumed = 0;
+async function yieldNow(): Promise<void> {
+  if (performance.now() - resumed < 6) return;
+  await new Promise((done) => setTimeout(done));
+  resumed = performance.now();
+}
 
 /**
  * On a contact sheet, compression lets the colour of the next picture into the outermost pixels, which
@@ -203,19 +226,40 @@ function cleanEdges(picture: Uint8ClampedArray, size: number): void {
       recolor(at(last - i, n), at(last - EDGE, n));
     }
 }
-/** Cuts a contact sheet of square pictures into the layers of one texture. */
-async function layers(
+/** A file that does not come within this time counts as missing. */
+const PATIENCE = 45_000;
+const get = async (file: string): Promise<Response> => {
+  const response = await fetch(address(file), { signal: AbortSignal.timeout(PATIENCE) });
+  if (!response.ok) throw new Error(`${file}: ${response.status}`);
+  return response;
+};
+/** Unpacks a picture in the background; an image element would do that in the middle of a frame. */
+const bitmap = async (file: string, options?: ImageBitmapOptions): Promise<ImageBitmap> =>
+  createImageBitmap(await (await get(file)).blob(), {
+    colorSpaceConversion: 'none',
+    premultiplyAlpha: 'none',
+    ...options,
+  });
+
+/** The layers of one texture, still empty. */
+function stack(color: boolean): DataArrayTexture {
+  const texture = new DataArrayTexture(null, 1, 1, 1);
+  if (color) texture.colorSpace = SRGBColorSpace;
+  texture.wrapS = texture.wrapT = RepeatWrapping;
+  texture.magFilter = LinearFilter;
+  texture.minFilter = LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  texture.anisotropy = 4;
+  return texture;
+}
+/** Cuts a contact sheet of square pictures into the layers of a texture. */
+async function fill(
+  texture: DataArrayTexture,
   file: string,
   count: number,
   columns: number,
-  color: boolean,
-): Promise<DataArrayTexture> {
-  const response = await fetch(address(file));
-  if (!response.ok) throw new Error(`${file}: ${response.status}`);
-  const sheet = await createImageBitmap(await response.blob(), {
-    colorSpaceConversion: 'none',
-    premultiplyAlpha: 'none',
-  });
+): Promise<Texture> {
+  const sheet = await bitmap(file);
   const size = sheet.width / columns;
   const data = new Uint8Array(size * size * 4 * count);
   const canvas = document.createElement('canvas');
@@ -225,102 +269,116 @@ async function layers(
   for (let i = 0; i < count; i++) {
     context.drawImage(sheet, -(i % columns) * size, -Math.floor(i / columns) * size);
     const picture = context.getImageData(0, 0, size, size).data;
-    if (color) cleanEdges(picture, size);
+    if (texture.colorSpace === SRGBColorSpace) cleanEdges(picture, size);
     data.set(picture, i * size * size * 4);
-    // stay out of the way of scrolling
-    if (i % 2) await idle();
+    await yieldNow();
   }
   sheet.close();
-  const texture = new DataArrayTexture(data, size, size, count);
-  if (color) texture.colorSpace = SRGBColorSpace;
-  texture.wrapS = texture.wrapT = RepeatWrapping;
-  texture.magFilter = LinearFilter;
-  texture.minFilter = LinearMipmapLinearFilter;
-  texture.generateMipmaps = true;
-  texture.anisotropy = 4;
+  texture.image = { data, width: size, height: size, depth: count };
   texture.needsUpdate = true;
   return texture;
 }
+/** Stored light, still empty. */
+function light(): Texture {
+  const texture = new Texture();
+  texture.flipY = false; // the bitmap is already upside down
+  texture.generateMipmaps = false;
+  texture.minFilter = texture.magFilter = LinearFilter;
+  return texture;
+}
+async function expose(texture: Texture, file: string): Promise<Texture> {
+  texture.image = await bitmap(file, { imageOrientation: 'flipY' });
+  texture.needsUpdate = true;
+  return texture;
+}
+/** Runs something once per name, however often it is asked for; again only if it failed. */
+function once<T>(work: (name: string) => Promise<T>): (name: string) => Promise<T> {
+  const known = new Map<string, Promise<T>>();
+  return (name) => {
+    let promise = known.get(name);
+    if (!promise) {
+      known.set(name, (promise = work(name)));
+      promise.catch(() => known.delete(name));
+    }
+    return promise;
+  };
+}
 
-/** `small` screens get half the texture size. */
+/** The figure's own five pictures. */
+const FIGURE = 5;
+
+/** Fetches the list of what there is, and starts with the pictures. `small` screens get half their size. */
 export async function loadAssets(small: boolean): Promise<Assets> {
-  const get = async (file: string): Promise<Response> => {
-    const response = await fetch(address(file));
-    if (!response.ok) throw new Error(`${file}: ${response.status}`);
-    return response;
-  };
-  /** A bitmap is unpacked in the background; an image element would be in the middle of the first frame. */
-  const picture = async (file: string): Promise<Texture> => {
-    const bitmap = await createImageBitmap(await (await get(file)).blob(), {
-      imageOrientation: 'flipY',
-      colorSpaceConversion: 'none',
-      premultiplyAlpha: 'none',
-    });
-    const texture = new Texture(bitmap);
-    texture.flipY = false; // the bitmap is already upside down
-    texture.generateMipmaps = false;
-    texture.minFilter = texture.magFilter = LinearFilter;
-    texture.needsUpdate = true;
-    return texture;
-  };
   const size = small ? 's' : 'l';
-  /** The figure's own five pictures. */
-  const FIGURE = 5;
-  const figure = Promise.all([
-    layers(`figure-paint-${size}.webp`, FIGURE, FIGURE, true),
-    layers(`figure-relief-${size}.webp`, FIGURE, FIGURE, false),
-  ]);
-  const sheets = get('building.json')
-    .then((r) => r.json() as Promise<Meta>)
-    .then(async (meta) => ({
-      meta,
-      paint: await layers(`paint-${size}.webp`, meta.layers.length, meta.columns, true),
-      relief: await layers(`relief-${size}.webp`, meta.layers.length, meta.columns, false),
-    }));
-  const [{ meta, paint, relief }, [skin, folds], bin, day, lamp, envDay, envLamp] = await Promise.all([
-    sheets,
-    figure,
-    get('building.bin').then(unpack),
-    picture('light-day.webp'),
-    picture('light-lamp.webp'),
-    picture('env-day.webp'),
-    picture('env-lamp.webp'),
+  const [meta] = await Promise.all([
+    get('building.json').then((response) => response.json() as Promise<Meta>),
     MeshoptDecoder.ready,
   ]);
-  const cache = new Map<number, BufferGeometry>();
+  const maps: SurfaceMaps = {
+    paint: stack(true),
+    relief: stack(false),
+    scales: meta.layers,
+    figure: { paint: stack(true), relief: stack(false), scales: Array<number>(FIGURE).fill(1) },
+    day: light(),
+    lamp: light(),
+    envDay: light(),
+    envLamp: light(),
+    range: meta.range,
+  };
+  const count = meta.layers.length;
+  const pictures = [
+    fill(maps.paint, `paint-${size}.webp`, count, meta.columns),
+    fill(maps.relief, `relief-${size}.webp`, count, meta.columns),
+    expose(maps.day, 'light-day.webp'),
+    expose(maps.lamp, 'light-lamp.webp'),
+    expose(maps.envDay, 'env-day.webp'),
+    expose(maps.envLamp, 'env-lamp.webp'),
+  ];
+
+  const shapes = new Map<number, BufferGeometry>();
   const mesh = (index: number): BufferGeometry => {
-    const known = cache.get(index);
-    if (known) return known;
-    const spec = meta.meshes[index];
-    if (!spec) throw new Error(`No mesh ${index}`);
-    const geometry = decode(bin, spec);
-    cache.set(index, geometry);
+    const geometry = shapes.get(index);
+    if (!geometry) throw new Error(`Mesh ${index} has not been loaded`);
     return geometry;
   };
   const robots = new Map<string, RobotModel>();
-  for (const [name, { mesh: index, ...model }] of Object.entries(meta.robots)) {
+  const file = once(async (name) => {
+    const bin = await get(`shapes-${name}.bin`).then(unpack);
+    for (const [index, spec] of meta.meshes.entries()) {
+      if (spec.in !== name) continue;
+      shapes.set(index, decode(bin, spec));
+      await yieldNow();
+    }
+    const robot = meta.robots[name];
+    if (!robot) return;
+    const { mesh: index, ...model } = robot;
     const geometry = bones(mesh(index));
     const { sets } = meta.meshes[index] ?? {};
     robots.set(name, { ...model, ...(sets ? outfits(geometry, sets) : { geometry }) });
-    await idle();
-  }
+  });
+  const skin = once(() =>
+    Promise.all([
+      fill(maps.figure.paint, `figure-paint-${size}.webp`, FIGURE, FIGURE),
+      fill(maps.figure.relief, `figure-relief-${size}.webp`, FIGURE, FIGURE),
+    ]),
+  );
+  const load = async (name: string): Promise<Texture[]> => {
+    const models = new Set(meta.rooms[name]?.robots.map(({ model }) => model));
+    const [own] = await Promise.all([
+      models.has('figure') ? skin('figure') : [],
+      ...[name, ...models].map(file),
+    ]);
+    return own;
+  };
   const balls = ({ nodes }: RoomSpec) =>
     Object.values(nodes).reduce((sum, node) => sum + (node.shade?.length ?? 0), 0);
   return {
     meta,
+    maps,
+    pictures,
+    balls: Math.max(...Object.values(meta.rooms).map(balls)),
+    load,
     mesh,
     robots,
-    balls: Math.max(...Object.values(meta.rooms).map(balls)),
-    maps: {
-      paint,
-      relief,
-      scales: meta.layers,
-      figure: { paint: skin, relief: folds, scales: Array<number>(FIGURE).fill(1) },
-      day,
-      lamp,
-      envDay,
-      envLamp,
-      range: meta.range,
-    },
   };
 }

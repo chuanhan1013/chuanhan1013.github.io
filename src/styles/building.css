@@ -19,8 +19,11 @@
   opacity: 0;
   transition: opacity 0.7s;
 }
+/* The 3D view is there at once, and what it replaces fades out in front of it: nothing is missing at any
+   moment, least of all the name. The other way round, the canvas fades out behind the page. */
 .is-live .building__canvas {
   opacity: 1;
+  transition: none;
 }
 .building__facade {
   position: relative;
@@ -115,9 +118,17 @@
 .is-live .sign ::selection {
   color: transparent;
   text-shadow: none;
+  transition:
+    color 0.32s,
+    text-shadow 0.32s;
 }
 .is-live .sign::after,
 .is-live .parapet {
+  opacity: 0;
+  transition: opacity 0.32s;
+}
+/* at once: it would shine through the pictures while they fade */
+.is-live .body__wall {
   visibility: hidden;
 }
 .parapet {
@@ -137,9 +148,6 @@
   inset: 0;
   z-index: -1;
   background: var(--concrete);
-}
-.is-live .body__wall {
-  background: none;
 }
 .floor__slab {
   display: flex;

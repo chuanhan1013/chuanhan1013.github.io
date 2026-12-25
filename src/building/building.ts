@@ -21,18 +21,23 @@ import {
   WebGLRenderer,
   type IUniform,
   type ShaderMaterial,
+  type Texture,
 } from 'three';
 import type { Act, RoomState } from './acts';
 import { loadAssets, type Assets } from './assets';
-import { Calm } from './calm';
+import type { Calm } from './calm';
 import { facadeMaterial, toneMapping } from './materials';
+import { Rehearsal, type Part } from './rehearsal';
 import { ACROSS, Room, type Canvas, type Eye, type Frame, type Framing, type Rect, type Sun } from './room';
 
 const { abs, exp, hypot, max, min, log, PI, sin, cos } = Math;
 /** How fast lamps go on and off: most of the way in 1 / LIGHT seconds. */
 const LIGHT = 4;
-/** Lets the page do something else in between. */
-const pause = () => new Promise<void>((done) => setTimeout(done));
+const nextFrame = () => new Promise<number>((done) => requestAnimationFrame(done));
+/** How many rooms are fetched at a time while the visitor looks around already. */
+const AHEAD = 3;
+/** After this time, a file holds up nobody else, ms. */
+const LATE = 4000;
 const clamp = (x: number, a = 0, b = 1) => min(max(x, a), b);
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const step = (a: number, b: number, x: number) => {
@@ -85,6 +90,8 @@ const WALL = 14;
 const ROOF = 20;
 /** Thickness of the board that it sits on above the name, pixels. */
 const BOARD = 3;
+/** Longest step of the movements, seconds. */
+const STEP = 0.1;
 /** Height of the figure's seat in its own small scene, metres (tools/building/sets.py, `guide`). */
 const SEAT = 0.46;
 
@@ -99,6 +106,10 @@ interface Slot {
   onStage: Framing;
   special?: View | undefined;
   lamp: { on: boolean; seen: boolean };
+  /** It has taken over from the still picture. */
+  live: boolean;
+  /** Seconds of its life so far. */
+  time: number;
 }
 /** A camera of its own for a room, in metres. */
 export interface View {
@@ -127,8 +138,20 @@ export interface BuildingOptions {
   reducedMotion: boolean;
   /** Fewer pixels and smaller textures. */
   small: boolean;
+  /** How far the clip of a room is, in seconds, if one can be seen: the room carries on from there. */
+  clipTime?: (key: string) => number | null;
+  /** A room is ahead of its clip and waits for it. The clip has to stop at its end, or slow frames miss it. */
+  onWait?: (key: string) => void;
+  /** The room that the visitor has opened. */
+  wanted?: () => string | null;
+  /** A room takes over from its picture. */
+  onRoom?: (key: string) => void;
+  /** Finds the moments for the preparation. */
+  calm: Calm;
   /** A room's lamp has just gone on. */
   onLamp?: (key: string) => void;
+  /** A portion of the preparation is done. */
+  onWork?: ((name: string, ms: number) => void) | undefined;
   /** The 3D view is over: this machine is too slow for it, or the browser took its graphics memory away. */
   onEnd?: (reason: 'slow' | 'lost') => void;
 }
@@ -138,7 +161,10 @@ export class Building {
   private readonly renderer: WebGLRenderer;
   private readonly slots: Slot[] = [];
   /** The figure beside the name, and where it sits (section pixels). */
-  private guide: { room: Room; slot: HTMLElement; seat: Rect; rect: Rect } | undefined;
+  private guide: { room: Room; slot: HTMLElement; rect: Rect } | undefined;
+  private seat: Rect | undefined;
+  /** What it sits on; that would puzzle everybody without the figure. */
+  private bench: Mesh[] = [];
 
   private readonly scene = new Scene();
   private readonly camera = new PerspectiveCamera();
@@ -188,12 +214,22 @@ export class Building {
   private last = 0;
   private slow = 0;
   private stuck = 0;
+  /** The tests draw in software, and want the 3D view however slow it is. */
+  private readonly keep = !!document.documentElement.dataset['force3d'];
   private clock = 0;
   private turn = 0;
 
   static async create(options: BuildingOptions): Promise<Building> {
-    const building = new Building(options, await loadAssets(options.small));
-    await building.build();
+    const start = performance.now();
+    const assets = await loadAssets(options.small);
+    options.onWork?.('list of shapes', performance.now() - start);
+    const building = new Building(options, assets);
+    try {
+      await building.open();
+    } catch (error) {
+      building.end('lost');
+      throw error;
+    }
     return building;
   }
 
@@ -239,12 +275,14 @@ export class Building {
     this.scene.add(this.sunLight, this.sunLight.target, this.frame);
     options.section.prepend(this.canvas);
     this.canvas.addEventListener('webglcontextlost', () => this.end('lost'));
+    this.rehearsal = new Rehearsal(this.renderer, assets, this.concrete);
   }
   /** Gives the page back to the still pictures, for good. */
   private end(reason: 'slow' | 'lost'): void {
     if (this.ended) return;
     this.ended = true;
     this.stop();
+    this.options.calm.end();
     const { done } = this.entry;
     this.approach(null, 0);
     this.show(false);
@@ -256,24 +294,198 @@ export class Building {
     done?.();
   }
   private ended = false;
+  /** Rooms that take over in this frame, and look exactly like their clips in it. */
+  private readonly fresh = new Set<Slot>();
   /** Fades the still pictures out or in. */
   private show(live: boolean): void {
-    this.lit = live;
-    for (const slot of this.slots) slot.element.classList.toggle('is-live', live);
+    for (const slot of this.slots) {
+      if (slot.live === live) continue;
+      if (live && slot !== this.inside && !this.catchUp(slot)) {
+        this.options.onWait?.(slot.room.key);
+        continue;
+      }
+      if (live) this.fresh.add(slot);
+      slot.live = live;
+      slot.element.classList.toggle('is-live', live);
+      if (live) this.options.onRoom?.(slot.room.key);
+    }
     this.guide?.slot.closest('[data-guide]')?.classList.toggle('is-live', live);
   }
 
-  /** Builds the rooms one by one, so the page stays responsive meanwhile. */
-  private async build(): Promise<void> {
-    const { section, small } = this.options;
-    for (const element of section.querySelectorAll<HTMLElement>('[data-room]')) {
+  /** Lets a room live until it looks like its clip. False: the clip began again, and has to get there first. */
+  private catchUp(life: Pick<Slot, 'room' | 'time'>): boolean {
+    const { room, time } = life;
+    const span = (this.options.clipTime?.(room.key) ?? time) - time;
+    if (span < -0.05) return false;
+    const steps = Math.ceil(span * 40);
+    for (let i = 1; i <= steps; i++)
+      room.act.update({
+        t: time + (span * i) / steps,
+        dt: span / steps,
+        hover: false,
+        inside: false,
+        pointer: () => null,
+        floor: () => null,
+      });
+    if (span > 0) life.time += span;
+    return true;
+  }
+
+  // ---------------------------------------------------------------- opening
+
+  /** Rooms that still show their picture, with their place on the page; `guide` is the figure on the roof. */
+  private readonly waiting = new Map<string, HTMLElement>();
+  /** So many rooms are loaded at the same time. */
+  private reach = AHEAD;
+  /** Rooms whose files are here. */
+  private readonly arrived = new Set<string>();
+  private readonly rehearsal: Rehearsal;
+  /** Drawings for the next frame that nobody should see: the frame goes over them. */
+  private readonly unseen: (() => void)[] = [];
+  /** Frames that say nothing about the speed of this machine, because of work on a room. */
+  private busy = 0;
+  private prepared = false;
+  private others: Promise<void> | undefined;
+
+  /**
+   * Opens the rooms in sight. The rest follows in openAll(), while the visitor looks around already. All
+   * of it goes to the graphics card in small portions; at once it would hold up the page.
+   */
+  private async open(): Promise<void> {
+    const { assets, options, rehearsal, renderer, waiting } = this;
+    for (const element of options.section.querySelectorAll<HTMLElement>('[data-room]')) {
       const key = element.dataset['room'] ?? '';
-      const view = element.querySelector<HTMLElement>('[data-window]');
-      const spec = this.assets.meta.rooms[key];
       // a room without a 3D set simply keeps its picture
-      if (!view || !spec) continue;
-      const room = new Room(key, spec, this.assets);
-      room.setShadow(small ? 768 : 1024);
+      if (assets.meta.rooms[key] && element.querySelector('[data-window]')) waiting.set(key, element);
+    }
+    const figure = options.facade.querySelector<HTMLElement>('[data-figure]');
+    if (figure && assets.meta.rooms['guide']) waiting.set('guide', figure);
+    void this.measurePace();
+
+    const count = options.small ? 2 : 4;
+    const likely = this.nearest().slice(0, count);
+    let arrived = false;
+    const files = Promise.all([...assets.pictures, assets.load('sign')]);
+    void Promise.allSettled([files, ...likely.map(assets.load)]).then(() => (arrived = true));
+    // the programs of these rooms, and as many others as there is time for until the files are here
+    await this.learn([null, ...likely].flatMap((key) => rehearsal.cast(key)));
+    for (const part of rehearsal.all()) {
+      if (arrived) break;
+      await this.learn([part]);
+    }
+    const waited = performance.now();
+    await files;
+    options.onWork?.('waited for files', performance.now() - waited);
+    for (const picture of assets.pictures) await this.upload(await picture);
+    this.layout();
+    this.updateLight(0);
+    // the visitor may have moved on in the meantime
+    for (let i = 0; i < count; i++) {
+      const key = await this.next();
+      if (key) await this.tryRoom(key);
+    }
+    const canvas = { w: this.size.w, h: this.size.h, ratio: renderer.getPixelRatio() };
+    await this.portion('facade', () => this.hide(() => this.drawFrame(canvas, this.eye(), 1, 0, -this.top)));
+    for (const slot of this.slots) await this.portion(`${slot.room.key}: catch up`, () => this.catchUp(slot));
+    // the graphics card went away meanwhile: the still pictures stay
+    if (this.ended) throw new Error('The 3D view ended before it began');
+    this.prepared = true;
+  }
+  /** Opens the other rooms one by one: the one nearest to what the visitor sees comes first. */
+  openAll(): Promise<void> {
+    return (this.others ??= this.openOthers());
+  }
+  private async openOthers(): Promise<void> {
+    while (!this.ended) {
+      const key = await this.next();
+      if (!key) break;
+      await this.tryRoom(key);
+      // Ordinary frames, which also tell whether this machine is fast enough: one that has trouble gets no
+      // more work until that is clear.
+      for (let i = 0; i < 2 || (i < 30 && this.stuck > 0 && !this.keep); i++) await nextFrame();
+    }
+    this.options.calm.end();
+    this.rehearsal.end();
+  }
+  /** The nearest waiting room whose files are here: a slow one does not hold up the others. */
+  private async next(): Promise<string | undefined> {
+    const near = this.nearest().slice(0, this.reach);
+    if (near.length === 0) return undefined;
+    const files = near.map((key) =>
+      this.assets.load(key).then(
+        () => this.arrived.add(key),
+        (error: unknown) => {
+          console.warn(`The room "${key}" keeps its picture`, error);
+          this.waiting.delete(key);
+        },
+      ),
+    );
+    for (const key of near) if (this.arrived.has(key)) return key;
+    // when all of them wait for the same slow file, others get their turn
+    const late = new Promise((done) => setTimeout(done, LATE)).then(() => {
+      if (near.every((key) => this.waiting.has(key) && !this.arrived.has(key))) this.reach += AHEAD;
+    });
+    await Promise.race([...files, late]);
+    return this.next();
+  }
+  private async tryRoom(key: string): Promise<void> {
+    try {
+      await this.furnish(key);
+    } catch (error) {
+      if (!this.ended) console.warn(`The room "${key}" keeps its picture`, error);
+    }
+  }
+  /** The waiting rooms; first those that are nearest to what the visitor sees. */
+  private nearest(): string[] {
+    const wanted = this.options.wanted?.();
+    const away = (element: HTMLElement) => {
+      const { top, bottom } = element.getBoundingClientRect();
+      return max(0, -bottom, top - window.innerHeight);
+    };
+    return [...this.waiting]
+      .map(([key, element]) => ({ key, d: key === wanted ? -1 : away(element) }))
+      .sort((a, b) => a.d - b.d)
+      .map(({ key }) => key);
+  }
+
+  /** Builds one room and brings its shapes, shadows and programs to the graphics card. */
+  private async furnish(key: string): Promise<void> {
+    const { assets, options, renderer } = this;
+    const spec = assets.meta.rooms[key];
+    const element = this.waiting.get(key);
+    this.waiting.delete(key);
+    if (!spec || !element) return;
+    for (const picture of await assets.load(key)) await this.upload(picture);
+    await this.learn(this.rehearsal.cast(key));
+    const outside = key === 'guide';
+    const made: Room[] = [];
+    await this.portion(`${key}: build`, () => {
+      const room = new Room(key, spec, assets, outside);
+      room.setShadow(outside ? 512 : options.small ? 768 : 1024);
+      made.push(room);
+    });
+    const [room] = made;
+    if (!room) return;
+    const view = element.querySelector<HTMLElement>('[data-window]') ?? element;
+    const life = { room, time: 0 };
+    await this.portion(`${key}: catch up`, () => this.catchUp(life));
+    // a small picture of the room brings everything there
+    await this.portion(`${key}: draw`, () =>
+      this.hide(() => {
+        const [w, h] = [view.offsetWidth / 4, view.offsetHeight / 4];
+        const rect = { x: 0, y: 0, w, h };
+        const eye = { x: w / 2, y: h / 2, z: this.eye().z / 4 };
+        const canvas = { w: this.size.w, h: this.size.h, ratio: renderer.getPixelRatio() };
+        // tells the shadows about the light in this room; they would get programs for a room without any first
+        renderer.compile(room.scene, room.camera);
+        room.draw(renderer, canvas, { rect, eye, framing: ALL, at: eye.x }, this.sun, true);
+      }),
+    );
+    if (this.ended) return;
+    if (outside) {
+      this.guide = { room, slot: element, rect: this.body };
+      for (const part of this.bench) part.visible = true;
+    } else
       this.slots.push({
         room,
         element,
@@ -286,74 +498,75 @@ export class Building {
           cut: Number(element.dataset['cut'] ?? 0),
         },
         lamp: { on: false, seen: false },
+        live: false,
+        time: life.time,
       });
-      await pause();
-    }
-    const figure = this.assets.meta.rooms['guide'];
-    const slot = this.options.facade.querySelector<HTMLElement>('[data-figure]');
-    if (figure && slot) {
-      const room = new Room('guide', figure, this.assets, true);
-      room.setShadow(512);
-      this.guide = { room, slot, seat: this.body, rect: this.body };
-    }
-    this.layout();
-    const calm = new Calm();
-    await this.prepare(calm).finally(() => calm.end());
-    // the graphics card went away meanwhile: the still pictures stay
-    if (this.ended) throw new Error('The 3D view ended before it began');
-    this.prepared = true;
+    this.measured((read) => this.place(read));
+    const slot = this.slot(key);
+    if (slot) this.lightRoom(slot, 0);
   }
-  private prepared = false;
-  /**
-   * Brings everything to the graphics card in small portions, while the still pictures are shown: all at
-   * once it would hold up the page. The canvas cannot be seen yet (building.css).
-   */
-  private async prepare(calm: Calm): Promise<void> {
-    const { renderer, guide, sun } = this;
-    const { paint, relief, figure, day, lamp, envDay, envLamp } = this.assets.maps;
-    for (const map of [paint, relief, figure.paint, figure.relief, day, lamp, envDay, envLamp]) {
-      await calm.wait();
-      renderer.initTexture(map);
-      await this.finished();
+  /** Compiles the programs that are new. */
+  private async learn(parts: Part[]): Promise<void> {
+    const { rehearsal, renderer } = this;
+    const fresh = parts.filter((part) => rehearsal.isNew(part));
+    const use = (name: string, mesh: Mesh) =>
+      this.portion(`${name}: first use`, () => this.hide(() => rehearsal.draw(mesh)));
+    if (renderer.extensions.has('KHR_parallel_shader_compile')) {
+      // side by side, and the page goes on meanwhile
+      const start = performance.now();
+      const meshes = await Promise.all(fresh.map((part) => rehearsal.compile(part)));
+      const names = fresh.map(({ name }) => name);
+      if (names.length) this.options.onWork?.(`${names.join(', ')}: programs`, performance.now() - start);
+      for (const [i, mesh] of meshes.entries()) await use(names[i] ?? '', mesh);
+      return;
     }
-    const rooms = this.slots.map(({ room, rect }) => ({ room, rect }));
-    if (guide) rooms.push(guide);
-    // one program at a time: many in a row would keep the graphics card from drawing the page
-    const known = new Set<string>();
-    const scenes = rooms.map(({ room: { scene, camera } }) => ({ scene, camera }));
-    for (const { scene, camera } of [{ scene: this.scene, camera: this.camera }, ...scenes]) {
-      const parts: Mesh[] = [];
-      scene.traverse((part) => {
-        if (part instanceof Mesh) parts.push(part);
-      });
-      for (const part of parts) {
-        const { name, defines } = part.material as ShaderMaterial;
-        const program = name + JSON.stringify(defines);
-        if (known.has(program)) continue;
-        known.add(program);
-        await calm.wait();
-        await renderer.compileAsync(part, camera, scene);
+    // one at a time: many in a row would keep the graphics card from drawing the page
+    for (const part of fresh) {
+      const meshes: Mesh[] = [];
+      await this.portion(`${part.name}: program`, async () => meshes.push(await rehearsal.compile(part)));
+      for (const mesh of meshes) await use(part.name, mesh);
+    }
+  }
+  private readonly uploaded = new Set<Texture>();
+  private async upload(picture: Texture): Promise<void> {
+    if (this.uploaded.has(picture)) return;
+    this.uploaded.add(picture);
+    await this.portion('picture', () => this.renderer.initTexture(picture));
+  }
+
+  /** One portion of work, until the graphics card has done its part of it. */
+  private async portion(name: string, work: () => unknown): Promise<void> {
+    if (this.ended) throw new Error('The 3D view has ended');
+    const took = await this.options.calm.portion(async () => {
+      this.busy = Infinity;
+      try {
+        await work();
         await this.finished();
+      } finally {
+        this.busy = 1;
       }
-    }
-    // a small picture of every room, also of those further down the page, brings its shapes and shadows there
-    const canvas = { w: this.size.w, h: this.size.h, ratio: renderer.getPixelRatio() };
-    this.updateLight(0);
-    renderer.setScissorTest(true);
-    for (const { room, rect } of rooms) {
-      await calm.wait();
-      const small = { x: 0, y: 0, w: rect.w / 4, h: rect.h / 4 };
-      const eye = { x: small.w / 2, y: small.h / 2, z: this.eye().z / 4 };
-      // tells the shadows about the light in this room; they would get programs for a room without any first
-      renderer.compile(room.scene, room.camera);
-      room.draw(renderer, canvas, { rect: small, eye, framing: ALL, at: eye.x }, sun, true);
-      await this.finished();
-    }
-    await calm.wait();
-    this.drawFrame(canvas, this.eye(), 1, 0, -this.top);
-    renderer.setScissorTest(false);
-    await this.finished();
-    await calm.wait();
+    });
+    this.options.onWork?.(name, took);
+  }
+  /** Draws something in a place where the next frame covers it. */
+  private hide(draw: () => void): Promise<void> {
+    return new Promise((done, fail) => {
+      const task = () => {
+        try {
+          this.renderer.setScissorTest(true);
+          if (!this.ended) draw();
+          this.renderer.setScissorTest(false);
+          done();
+        } catch (error) {
+          fail(error as Error);
+        }
+      };
+      this.unseen.push(task);
+      if (this.running) return;
+      // nobody sees the canvas yet; or it is out of sight, but may come back at any moment
+      if (this.prepared && !this.ended) this.draw(0);
+      else this.drawUnseen();
+    });
   }
   /** Waits until the graphics card has done its work so far, and for the next frame of the page. */
   private async finished(): Promise<void> {
@@ -366,9 +579,24 @@ export class Building {
       fence &&
       performance.now() - start < 2000 &&
       gl.getSyncParameter(fence, gl.SYNC_STATUS) === gl.UNSIGNALED;
-    do await new Promise((done) => requestAnimationFrame(done));
+    do await nextFrame();
     while (!this.ended && waiting());
     gl.deleteSync(fence);
+  }
+
+  /** Seconds between two frames as this browser allows them; phones that save power draw 30 a second. */
+  private pace = 0;
+  /** Measures that before the 3D view draws anything itself. */
+  private async measurePace(): Promise<void> {
+    const steps: number[] = [];
+    let last = await nextFrame();
+    while (!this.prepared && !this.ended) {
+      const now = await nextFrame();
+      steps.push((now - last) / 1000);
+      last = now;
+    }
+    // one of the quicker ones: the page is busy with the preparation
+    this.pace = steps.sort((a, b) => a - b)[Math.floor(steps.length / 5)] ?? 0;
   }
 
   // ---------------------------------------------------------------- layout
@@ -395,43 +623,53 @@ export class Building {
     return mesh;
   }
 
-  /** Reads the HTML layout and moves the 3D parts to it. */
-  layout(): void {
-    const { section, facade, sign } = this.options;
+  /** Reads places on the page, in section pixels, as if nothing was zoomed. */
+  private measured(work: (read: (e: Element) => Rect, height: number) => void): void {
+    const { section, facade } = this.options;
     const keep = facade.style.transform;
     facade.style.transform = 'none';
     const origin = section.getBoundingClientRect();
-    const read = (e: Element): Rect => {
+    work((e) => {
       const r = e.getBoundingClientRect();
       return { x: r.left - origin.left, y: r.top - origin.top, w: r.width, h: r.height };
-    };
-    const vh = window.innerHeight;
-    const h = Math.ceil(clamp(origin.height, vh, vh * 1.4));
-    this.size = { w: section.clientWidth, h, section: origin.height };
-    this.renderer.setPixelRatio(this.ratio);
-    this.renderer.setSize(this.size.w, h);
+    }, origin.height);
+    facade.style.transform = keep;
+  }
+  /** Moves the rooms to their windows. */
+  private place(read: (e: Element) => Rect): void {
     for (const slot of this.slots) {
       slot.rect = read(slot.view);
       slot.framing = framingOf(slot.view) ?? slot.onStage;
     }
-    if (this.guide) {
-      const { room, slot } = this.guide;
-      const { w, h } = room.spec;
-      const seat = read(slot);
-      // the slot is as high as the figure above its seat; its legs hang down below
-      const scale = seat.h / (h - SEAT);
-      this.guide.seat = seat;
-      this.guide.rect = { x: seat.x + (seat.w - w * scale) / 2, y: seat.y, w: w * scale, h: h * scale };
-    }
-    const wall = facade.querySelector('[data-wall]');
-    this.body = wall ? read(wall) : { ...this.body };
-    this.buildFrame(sign ? read(sign) : null);
-    facade.style.transform = keep;
+    if (!this.guide) return;
+    const { room, slot } = this.guide;
+    const { w, h } = room.spec;
+    const seat = read(slot);
+    // the slot is as high as the figure above its seat; its legs hang down below
+    const scale = seat.h / (h - SEAT);
+    this.guide.rect = { x: seat.x + (seat.w - w * scale) / 2, y: seat.y, w: w * scale, h: h * scale };
+  }
+  /** Reads the HTML layout and moves the 3D parts to it. */
+  layout(): void {
+    const { section, facade, sign } = this.options;
+    this.measured((read, height) => {
+      const vh = window.innerHeight;
+      const h = Math.ceil(clamp(height, vh, vh * 1.4));
+      this.size = { w: section.clientWidth, h, section: height };
+      this.renderer.setPixelRatio(this.ratio);
+      this.renderer.setSize(this.size.w, h);
+      this.place(read);
+      const seat = this.assets.meta.rooms['guide'] && facade.querySelector('[data-figure]');
+      this.seat = seat ? read(seat) : undefined;
+      const wall = facade.querySelector('[data-wall]');
+      this.body = wall ? read(wall) : { ...this.body };
+      this.buildFrame(sign ? read(sign) : null, read);
+    });
     this.scroll();
     if (this.prepared && !this.running) this.draw(0);
   }
 
-  private buildFrame(sign: Rect | null): void {
+  private buildFrame(sign: Rect | null, read: (e: Element) => Rect): void {
     const { body } = this;
     for (const child of this.frame.children)
       if (child instanceof Mesh && child.geometry !== this.box && !child.userData['keep'])
@@ -442,13 +680,7 @@ export class Building {
     // the top goes on behind the parapet, so that no window touches the edge
     const [l, r, t, b] = [body.x, body.x + body.w, -body.y + ROOF / 2, -(body.y + body.h)];
     plate.moveTo(l, b).lineTo(r, b).lineTo(r, t).lineTo(l, t).lineTo(l, b);
-    const holes = [...this.options.facade.querySelectorAll('[data-window]')].map((view) => {
-      const known = this.slots.find((slot) => slot.view === view);
-      if (known) return known.rect;
-      const o = this.options.section.getBoundingClientRect();
-      const v = view.getBoundingClientRect();
-      return { x: v.left - o.left, y: v.top - o.top, w: v.width, h: v.height };
-    });
+    const holes = [...this.options.facade.querySelectorAll('[data-window]')].map(read);
     for (const w of holes) {
       const hole = new Path();
       hole
@@ -501,12 +733,15 @@ export class Building {
       rod(rect.x + (rect.w * (i + 0.18)) / (n + 0.36), base - cap * 0.8, 0, roof - base + cap * 0.8);
     for (const y of [base - cap * 0.8, base - cap * 0.2]) rod(rect.x + 2, y, rect.w - 4, 0);
     // where the figure sits on the name, it has a board under it, on two posts
-    const seat = this.guide?.seat;
+    const { seat } = this;
     const level = seat ? seat.y + seat.h : 0;
     if (!seat || level > base - cap * 0.9 || seat.x < rect.x) return;
     const [x, w] = [seat.x - 4, min(seat.w + 8, rect.x + rect.w - seat.x + 4)];
-    this.slab(x, level, w, BOARD, -18, 9, this.posts);
-    for (const post of [x + 5, x + w - 5 - t]) rod(post, level + BOARD, 0, roof - level - BOARD);
+    this.bench = [
+      this.slab(x, level, w, BOARD, -18, 9, this.posts),
+      ...[x + 5, x + w - 5 - t].map((post) => rod(post, level + BOARD, 0, roof - level - BOARD)),
+    ];
+    for (const part of this.bench) part.visible = !!this.guide;
   }
 
   private viewport(): Rect {
@@ -563,29 +798,7 @@ export class Building {
       .lerp(new Color(0.6, 0.575, 0.545), warm)
       .lerp(new Color(0.036, 0.0325, 0.028), n);
     this.neon.value.setRGB(1, 0.86, 0.66).multiplyScalar(n * 1.15);
-    for (const slot of this.slots) {
-      const { lamp, rect, room } = slot;
-      const middle = rect.y + rect.h / 2;
-      const dusk = 1 - step(-rect.h * 0.5, rect.h * 0.6, day.lineNow - middle);
-      const dark = max(dusk, n);
-      const on = dark > (lamp.on ? 0.42 : 0.55);
-      if (on !== lamp.on) {
-        lamp.on = on;
-        if (on && dt > 0) this.options.onLamp?.(room.key);
-      }
-      const rest = lamp.seen ? 0.3 : 0.1;
-      const chosen = slot === this.inside || (slot === this.hovered && !this.inside);
-      const goal = (on ? 1.25 : rest) * (chosen ? 1.35 : this.inside ? 0.6 : 1);
-      // slowly enough that a row of rooms does not flash while somebody scrolls past
-      const k = dt > 0 ? 1 - exp(-LIGHT * dt) : 1;
-      const { uLamp, uGlow, uDay } = room.uniforms;
-      uLamp.value += (goal - uLamp.value) * k;
-      uGlow.value += ((on ? 1.05 : 0.7) * (chosen ? 1.15 : 1) - uGlow.value) * k;
-      uDay.value
-        .setRGB(1, 1, 1)
-        .lerp(new Color(0.62, 0.46, 0.38), dusk)
-        .multiplyScalar(mix(1, 0.05, n));
-    }
+    for (const slot of this.slots) this.lightRoom(slot, dt);
     if (this.guide) {
       const { uDay, uLamp, uGlow } = this.guide.room.uniforms;
       uDay.value
@@ -594,6 +807,30 @@ export class Building {
         .multiplyScalar(mix(1, 0.05, n));
       uLamp.value = uGlow.value = max(n, warm * 0.8);
     }
+  }
+  private lightRoom(slot: Slot, dt: number): void {
+    const { lamp, rect, room } = slot;
+    const n = step(0, 1, this.night.now);
+    const middle = rect.y + rect.h / 2;
+    const dusk = 1 - step(-rect.h * 0.5, rect.h * 0.6, this.day.lineNow - middle);
+    const dark = max(dusk, n);
+    const on = dark > (lamp.on ? 0.42 : 0.55);
+    if (on !== lamp.on) {
+      lamp.on = on;
+      if (on && dt > 0) this.options.onLamp?.(room.key);
+    }
+    const rest = lamp.seen ? 0.3 : 0.1;
+    const chosen = slot === this.inside || (slot === this.hovered && !this.inside);
+    const goal = (on ? 1.25 : rest) * (chosen ? 1.35 : this.inside ? 0.6 : 1);
+    // slowly enough that a row of rooms does not flash while somebody scrolls past
+    const k = dt > 0 ? 1 - exp(-LIGHT * dt) : 1;
+    const { uLamp, uGlow, uDay } = room.uniforms;
+    uLamp.value += (goal - uLamp.value) * k;
+    uGlow.value += ((on ? 1.05 : 0.7) * (chosen ? 1.15 : 1) - uGlow.value) * k;
+    uDay.value
+      .setRGB(1, 1, 1)
+      .lerp(new Color(0.62, 0.46, 0.38), dusk)
+      .multiplyScalar(mix(1, 0.05, n));
   }
   /** Direct sun in one room: the evening shadow takes it away from below. */
   private sunFor(slot: Slot): Sun {
@@ -879,21 +1116,31 @@ export class Building {
   stop(): void {
     this.running = false;
     this.renderer.setAnimationLoop(null);
+    // somebody waits for these; a whole frame goes over them
+    if (!this.unseen.length) return;
+    if (this.ended) this.drawUnseen();
+    else this.draw(0);
+  }
+  private drawUnseen(): void {
+    for (const task of this.unseen.splice(0)) task();
   }
   private tick(now: number): void {
     const raw = this.last ? (now - this.last) / 1000 : 1 / 60;
     this.last = now;
     // seconds of jerky motion and of a slide show so far; better ones make up for them, and one long
-    // frame says little. A phone that saves power draws 30 frames a second: jerky, but good enough.
+    // frame says little. A phone that saves power draws 30 frames a second, however few pixels it gets.
     const count = (sum: number, limit: number) => (raw > limit ? sum + min(raw, 0.4) : max(0, sum - raw * 2));
-    this.slow = count(this.slow, 1 / 34);
-    this.stuck = count(this.stuck, 1 / 16);
+    if (this.busy > 0) this.busy--;
+    else {
+      this.slow = count(this.slow, max(1 / 34, this.pace * 1.2));
+      this.stuck = count(this.stuck, 1 / 16);
+    }
     if (this.slow > 1.5 && this.ratio > 1) {
       // first fewer pixels
       this.ratio = max(1, this.ratio - 0.5);
       this.renderer.setPixelRatio(this.ratio);
       this.slow = this.stuck = 0;
-    } else if (this.stuck > 3 && !document.documentElement.dataset['force3d']) {
+    } else if (this.stuck > 3 && !this.keep) {
       // still a slide show: the pictures are better
       this.end('slow');
       return;
@@ -910,6 +1157,8 @@ export class Building {
     this.look.x += (this.look.tx - this.look.x) * k;
     this.look.y += (this.look.ty - this.look.y) * k;
     this.scroll();
+    this.drawUnseen();
+    this.show(true);
     this.updateLight(dt);
 
     const { renderer, size, inside } = this;
@@ -932,18 +1181,24 @@ export class Building {
     const indoors = new Set(e > 0.5 && this.entry.to > 0.5 ? [inside, other] : []);
     const update = (slot: Slot, seconds: number) => {
       const chosen = slot === this.hovered || slot === inside;
-      slot.room.act.update({
-        t: this.clock,
-        dt: chosen ? seconds : seconds * 2,
-        hover: chosen,
-        inside: slot === inside,
-        indoors: indoors.has(slot),
-        ...this.pointing(slot),
-      });
+      const span = chosen ? seconds : seconds * 2;
+      // however slowly frames come, the robots move at their own speed; the springs need short steps
+      const steps = max(1, Math.ceil(span / STEP));
+      for (let i = 0; i < steps; i++) {
+        slot.time += span / steps;
+        slot.room.act.update({
+          t: slot.time,
+          dt: span / steps,
+          hover: chosen,
+          inside: slot === inside,
+          indoors: indoors.has(slot),
+          ...this.pointing(slot),
+        });
+      }
     };
     const act = (slot: Slot) => {
       if (this.options.reducedMotion && !indoors.has(slot) && slot !== inside && dt > 0) return;
-      if (turnOf(slot)) update(slot, dt);
+      if (turnOf(slot) || this.fresh.has(slot)) update(slot, this.fresh.has(slot) ? 0 : real);
     };
     // a room that has slid out of the picture hears that it was left
     for (const slot of this.indoors) if (slot && slot !== inside && !indoors.has(slot)) update(slot, 0.1);
@@ -959,7 +1214,7 @@ export class Building {
       });
       const seen = (r: Rect) => r.y < size.h && r.y + r.h > 0 && r.x < size.w && r.x + r.w > 0;
       for (const slot of this.slots) {
-        if (slot === inside) continue;
+        if (slot === inside || !slot.live) continue;
         const rect = place(slot.rect);
         if (!seen(rect)) continue;
         act(slot);
@@ -1011,10 +1266,9 @@ export class Building {
       if (other && side) show(other, this.shift + side * (stage.w + WALL));
     }
     renderer.setScissorTest(false);
-    if (!this.lit) this.show(true);
+    this.fresh.clear();
     this.pick();
   }
-  private lit = false;
   private readonly wallColor = new Color('#cfd0ce');
 
   /** The concrete, the sign and the sills, over the rooms. */

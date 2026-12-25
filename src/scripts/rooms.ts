@@ -78,6 +78,18 @@ export class Rooms {
     this.follow();
   }
 
+  /** One more room is ready; it takes over from its still picture, also in the middle of a visit. */
+  ready(key: string): void {
+    const i = this.order.indexOf(key);
+    const sheet = this.sheets[i];
+    if (!sheet || !this.live || sheet.classList.contains('is-live')) return;
+    sheet.classList.add('is-live');
+    if (!this.current || i !== this.shown) return;
+    this.live.approach(key, 1, this.stage());
+    this.dress();
+    this.follow();
+  }
+
   // ---------------------------------------------------------------- open, move, leave
 
   /** Opens a room. `jump`: without a flight, for links from other pages. */
@@ -188,8 +200,14 @@ export class Rooms {
       this.dress();
     }
     const key = this.order[shown] ?? '';
-    if (!this.live?.has(key)) return;
     const stage = this.stage();
+    if (!this.live?.has(key)) {
+      // the room that is being left goes on moving out, past the picture of this one
+      const from = at < shown ? shown - 1 : shown + 1;
+      const last = this.order[from] ?? '';
+      if (at !== shown && this.live?.has(last)) this.live.track(last, null, (from - at) * (stage.w + WALL));
+      return;
+    }
     const right = !!this.walls[shown + 1] && at > shown;
     const left = !!this.walls[shown - 1] && at < shown;
     if (right || left) {

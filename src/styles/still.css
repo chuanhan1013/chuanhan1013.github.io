@@ -32,6 +32,13 @@
   max-width: none;
   height: var(--tall);
 }
+/* over the still picture, as soon as it plays (scripts/clips.ts) */
+.still--clip:not(.is-playing) {
+  opacity: 0;
+}
+.still.is-covered {
+  visibility: hidden;
+}
 .is-night .still {
   filter: var(--night-picture);
 }

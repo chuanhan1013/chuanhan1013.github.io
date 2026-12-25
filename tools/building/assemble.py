@@ -1,4 +1,4 @@
-"""usage: assemble.py <outdir>  room2/*.pkl + robots.glb -> building.bin/.json, light-*.webp, env-*.webp, paint-*.webp, relief-*.webp
+"""usage: assemble.py <outdir>  room2/*.pkl + robots.glb -> shapes-*.bin, building.json, light-*.webp, env-*.webp, paint-*.webp, relief-*.webp
 Vertex streams: position u16x4, normal i8x4, texture i16x2, light-map u16x2, paint u8x4 (square root), surface u8x4."""
 from paths import WORK
 import sys, os, json, pickle, struct, glob
