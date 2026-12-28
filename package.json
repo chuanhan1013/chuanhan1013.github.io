@@ -21,7 +21,7 @@
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5.3.1",
-    "astro": "7.4.7",
+    "astro": "7.5.3",
     "devicon": "2.18.0",
     "three": "^0.188.0"
   },
