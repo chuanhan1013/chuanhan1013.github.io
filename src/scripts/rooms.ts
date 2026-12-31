@@ -27,6 +27,8 @@ export interface RoomsEvents {
   walk?: (key: string, side: 1 | -1) => void;
   leave?: (key: string) => void;
   poke?: (key: string) => void;
+  /** The large stage shows the still picture of this room; null: it shows 3D. */
+  still?: (key: string | null) => void;
 }
 
 export class Rooms {
@@ -289,6 +291,7 @@ export class Rooms {
     if (still && room) {
       still.hidden = room.classList.contains('is-live');
       if (!still.hidden) still.src = room.querySelector<HTMLImageElement>('[data-still]')?.src ?? '';
+      this.events.still?.(still.hidden ? null : (room.dataset['sheet'] ?? null));
     }
   }
   private pause(): void {

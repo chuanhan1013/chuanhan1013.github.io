@@ -10,8 +10,8 @@ interface Clip {
   readonly room: string;
   readonly file: string;
   readonly picture: HTMLElement;
-  /** In a window of the building, not in an open room. */
-  readonly outside: boolean;
+  /** In a window of the building, in the sheet of an open room, or on the large stage beside it. */
+  readonly place: 'window' | 'sheet' | 'stage';
   video?: HTMLVideoElement | undefined;
   near: boolean;
   seen: boolean;
@@ -43,13 +43,15 @@ export class Clips {
   constructor(section: HTMLElement, rooms: HTMLElement | null) {
     for (const bay of section.querySelectorAll<HTMLElement>('.bay[data-clip]')) {
       const { room = '', clip: file = '' } = bay.dataset;
-      const sheet = rooms?.querySelector(`[data-sheet="${room}"]`);
-      for (const [place, outside] of [
-        [bay, true],
-        [sheet, false],
-      ] as const) {
-        const picture = place?.querySelector<HTMLElement>('.still');
-        if (picture) this.clips.push({ room, file, picture, outside, near: false, seen: false, over: false });
+      const pictures = {
+        window: bay.querySelector<HTMLElement>('.still'),
+        sheet: rooms?.querySelector<HTMLElement>(`[data-sheet="${room}"] .still`),
+        // one picture for all rooms: `stage()` says which one it shows
+        stage: rooms?.querySelector<HTMLElement>('[data-still-wide]'),
+      };
+      for (const place of ['window', 'sheet', 'stage'] as const) {
+        const picture = pictures[place];
+        if (picture) this.clips.push({ room, file, picture, place, near: false, seen: false, over: false });
       }
     }
     this.watch(AHEAD, (clip, near) => {
@@ -70,7 +72,8 @@ export class Clips {
     window.addEventListener('pageshow', back);
   }
   private watch(rootMargin: string, change: (clip: Clip, inside: boolean) => void): void {
-    const places = new Map(this.clips.map((clip) => [clip.picture.parentElement, clip]));
+    const watched = this.clips.filter(({ place }) => place !== 'stage');
+    const places = new Map(watched.map((clip) => [clip.picture.parentElement, clip]));
     const observer = new IntersectionObserver(
       (entries) => {
         for (const { target, isIntersecting } of entries) {
@@ -88,9 +91,21 @@ export class Clips {
     this.away = on;
     this.syncAll();
   }
+  /** The large stage of laptops shows the picture of this room, or none. */
+  stage(room: string | null): void {
+    for (const clip of this.clips) {
+      if (clip.place !== 'stage') continue;
+      // phones have no such stage
+      const shown = clip.room === room && !!clip.picture.parentElement?.getClientRects().length;
+      clip.near = clip.seen = shown;
+      if (shown) this.load(clip);
+      else this.unload(clip);
+      this.sync(clip);
+    }
+  }
   /** Whether something moves in the windows. */
   get playing(): boolean {
-    return this.clips.some(({ outside, video }) => outside && plays(video));
+    return this.clips.some(({ place, video }) => place === 'window' && plays(video));
   }
   /** Where the clip of a room is, in seconds, if somebody can see it. */
   time(room: string): number | null {
@@ -135,8 +150,8 @@ export class Clips {
       for (const clip of this.clips) if (!clip.near) this.unload(clip);
     }, TIDY);
   }
-  private visible({ outside, seen }: Clip): boolean {
-    return seen && !(outside && this.away);
+  private visible({ place, seen }: Clip): boolean {
+    return seen && !(place === 'window' && this.away);
   }
   private load(clip: Clip): void {
     if (clip.video || clip.over || this.refused) return;
@@ -151,8 +166,8 @@ export class Clips {
     video.preload = 'auto';
     video.src = clip.file;
     // the visitor comes in through the window
-    const window_ = this.clips.find(({ room, outside }) => outside && room === clip.room);
-    if (!clip.outside && window_?.video) video.currentTime = window_.video.currentTime;
+    const window_ = this.clips.find(({ room, place }) => place === 'window' && room === clip.room);
+    if (clip.place !== 'window' && window_?.video) video.currentTime = window_.video.currentTime;
     // until then it would hide the picture, or show a button on some phones
     video.addEventListener(
       'playing',

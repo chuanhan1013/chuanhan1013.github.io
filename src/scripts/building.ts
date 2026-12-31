@@ -15,7 +15,7 @@ import { DOOR, ShakeButton } from './shake-button';
 import type { Sound } from './sound';
 
 const root = document.documentElement;
-type Connection = { saveData?: boolean; effectiveType?: string };
+type Connection = { saveData?: boolean };
 
 /** Remembered until the tab is closed, so that the next page does not try again. */
 const SLOW = 'slow';
@@ -29,22 +29,26 @@ function tooSlow(): boolean {
 
 /** The tests draw in software. */
 const forced = () => !!root.dataset['force3d'];
-/** The visitor pays for data, or waits for it. */
-function saveData(): boolean {
-  const { connection } = navigator as { connection?: Connection };
-  return !!connection?.saveData || /2g|3g/.test(connection?.effectiveType ?? '');
-}
-/** A canvas for the 3D view; none where the pictures are better. */
-function openCanvas(): WebGL2RenderingContext | null {
-  if (saveData()) return null;
+/**
+ * The visitor has asked for less data. The browser's guess about the network (effectiveType) says little:
+ * Chrome makes it from all pages somebody has open, and one slow server or a VPN turns a fast line into
+ * "3g" for a while.
+ */
+const saveData = () => !!(navigator as { connection?: Connection }).connection?.saveData;
+/** A canvas for the 3D view; or the reason why the pictures are better. */
+function openCanvas(): WebGL2RenderingContext | string {
+  if (saveData()) return 'the visitor saves data';
+  if (tooSlow()) return 'it was too slow on the last page';
   // Safari before 16.4 cannot unpack the shapes
-  if (tooSlow() || !('DecompressionStream' in window)) return null;
-  return document.createElement('canvas').getContext('webgl2', {
-    alpha: true,
-    antialias: true,
-    powerPreference: 'high-performance',
-    failIfMajorPerformanceCaveat: !forced(),
-  });
+  if (!('DecompressionStream' in window)) return 'this browser is too old';
+  return (
+    document.createElement('canvas').getContext('webgl2', {
+      alpha: true,
+      antialias: true,
+      powerPreference: 'high-performance',
+      failIfMajorPerformanceCaveat: !forced(),
+    }) ?? 'the browser has no graphics card for it'
+  );
 }
 
 const chosenNight = (): string | null => {
@@ -123,7 +127,7 @@ export function initBuilding(): void {
   const track = dialog?.querySelector<HTMLElement>('[data-track]');
   let shake: ShakeButton | null = null;
   let handles: Handles | null = null;
-  const clips = reducedMotion() || saveData() ? null : new Clips(section, track ?? null);
+  const clips = reducedMotion() || saveData() ? null : new Clips(section, dialog);
   const rooms =
     dialog && track
       ? new Rooms(dialog, track, {
@@ -135,10 +139,12 @@ export function initBuilding(): void {
           walk: (key, side) => (placeButtons(), sound?.walk(key, side)),
           leave: (key) => {
             if (clips) clips.inside = false;
+            clips?.stage(null);
             placeButtons();
             sound?.leave(key);
           },
           poke: (key) => sound?.poke(key),
+          still: (key) => clips?.stage(key),
         })
       : null;
 
@@ -201,18 +207,25 @@ export function initBuilding(): void {
   const start = async () => {
     // first the page itself, then the clips, which are small, then the scene
     for (let i = 0; i < 2; i++) await new Promise((done) => requestAnimationFrame(done));
+    const timing = new URLSearchParams(location.search).has('timing')
+      ? new (await import('./timing')).Timing()
+      : null;
+    timing?.add(`less motion: ${reducedMotion()}, less data: ${saveData()}`);
+    void clips?.started.then(() => timing?.add(clips.playing ? 'CLIPS move' : 'the clips do not play'));
     const calm = new Calm();
     calm.patient = () => !rooms?.current && !!clips?.playing;
     if (document.readyState !== 'complete')
       await new Promise((done) => window.addEventListener('load', done, { once: true }));
     if (clips) await Promise.race([clips.started, new Promise((done) => setTimeout(done, 1500))]);
+    timing?.add('page loaded');
     await calm.moment();
     const context = openCanvas();
-    if (!context) return;
+    if (typeof context === 'string') {
+      timing?.add(`no 3D view: ${context}`);
+      return;
+    }
+    timing?.about(context);
     const code = Promise.all([import('../building/building'), import('./handles')]);
-    const timing = new URLSearchParams(location.search).has('timing')
-      ? new (await import('./timing')).Timing(context)
-      : null;
     const [{ Building: Scene }, { Handles: Buttons }] = await code;
     const scene = await Scene.create({
       context,
@@ -241,6 +254,7 @@ export function initBuilding(): void {
       },
       onLamp: (key) => sound?.lamp(key),
       onEnd: (reason) => {
+        timing?.add(`the 3D view is over: ${reason}`);
         root.classList.remove('is-live');
         clips?.resume();
         building = null;
