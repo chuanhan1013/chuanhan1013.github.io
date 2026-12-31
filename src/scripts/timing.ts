@@ -8,15 +8,14 @@ export class Timing {
   private stuck = 0;
   private drawing = false;
 
-  constructor(context: WebGL2RenderingContext) {
+  constructor() {
     this.board.style.cssText =
       'position:fixed;z-index:99;inset:auto 0 0;max-height:60vh;margin:0;padding:8px;overflow:auto;background:#000d;color:#fff;font:11px/14px monospace;white-space:pre-wrap;user-select:text';
     document.body.append(this.board);
-    const about = context.getExtension('WEBGL_debug_renderer_info');
-    if (about) this.add(String(context.getParameter(about.UNMASKED_RENDERER_WEBGL)));
     this.add(navigator.userAgent);
-    const page = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
-    if (page) this.add(`page loaded at ${this.seconds(page.loadEventStart)}`);
+    const { connection } = navigator as { connection?: { effectiveType?: string; rtt?: number } };
+    const network = connection ? `, network guess ${connection.effectiveType} ${connection.rtt} ms` : '';
+    this.add(`${innerWidth} x ${innerHeight} at ${devicePixelRatio}${network}`);
     let last = performance.now();
     const watch = () => {
       const now = performance.now();
@@ -29,6 +28,11 @@ export class Timing {
       requestAnimationFrame(watch);
     };
     requestAnimationFrame(watch);
+  }
+  /** The graphics card. */
+  about(context: WebGL2RenderingContext): void {
+    const names = context.getExtension('WEBGL_debug_renderer_info');
+    if (names) this.add(String(context.getParameter(names.UNMASKED_RENDERER_WEBGL)));
   }
   private seconds(ms: number): string {
     return `${(ms / 1000).toFixed(2)} s`;

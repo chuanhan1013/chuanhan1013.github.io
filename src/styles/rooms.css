@@ -306,7 +306,7 @@ html:not(.is-live) .rooms {
     display: block;
     position: relative;
   }
-  .rooms__stage img {
+  .rooms__stage :is(img, video) {
     position: absolute;
     inset: 0;
     width: 100%;
@@ -314,8 +314,12 @@ html:not(.is-live) .rooms {
     object-fit: cover;
     object-position: 50% 100%;
   }
-  .is-night .rooms__stage img {
+  .is-night .rooms__stage :is(img, video) {
     filter: var(--night-picture);
+  }
+  /* the 3D room has taken over */
+  .rooms__stage img[hidden] ~ video {
+    visibility: hidden;
   }
   .rooms__stage .hint {
     bottom: 24px;

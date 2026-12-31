@@ -305,3 +305,66 @@ test('a room takes over after one round of its clip at most, however seldom a fr
   });
   expect(live).toBe(true);
 });
+
+test.describe('on a computer', () => {
+  test.use({
+    viewport: { width: 1440, height: 810 },
+    userAgent: devices['Desktop Chrome'].userAgent,
+    isMobile: false,
+    hasTouch: false,
+  });
+  /** What the browser says about the network. */
+  const network = (page: Page, says: { effectiveType?: string; saveData?: boolean }) =>
+    page.addInitScript((values) => {
+      for (const [name, value] of Object.entries(values))
+        Object.defineProperty((navigator as unknown as { connection: object }).connection, name, {
+          get: () => value,
+        });
+    }, says);
+
+  test('the robots move, also when the browser takes the network for a slow one', async ({ page }) => {
+    // Chrome guesses that from all pages somebody has open, and is often wrong
+    await network(page, { effectiveType: '3g' });
+    await page.goto('/');
+    await expect(page.locator('.bay video.is-playing').first()).toBeAttached();
+    await expect(page.locator('html')).toHaveClass(/is-live/, { timeout: 30_000 });
+  });
+
+  test('whoever saves data gets the pictures', async ({ page }) => {
+    await network(page, { saveData: true });
+    await page.goto('/?timing');
+    await expect(page.locator('body > pre')).toContainText('no 3D view: the visitor saves data');
+    await expect(page.locator('.bay video')).toHaveCount(0);
+  });
+
+  test('an opened room moves before its 3D view is there', async ({ page }) => {
+    // the 3D view never comes
+    await page.route('**/building.json*', () => undefined);
+    await page.goto('/');
+    await expect(page.locator('[data-room="drl"] video.is-playing')).toBeAttached();
+    await page.locator('[data-room="drl"] [data-enter]').click();
+    const clip = page.locator('[data-stage-wide] video');
+    const moves = async (file: RegExp) => {
+      await expect(clip).toHaveCount(1);
+      await expect(clip).toHaveAttribute('src', file);
+      await expect(clip).toHaveClass(/is-playing/);
+      await expect(clip).toBeInViewport({ ratio: 0.9 });
+      const time = () => clip.evaluate((video: HTMLVideoElement) => video.currentTime);
+      const before = await time();
+      await expect.poll(time).not.toBe(before);
+    };
+    await moves(/drl/);
+    await page.keyboard.press('ArrowRight');
+    await moves(/han/);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog', { name: 'Rooms' })).toBeHidden();
+    await expect(clip).toHaveCount(0);
+    await expect
+      .poll(() =>
+        page
+          .locator('[data-room="han"] video')
+          .evaluate((video: HTMLVideoElement) => !video.paused && video.currentTime > 0),
+      )
+      .toBe(true);
+  });
+});
