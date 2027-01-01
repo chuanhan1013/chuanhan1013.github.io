@@ -96,6 +96,7 @@ const id = `room-${room.key}`;
     {job && <p class="sheet__lead">{job.role}</p>}
     {award && <p class="sheet__lead">{award.text}</p>}
     {room.contact && <p class="sheet__lead">{availability.full}</p>}
+    {room.contact && <p>{availability.pass}</p>}
 
     {job && <p>{job.title}</p>}
     {duties && (

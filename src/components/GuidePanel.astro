@@ -20,10 +20,15 @@ const hrefOf = (key: string) => {
 </button>
 <section class="answers" id="guide" popover aria-labelledby="guide-title" data-answers>
   <h2 id="guide-title">{title}</h2>
+  <button type="button" class="answers__close" popovertarget="guide" aria-label="Close the questions">
+    ×
+  </button>
   {questions.map((question) => (
     <details name="guide">
       <summary>{question.q}</summary>
-      <p>{question.a}</p>
+      <p>
+        {question.a} {question.mail && <a href={`mailto:${question.mail}`}>{question.mail}</a>}
+      </p>
       <div class="answers__links">
         {question.links.map(({ room, text }) => (
           <a href={hrefOf(room)} data-enter={room}>

@@ -9,7 +9,7 @@ export function initFootage(): void {
     const large = button.ariaExpanded !== 'true';
     button.ariaExpanded = String(large);
     if (!large) return;
-    // whole, and clear of the dock (scroll-margin in rooms.css)
+    // whole, and clear of the dock (scroll-padding in rooms.css)
     button
       .closest('figure')
       ?.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'instant' : 'smooth' });

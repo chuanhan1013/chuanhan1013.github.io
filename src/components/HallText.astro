@@ -22,7 +22,7 @@ const { id } = Astro.props.hall;
         </p>
         <h3>
           <a href={job.url} target="_blank" rel="noreferrer">
-            {job.title}
+            {`${job.title}\u00a0↗`}
           </a>
         </h3>
         <p class="rows__role">{job.role}</p>

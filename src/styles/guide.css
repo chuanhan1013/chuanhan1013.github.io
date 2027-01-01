@@ -92,8 +92,16 @@
     display: none;
   }
 }
+.answers__close {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  width: 44px;
+  height: 44px;
+  font-size: 26px;
+}
 .answers h2 {
-  margin-bottom: 8px;
+  margin: 0 44px 8px 0;
   font-size: 20px;
   line-height: 24px;
 }

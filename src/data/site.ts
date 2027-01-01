@@ -24,6 +24,8 @@ export const availability = {
     'Based in Singapore. Open to a full-time internship, May to December 2027, and a full-time role from mid-2028.',
   open: `${open}.`,
   full: `Based in Singapore. ${open}, in robotics, embodied AI and research engineering.`,
+  /** The first thing recruiters in Singapore have to know. The same is said in guide.ts. */
+  pass: 'The internship is for course credit, on a student pass. A full-time role after graduation needs a work pass.',
 } as const;
 
 export const seo = {

@@ -307,7 +307,7 @@ export const door: RoomInfo = {
   size: [3, 2.12],
   keep: [-0.26, 0.8],
   wide: [-0.47, 0.95],
-  laptop: [-0.05, 0.95],
+  laptop: [-0.32, 0.68],
   cut: 0.14,
   phone: [12, 64],
   tablet: [5, 40],

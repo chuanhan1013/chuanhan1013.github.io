@@ -3,9 +3,11 @@
  * Enter/Space on — any `.gallery img` opens it with the rest of that gallery's media
  * (images and clips, in carousel order).
  * Where the View Transitions API is available (and motion is allowed), the image
- * morphs from its thumbnail into the viewer and back.
+ * morphs from its thumbnail into the viewer and back. On phones a tap on the picture shows it larger
+ * than the screen, to be moved with the finger. The browser's Back button closes the viewer.
  */
 import { PLACEHOLDER_SRC } from '@/lib/media';
+import { enter, exit, isAt } from './history';
 import { hydrate } from './lazy-media';
 import { onSwipe } from './swipe';
 
@@ -57,8 +59,9 @@ export function initLightbox(): void {
   const lbImg = lb?.querySelector<HTMLImageElement>('.lb-stage img');
   const lbVideo = lb?.querySelector<HTMLVideoElement>('.lb-stage video');
   const lbCaption = lb?.querySelector<HTMLElement>('.lb-caption');
+  const stage = lb?.querySelector<HTMLElement>('.lb-stage');
   const closeBtn = lb?.querySelector<HTMLButtonElement>('.lb-close');
-  if (!lb || !lbImg || !lbVideo || !lbCaption || !closeBtn) return;
+  if (!lb || !stage || !lbImg || !lbVideo || !lbCaption || !closeBtn) return;
 
   let gallery: Media[] = [];
   let galleryIndex = 0;
@@ -93,7 +96,18 @@ export function initLightbox(): void {
   /** The element currently shown on the stage (image or clip). */
   const stageMedia = (): HTMLElement => (lbVideo.hidden ? lbImg : lbVideo);
 
+  /** Shows the picture larger than the screen, from its middle, or whole again. */
+  const zoom = (on: boolean) => {
+    lb.classList.toggle('is-zoomed', on);
+    stage.scrollTo({
+      left: (stage.scrollWidth - stage.clientWidth) / 2,
+      top: (stage.scrollHeight - stage.clientHeight) / 2,
+      behavior: 'instant',
+    });
+  };
+
   const render = () => {
+    zoom(false);
     const media = gallery[galleryIndex];
     if (!media) return;
     hydrate(media);
@@ -119,10 +133,12 @@ export function initLightbox(): void {
   };
 
   const open = (img: HTMLImageElement) => {
+    if (opener) return;
     const container = img.closest('.gallery');
     gallery = container ? [...container.querySelectorAll<Media>('img, video')] : [img];
     galleryIndex = Math.max(0, gallery.indexOf(img));
     opener = img;
+    enter('picture');
     morph(img, lbImg, async () => {
       render();
       lb.classList.add('is-open');
@@ -133,7 +149,8 @@ export function initLightbox(): void {
     });
   };
 
-  const close = () => {
+  const hide = () => {
+    zoom(false);
     const target = opener;
     // Morph back only if the viewer still shows the image that opened it.
     const morphBack = target && gallery[galleryIndex] === target;
@@ -150,6 +167,10 @@ export function initLightbox(): void {
     };
     if (morphBack) morph(stageMedia(), target, finish);
     else finish();
+  };
+  const close = () => {
+    hide();
+    exit('picture');
   };
 
   const move = (delta: number) => {
@@ -197,8 +218,15 @@ export function initLightbox(): void {
   lb.querySelector('.lb-prev')?.addEventListener('click', () => move(-1));
   lb.querySelector('.lb-next')?.addEventListener('click', () => move(1));
   lb.addEventListener('click', (event) => {
-    if (event.target === lb) close();
+    if (event.target === lb || event.target === stage) close();
+    else if (event.target === lbImg) zoom(!lb.classList.contains('is-zoomed'));
   });
+  window.addEventListener('popstate', () => {
+    if (isOpen() && !isAt('picture')) hide();
+  });
+  if (isAt('picture')) exit('picture'); // reloaded: the picture is closed
 
-  onSwipe(lb, move);
+  onSwipe(lb, (by) => {
+    if (!lb.classList.contains('is-zoomed')) move(by);
+  });
 }

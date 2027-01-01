@@ -72,6 +72,10 @@
   --paint: #621a0e;
 }
 
+.hall__pass {
+  margin-top: 8px;
+}
+
 /* ---- Entries on the wall ---- */
 .rows > * {
   display: grid;

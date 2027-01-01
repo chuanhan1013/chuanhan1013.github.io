@@ -9,6 +9,7 @@
  * pushed aside by it.
  */
 import type { Building, Stage } from '../building/building';
+import { enterRoom } from './history';
 import { hydrate, playClip } from './lazy-media';
 import { onSwipe } from './swipe';
 
@@ -42,7 +43,8 @@ export class Rooms {
   private shown = 0;
   /** Where a running step is heading, so quick key presses add up. */
   private goal = -1;
-  private pushed = false;
+  /** The large stage beside the sheet is in use. */
+  private beside = false;
   private live: Building | null = null;
   private touchTimer = 0;
 
@@ -103,14 +105,13 @@ export class Rooms {
       return;
     }
     for (const other of document.querySelectorAll<HTMLDialogElement>('dialog[open]')) other.close();
-    // the Directory's place in the history becomes one of the page, so Back leads to the building
-    if ((history.state as { directory?: true } | null)?.directory) history.replaceState(null, '');
     this.reveal(key);
     this.dialog.classList.remove('is-leaving');
     this.dialog.classList.toggle('is-jump', jump || reducedMotion());
     root.classList.add('is-inside');
     this.dialog.showModal();
-    if (this.wide?.offsetWidth) this.hideFooter();
+    this.beside = !!this.wide?.offsetWidth;
+    if (this.beside) this.hideFooter();
     // a hall has nothing to fly into; the last room before it waits behind its wall
     this.shown = i;
     while (this.shown > 0 && this.walls[this.shown]) this.shown--;
@@ -125,12 +126,7 @@ export class Rooms {
     else if (this.live?.has(key)) this.live.enter(key, this.stage());
     this.live?.point(null);
     this.follow();
-    this.pushed = push;
-    if (push) {
-      // coming back must not undo `reveal` in leave()
-      history.scrollRestoration = 'manual';
-      history.pushState({ room: key }, '', `#${key}`);
-    }
+    if (push) enterRoom(key);
     this.events.enter?.(key);
   }
 
@@ -159,7 +155,8 @@ export class Rooms {
       },
       reducedMotion() ? 0 : LEAVE_MS,
     );
-    if (back && this.pushed) history.back();
+    // only rooms opened from the building have a state; it outlives a reload and a visit to another page
+    if (back && history.state) history.back();
     else if (back) history.replaceState(null, '', location.pathname + location.search);
     this.events.leave?.(key);
   }
@@ -412,6 +409,11 @@ export class Rooms {
       if (this.index < 0) return;
       this.scrollTo(this.index, 'instant');
       this.live?.setStage(this.stage());
+      // a turned phone: the picture, and its clip, move to the other stage
+      const beside = !!this.wide?.offsetWidth;
+      if (beside === this.beside) return;
+      this.beside = beside;
+      this.dress();
     });
     window.addEventListener('popstate', () => {
       const key = location.hash.slice(1);

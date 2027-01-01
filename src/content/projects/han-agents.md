@@ -21,7 +21,7 @@ summary: >-
   Memory dispatch, and tool-verified quality gates.
 results:
   - { value: Weeks → ~1 day, label: to first executable unit-test suite }
-  - { value: 8 languages, label: AST-backed code graph support }
+  - { value: '8', label: programming languages in the AST-backed code graph }
 stack:
   - { label: GitHub, icon: github }
   - { label: Python, icon: python }
@@ -42,7 +42,7 @@ media:
 
 HAN-Agents keeps AI coding assistants on track across long, multi-step engineering tasks:
 
-- a **skill layer** and a **live code graph** (AST-backed, 8 languages) give agents structured project context;
+- a **skill layer** and a **live code graph** (AST-backed, 8 programming languages) give agents structured project context;
 - **semantic memory** and **resumable checkpoints** persist state between sessions;
 - **hierarchical tasks** are dispatched automatically through an Executor → Critic → Memory loop;
 - **tool-verified quality gates** check work with real tools before it is accepted.
