@@ -71,20 +71,45 @@ body.lightbox-open {
   overflow: hidden;
 }
 
+/* Phones: the picture over the full width, the arrows under it. A tap makes it larger than the screen. */
 @media (max-width: 599px) {
   .media-lightbox {
-    padding: 12px;
-    gap: 4px;
+    padding: 72px 0 16px;
+    gap: 8px;
+  }
+  .media-lightbox .lb-stage {
+    grid-column: 1 / -1;
   }
   .media-lightbox img,
   .media-lightbox video {
-    max-width: calc(100vw - 120px);
-    max-height: 80vh;
+    max-width: 100vw;
+    max-height: calc(100dvh - 176px);
   }
   .media-lightbox .lb-nav {
+    grid-row: 2;
     width: 44px;
     height: 52px;
     font-size: 28px;
+  }
+  .media-lightbox .lb-caption {
+    grid-column: 2;
+  }
+}
+@media (max-width: 599px), (max-height: 480px) {
+  .media-lightbox img {
+    cursor: zoom-in;
+  }
+  .media-lightbox.is-zoomed .lb-stage {
+    display: block;
+    max-height: 100%;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .media-lightbox.is-zoomed img {
+    width: max(250vw, 900px);
+    max-width: none;
+    max-height: none;
+    cursor: zoom-out;
   }
 }
 

@@ -62,6 +62,7 @@ html:not(.is-live) .rooms {
   overscroll-behavior-y: contain; /* only y: a sideways swipe has to reach the track */
   scroll-snap-align: start;
   scroll-snap-stop: always;
+  scroll-padding: 16px 0 calc(var(--dock-height) + 28px + env(safe-area-inset-bottom)); /* clear of the dock */
 }
 .sheet__stage {
   position: sticky;
@@ -166,9 +167,6 @@ html:not(.is-live) .rooms {
   gap: 8px;
 }
 /* The footage is small beside the title until somebody enlarges it (scripts/footage.ts). */
-.sheet__footage {
-  scroll-margin: 16px 0 calc(var(--dock-height) + 28px + env(safe-area-inset-bottom));
-}
 .sheet__footage:has([aria-expanded='true']) {
   grid-row: 2;
   grid-column: 1 / -1;
@@ -373,6 +371,27 @@ html:not(.is-live) .rooms {
     right: 16px;
     left: auto;
     width: calc(var(--panel) - 32px);
+  }
+}
+
+/* A phone held sideways: the dock leaves little height, so the title and the first lines come first. */
+@media (min-width: 840px) and (max-height: 480px) and (min-aspect-ratio: 1/1) {
+  .sheet__card {
+    padding: 12px 20px 84px;
+  }
+  .sheet__head {
+    grid-template-columns: minmax(0, 1fr) 120px;
+    min-height: 44px;
+  }
+  .sheet h2 {
+    font-size: 22px;
+  }
+  .sheet__footage {
+    grid-row: auto;
+    margin-top: 44px; /* under the two buttons in the corner */
+  }
+  .footage--plate {
+    display: none;
   }
 }
 

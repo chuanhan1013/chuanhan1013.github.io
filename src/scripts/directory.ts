@@ -2,7 +2,7 @@
  * Opens and closes the Directory. Like a room it has an entry in the history, so Back closes it.
  * Without this script its button is a link to the first floor.
  */
-const isHere = () => !!(history.state as { directory?: true } | null)?.directory;
+import { enter, exit, isAt } from './history';
 
 export function initDirectory(): void {
   const dialog = document.querySelector<HTMLDialogElement>('[data-directory]');
@@ -13,14 +13,14 @@ export function initDirectory(): void {
   };
   const leave = () => {
     dialog.close();
-    if (isHere()) history.back();
+    exit('directory');
   };
 
   for (const opener of document.querySelectorAll('[data-open="directory"]')) {
     opener.addEventListener('click', (event) => {
       event.preventDefault();
       show();
-      history.pushState({ directory: true }, '');
+      enter('directory');
     });
   }
   dialog.addEventListener('cancel', (event) => {
@@ -42,8 +42,8 @@ export function initDirectory(): void {
   });
   // rooms take over their part of the history themselves (rooms.ts)
   window.addEventListener('popstate', () => {
-    if (isHere()) show();
+    if (isAt('directory')) show();
     else if (dialog.open) dialog.close();
   });
-  if (isHere()) show(); // reloaded
+  if (isAt('directory')) show(); // reloaded
 }

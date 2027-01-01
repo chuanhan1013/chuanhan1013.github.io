@@ -88,4 +88,5 @@ export const skills: SkillGroup[] = [
     title: 'Hardware / CAD',
     items: ['Raspberry Pi', 'Arduino', 'SolidWorks', '3D printing', 'mechatronic system integration'],
   },
+  { title: 'Languages', items: ['Mandarin (native)', 'English'] },
 ];

@@ -35,7 +35,7 @@ const bells = [
     data-wide={door.wide?.join(',')}
     data-cut={door.cut}
   >
-    <a href={door.href} data-enter={door.key} aria-label="Street door: get in touch">
+    <a href={door.href} data-enter={door.key} aria-label="Get in touch">
       <span class="window" data-window>
         <Still room={door} inWindow />
       </span>
@@ -44,6 +44,7 @@ const bells = [
 
   <Hall id="contact" title={contactTitle}>
     <p>{availability.full}</p>
+    <p class="hall__pass">{availability.pass}</p>
     <ul class="bells">
       {bells.map((bell) => (
         <li>

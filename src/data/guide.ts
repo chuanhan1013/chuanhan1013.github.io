@@ -9,6 +9,8 @@ export interface Question {
   q: string;
   /** One or two sentences, in the first person. */
   a: string;
+  /** An address after the answer. */
+  mail?: string;
   /** Where to look next: a room (a key from building.ts), and the words of that link. */
   links: { room: string; text: string }[];
 }
@@ -21,6 +23,11 @@ export const questions: Question[] = [
   {
     q: 'When can you start?',
     a: 'With a full-time internship from May to December 2027, or a full-time role from mid-2028. I am based in Singapore.',
+    links: [{ room: 'open', text: 'Get in touch' }],
+  },
+  {
+    q: 'Do you need a work pass?',
+    a: 'Not for the full-time internship: I have a student pass, and the internship counts for course credit. For a full-time role after graduation I will need one.',
     links: [{ room: 'open', text: 'Get in touch' }],
   },
   {
@@ -44,7 +51,8 @@ export const questions: Question[] = [
   },
   {
     q: 'How do I reach you?',
-    a: `By email: ${person.email}. The street door has my CV, GitHub and LinkedIn as well.`,
-    links: [{ room: 'open', text: 'Go to the street door' }],
+    a: 'My CV, GitHub and LinkedIn are under Contact. The quickest way is email:',
+    mail: person.email,
+    links: [{ room: 'open', text: 'Go to Contact' }],
   },
 ];
